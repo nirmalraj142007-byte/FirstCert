@@ -1,0 +1,10 @@
+build/
+.gradle/
+.idea/
+*.iml
+.env
+fixtures/slice/
+results/raw/jfr/*.jfr
+__pycache__/
+.venv/
+.jqwik-database

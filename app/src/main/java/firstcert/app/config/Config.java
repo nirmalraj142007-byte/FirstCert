@@ -1,0 +1,92 @@
+package firstcert.app.config;
+
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.Map;
+
+/** Process configuration, read only from FC_* environment variables. */
+public record Config(
+    String env,
+    String dbUrl,
+    String dbUser,
+    String dbPassword,
+    int httpPort,
+    String workerId,
+    int leaseSeconds,
+    int heartbeatSeconds,
+    int maxFetchPerLog,
+    String indexDir) {
+
+  /** Builds a Config from the given environment map; invalid values name the variable. */
+  public static Config fromEnv(Map<String, String> env) {
+    String envName = str(env, "FC_ENV", "local");
+    if (!envName.equals("local") && !envName.equals("aws")) {
+      throw new IllegalArgumentException("FC_ENV must be 'local' or 'aws', got: " + envName);
+    }
+    return new Config(
+        envName,
+        str(env, "FC_DB_URL", "jdbc:postgresql://localhost:5432/firstcert"),
+        str(env, "FC_DB_USER", "firstcert"),
+        str(env, "FC_DB_PASSWORD", ""),
+        integer(env, "FC_HTTP_PORT", 8080, 1, 65535),
+        str(env, "FC_WORKER_ID", hostname()),
+        integer(env, "FC_LEASE_SECONDS", 10, 1, Integer.MAX_VALUE),
+        integer(env, "FC_HEARTBEAT_SECONDS", 3, 1, Integer.MAX_VALUE),
+        integer(env, "FC_MAX_FETCH_PER_LOG", 8, 1, Integer.MAX_VALUE),
+        str(env, "FC_INDEX_DIR", "build/index"));
+  }
+
+  private static String str(Map<String, String> env, String name, String fallback) {
+    String value = env.get(name);
+    return value == null || value.isBlank() ? fallback : value;
+  }
+
+  private static int integer(Map<String, String> env, String name, int fallback, int min, int max) {
+    String value = env.get(name);
+    if (value == null || value.isBlank()) {
+      return fallback;
+    }
+    int parsed;
+    try {
+      parsed = Integer.parseInt(value.trim());
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException(name + " must be an integer, got: " + value, e);
+    }
+    if (parsed < min || parsed > max) {
+      throw new IllegalArgumentException(name + " must be in [" + min + ", " + max + "]");
+    }
+    return parsed;
+  }
+
+  private static String hostname() {
+    try {
+      return InetAddress.getLocalHost().getHostName();
+    } catch (UnknownHostException e) {
+      return "unknown-host";
+    }
+  }
+
+  @Override
+  public String toString() {
+    return "Config[env="
+        + env
+        + ", dbUrl="
+        + dbUrl
+        + ", dbUser="
+        + dbUser
+        + ", dbPassword=<redacted>"
+        + ", httpPort="
+        + httpPort
+        + ", workerId="
+        + workerId
+        + ", leaseSeconds="
+        + leaseSeconds
+        + ", heartbeatSeconds="
+        + heartbeatSeconds
+        + ", maxFetchPerLog="
+        + maxFetchPerLog
+        + ", indexDir="
+        + indexDir
+        + "]";
+  }
+}

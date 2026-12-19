@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Secret scan (tracked files)
+        run: |
+          if git grep -nIE 'AKIA[0-9A-Z]{16}|BEGIN .*PRIVATE KEY|aws_secret_access_key' -- . ':!.github/workflows/ci.yml'; then
+            echo "Possible secret found in a tracked file" >&2
+            exit 1
+          fi
+      - name: Build
+        run: ./gradlew build -PjqwikTries=10000

@@ -1,0 +1,62 @@
+# FirstCert agent context
+
+FirstCert detects lookalike phishing domains in public Certificate Transparency
+(static-ct-api) logs, with leased, epoch-fenced multi-node replay on PostgreSQL.
+
+## Stack (fixed; never add or swap)
+
+JDK `HttpServer` and `HttpClient`; PostgreSQL 17 via pgjdbc, HikariCP, Flyway;
+BouncyCastle, ICU4J, Guava; Jackson; SLF4J + Logback + logstash-logback-encoder;
+Micrometer Prometheus; JUnit Jupiter, jqwik, Testcontainers; JMH, JOL, JFR;
+static HTML + vanilla JS; Docker Compose; AWS CloudFormation on EC2; GitHub
+Actions; Python 3.12 only for `scripts/` (poller, charts). No Spring, no Lombok.
+
+## Pinned versions (`gradle/libs.versions.toml`, the single source)
+
+Java 25 (toolchain), Gradle 9.9.4 (wrapper), JUnit Jupiter 5.13.4 / platform
+1.13.4, jqwik 1.9.3, Testcontainers 2.0.5 (`testcontainers-postgresql`),
+BouncyCastle 1.87, ICU4J 79.1, Guava 33.8.0-jre, Jackson 2.23.1, SLF4J 2.0.20,
+Logback 1.5.38, logstash-logback-encoder 9.0, Micrometer 1.18.1, pgjdbc 42.7.15,
+HikariCP 7.1.0, Flyway 11.20.3, hankcs aho-corasick 1.2.3, Jazzer 0.30.0,
+JMH 1.37, JOL 0.17, Error Prone 2.48.0, NullAway 0.12.15, JSpecify 1.0.1,
+google-java-format 2.0.0. Plugins: Spotless 8.12.0, Error Prone plugin 5.2.0,
+JMH plugin 0.7.4.
+
+Version substitutions (reasons also in DECISIONS.md):
+- Error Prone 2.48.0, not newer: NullAway 0.12.x fails with Error Prone >= 2.49
+  (`NoClassDefFoundError: DescendantOf`); 2.48.0 is the newest that works on JDK 25.
+- google-java-format 2.0.0, not 1.37.0: 1.37.0 throws InvocationTargetException
+  under Spotless on JDK 25; 2.0.0 works.
+- JUnit 5.13.x, Logback 1.5.x, Flyway 11.x, NullAway 0.12.x are held to the
+  series the plan names, although newer majors exist.
+
+## Modules
+
+- `core`: pure Java, no network. `ct`: CT log client (depends on core).
+- `app`: pipeline, coordinator, API, evaluator, CLI `firstcert`
+  (`firstcert.app.cli.Main`); depends on core and ct.
+- `bench`: JMH (plugin added in phase 8).
+Root package `firstcert` (no domain is claimed). All build logic is in the root
+`build.gradle.kts`.
+
+## Tests
+
+Names: `*Test`, properties `*Properties`, integration `*IT`. Tags:
+`@Tag("stress")` and `@Tag("fuzz")`. Tasks per module: `test` (excludes both
+tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
+`-PjqwikTries=N` (default 1000). Never mock the index, oracle, baselines or PostgreSQL.
+
+## Conventions
+
+- Records for values, final classes, Google Java Style (Spotless:
+  `./gradlew spotlessApply`), `-Werror`, NullAway at ERROR for package `firstcert`
+  (use JSpecify `@Nullable`).
+- Errors: unchecked exceptions with a reason enum, never swallowed, logged once
+  with MDC (keys: worker, unit, epoch, job). Malformed input is counted as
+  rejected and never crashes the process.
+- Config only from environment variables `FC_*` (see `Config`). Secrets never
+  in files, commits or logs.
+- Results go to `results/raw/<kind>/<run_id>/`; every result file carries
+  `env` (aws|local), `git_sha` and `run_id`.
+- Docker/GHCR image names are lowercase: `ghcr.io/nirmalraj142007-byte/firstcert`.
+- Commit messages: `phase <n>: <summary> (R..)`.

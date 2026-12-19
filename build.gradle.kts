@@ -1,0 +1,120 @@
+import net.ltgt.gradle.errorprone.CheckSeverity
+import net.ltgt.gradle.errorprone.errorprone
+
+plugins {
+    alias(libs.plugins.spotless) apply false
+    alias(libs.plugins.errorprone) apply false
+}
+
+subprojects {
+    apply(plugin = "java")
+    apply(plugin = "com.diffplug.spotless")
+    apply(plugin = "net.ltgt.errorprone")
+
+    group = "firstcert"
+    version = "0.1.0"
+
+    repositories { mavenCentral() }
+
+    extensions.configure<JavaPluginExtension> {
+        toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    }
+
+    val libs = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
+
+    dependencies {
+        add("compileOnly", libs.findLibrary("jspecify").get())
+        add("errorprone", libs.findLibrary("errorprone-core").get())
+        add("errorprone", libs.findLibrary("nullaway").get())
+        add("testCompileOnly", libs.findLibrary("jspecify").get())
+        add("testImplementation", platform(libs.findLibrary("junit-bom").get()))
+        add("testImplementation", libs.findLibrary("junit-jupiter").get())
+        add("testImplementation", libs.findLibrary("jqwik").get())
+        add("testRuntimeOnly", libs.findLibrary("junit-platform-launcher").get())
+    }
+
+    tasks.withType<JavaCompile>().configureEach {
+        options.encoding = "UTF-8"
+        options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+        options.errorprone {
+            check("NullAway", CheckSeverity.ERROR)
+            option("NullAway:AnnotatedPackages", "firstcert")
+        }
+    }
+
+    extensions.configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+        java {
+            target("src/**/*.java")
+            googleJavaFormat(libs.findVersion("google-java-format").get().requiredVersion)
+        }
+    }
+
+    val jqwikTries = (findProperty("jqwikTries") ?: "1000").toString()
+
+    tasks.withType<Test>().configureEach {
+        useJUnitPlatform()
+        systemProperty("jqwik.tries.default", jqwikTries)
+        testLogging { events("failed") }
+    }
+
+    tasks.named<Test>("test") {
+        useJUnitPlatform { excludeTags("stress", "fuzz") }
+    }
+
+    val sourceSets = extensions.getByType<SourceSetContainer>()
+    val stressTest =
+        tasks.register<Test>("stressTest") {
+            group = "verification"
+            description = "Runs tests tagged 'stress'."
+            testClassesDirs = sourceSets["test"].output.classesDirs
+            classpath = sourceSets["test"].runtimeClasspath
+            useJUnitPlatform { includeTags("stress") }
+            shouldRunAfter(tasks.named("test"))
+        }
+    val fuzzTest =
+        tasks.register<Test>("fuzzTest") {
+            group = "verification"
+            description = "Runs tests tagged 'fuzz'."
+            testClassesDirs = sourceSets["test"].output.classesDirs
+            classpath = sourceSets["test"].runtimeClasspath
+            useJUnitPlatform { includeTags("fuzz") }
+            shouldRunAfter(stressTest)
+        }
+    tasks.named("check") { dependsOn(stressTest, fuzzTest) }
+}
+
+configure(listOf(project(":core"), project(":ct"))) { apply(plugin = "java-library") }
+
+project(":ct") {
+    dependencies { add("api", project(":core")) }
+}
+
+project(":app") {
+    apply(plugin = "application")
+    dependencies {
+        add("implementation", project(":core"))
+        add("implementation", project(":ct"))
+        add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("slf4j-api").get())
+        add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logback-classic").get())
+        add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logstash-encoder").get())
+    }
+    extensions.configure<JavaApplication> {
+        applicationName = "firstcert"
+        mainClass = "firstcert.app.cli.Main"
+    }
+    tasks.named<Jar>("jar") {
+        manifest { attributes("Implementation-Version" to project.version) }
+    }
+}
+
+project(":core") {
+    dependencies {
+        add("testImplementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("aho-corasick").get())
+    }
+}
+
+project(":ct") {
+    dependencies {
+        add("testImplementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("jazzer-junit").get())
+    }
+}
