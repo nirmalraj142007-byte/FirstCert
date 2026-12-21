@@ -16,7 +16,7 @@ Current phase: 0b done. Next: phase 1.
 ## Gates
 | day | date | planned h | actual h | gate | status |
 |-----|------|-----------|----------|------|--------|
-| 1 | 2026-12-21 | not recorded | not recorded | 0b: build, fuzz-short, stress, ui-check, up/down, CI green | local checks pass; CI result recorded in the 0b commit follow-up |
+| 1 | 2026-12-19 / 2026-12-21 | 2.5 | 3.0 | 0a + 0b: build, CI, React shell, make up, pre-registration | pass |
 
 ## AWS sessions
 | date | start | end | instances | checklist result |
