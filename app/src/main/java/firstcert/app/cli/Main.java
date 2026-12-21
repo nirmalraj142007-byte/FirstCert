@@ -1,6 +1,8 @@
 package firstcert.app.cli;
 
 import firstcert.app.config.Config;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,22 +24,46 @@ public final class Main {
               }
             }));
     String command = args.length == 0 ? "" : args[0];
-    switch (command) {
-      case "version" -> System.out.println(versionLine());
-      case "selfcheck" -> {
-        Config config = Config.fromEnv(System.getenv());
-        System.out.println(selfcheckJson(config));
+    List<String> rest = Arrays.asList(args).subList(Math.min(1, args.length), args.length);
+    try {
+      switch (command) {
+        case "version" -> System.out.println(versionLine());
+        case "selfcheck" -> {
+          Config config = Config.fromEnv(System.getenv());
+          System.out.println(selfcheckJson(config));
+        }
+        case "logs" -> LogsCommand.run(rest, System.out);
+        case "tail" -> TailCommand.run(rest, System.out);
+        default -> throw new Args.UsageException("unknown command: " + command);
       }
-      default -> {
-        System.err.println("usage: firstcert <version|selfcheck>");
-        System.exit(2);
-      }
+    } catch (Args.UsageException e) {
+      System.err.println(e.getMessage());
+      System.err.println(USAGE);
+      System.exit(2);
+    } catch (RuntimeException e) {
+      LOG.error("{} failed", command, e);
+      System.exit(1);
     }
   }
 
-  static String versionLine() {
+  private static final String USAGE =
+      """
+      usage: firstcert <command>
+        version
+        selfcheck
+        logs candidates [--at 2027-03-19] [--log-list data/ct/log_list.json]
+        logs growth [--minutes 60] [--interval-seconds 60] [--at 2027-03-19] [--logs a,b] \
+      [--out results/raw/log_growth]
+        tail --once --log <name>\
+      """;
+
+  static String version() {
     String version = Main.class.getPackage().getImplementationVersion();
-    return "firstcert " + (version == null ? "dev" : version) + " java " + Runtime.version();
+    return version == null ? "dev" : version;
+  }
+
+  static String versionLine() {
+    return "firstcert " + version() + " java " + Runtime.version();
   }
 
   static String selfcheckJson(Config config) {

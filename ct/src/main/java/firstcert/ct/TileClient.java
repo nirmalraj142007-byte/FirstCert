@@ -1,0 +1,188 @@
+package firstcert.ct;
+
+import firstcert.ct.CtFetchException.Reason;
+import firstcert.ct.LogList.LogInfo;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipException;
+
+/**
+ * Fetches checkpoints and data tiles from a static-ct-api log (c2sp.org/static-ct-api,
+ * c2sp.org/tlog-tiles). No retries here (phase 16a); failures surface as {@link CtFetchException}
+ * subclasses.
+ */
+public final class TileClient {
+  /** Bodies larger than this are rejected, compressed or not (R10). */
+  public static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
+
+  /** Entries in a full tile. */
+  public static final int FULL_WIDTH = 256;
+
+  private final HttpClient http;
+  private final Duration timeout;
+  private final String userAgent;
+
+  /**
+   * @param userAgent e.g. {@code firstcert/0.1.0 (+https://github.com/<owner>/firstcert)}
+   */
+  public TileClient(HttpClient http, Duration timeout, String userAgent) {
+    this.http = http;
+    this.timeout = timeout;
+    this.userAgent = userAgent;
+  }
+
+  /** User-Agent string for a given version. */
+  public static String userAgent(String version) {
+    return "firstcert/" + version + " (+https://github.com/nirmalraj142007-byte/firstcert)";
+  }
+
+  /** Fetches and parses {@code <monitoring prefix>/checkpoint}. */
+  public Checkpoint fetchCheckpoint(LogInfo log) {
+    byte[] body = get(log.monitoringPrefix().resolve("checkpoint"));
+    return Checkpoint.parse(new String(body, StandardCharsets.UTF_8));
+  }
+
+  /**
+   * Fetches {@code <monitoring prefix>/tile/data/<N>[.p/<W>]}; {@code width} is 1..256, and 256
+   * means a full tile.
+   */
+  public byte[] fetchDataTile(LogInfo log, long tileIndex, int width) {
+    return get(log.monitoringPrefix().resolve(dataTilePath(tileIndex, width)));
+  }
+
+  /** {@code tile/data/<N>[.p/<W>]} for a data tile. */
+  public static String dataTilePath(long tileIndex, int width) {
+    if (width < 1 || width > FULL_WIDTH) {
+      throw new IllegalArgumentException("tile width must be in [1, 256], got " + width);
+    }
+    String path = "tile/data/" + encodeIndex(tileIndex);
+    return width < FULL_WIDTH ? path + ".p/" + width : path;
+  }
+
+  /**
+   * Encodes a tile index as zero-padded 3-digit path elements, all but the last prefixed with
+   * {@code x}: 1234067 becomes {@code x001/x234/067}.
+   */
+  public static String encodeIndex(long n) {
+    if (n < 0) {
+      throw new IllegalArgumentException("tile index must be non-negative, got " + n);
+    }
+    String last = String.format(Locale.ROOT, "%03d", n % 1000);
+    StringBuilder sb = new StringBuilder(last);
+    for (long rest = n / 1000; rest > 0; rest /= 1000) {
+      sb.insert(0, String.format(Locale.ROOT, "x%03d/", rest % 1000));
+    }
+    return sb.toString();
+  }
+
+  private byte[] get(URI uri) {
+    HttpRequest request =
+        HttpRequest.newBuilder(uri)
+            .timeout(timeout)
+            .header("User-Agent", userAgent)
+            .header("Accept-Encoding", "gzip, identity")
+            .GET()
+            .build();
+    HttpResponse<InputStream> response;
+    try {
+      response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+    } catch (HttpTimeoutException e) {
+      throw new LogUnavailableException(0, Optional.empty(), "timeout " + uri, e);
+    } catch (IOException e) {
+      throw new LogUnavailableException(0, Optional.empty(), "I/O error " + uri, e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new LogUnavailableException(0, Optional.empty(), "interrupted " + uri, e);
+    }
+    int status = response.statusCode();
+    try (InputStream body = response.body()) {
+      if (status == 200) {
+        return readBody(response, body, uri);
+      }
+      if (status == 404) {
+        throw new TileNotFoundException(uri.toString());
+      }
+      if (status == 429 || status >= 500) {
+        throw new LogUnavailableException(
+            status, retryAfter(response.headers().firstValue("Retry-After")), uri.toString());
+      }
+      throw new CtFetchException(Reason.UNEXPECTED_STATUS, "status " + status + " " + uri);
+    } catch (HttpTimeoutException e) {
+      throw new LogUnavailableException(status, Optional.empty(), "timeout reading " + uri, e);
+    } catch (IOException e) {
+      throw new CtFetchException(Reason.BAD_BODY, "cannot read body of " + uri, e);
+    }
+  }
+
+  private static byte[] readBody(HttpResponse<InputStream> response, InputStream body, URI uri)
+      throws IOException {
+    long declared = response.headers().firstValueAsLong("Content-Length").orElse(-1);
+    if (declared > MAX_BODY_BYTES) {
+      throw new CtFetchException(Reason.TOO_LARGE, declared + " bytes declared by " + uri);
+    }
+    byte[] raw = readCapped(body, uri);
+    String encoding = response.headers().firstValue("Content-Encoding").orElse("identity").trim();
+    if (encoding.equalsIgnoreCase("gzip")) {
+      try (InputStream gz = new GZIPInputStream(new ByteArrayInputStream(raw))) {
+        return readCapped(gz, uri);
+      } catch (ZipException e) {
+        throw new CtFetchException(Reason.BAD_BODY, "bad gzip from " + uri, e);
+      }
+    }
+    if (!encoding.equalsIgnoreCase("identity")) {
+      throw new CtFetchException(Reason.BAD_BODY, "unsupported encoding " + encoding);
+    }
+    return raw;
+  }
+
+  /** Reads at most {@link #MAX_BODY_BYTES}; one byte more means the body is too large. */
+  private static byte[] readCapped(InputStream in, URI uri) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buf = new byte[64 * 1024];
+    long total = 0;
+    int n;
+    while ((n = in.read(buf)) > 0) {
+      total += n;
+      if (total > MAX_BODY_BYTES) {
+        throw new CtFetchException(Reason.TOO_LARGE, "over " + MAX_BODY_BYTES + " bytes: " + uri);
+      }
+      out.write(buf, 0, n);
+    }
+    return out.toByteArray();
+  }
+
+  /** Parses Retry-After as delta-seconds or an HTTP-date. */
+  static Optional<Duration> retryAfter(Optional<String> header) {
+    if (header.isEmpty()) {
+      return Optional.empty();
+    }
+    String v = header.get().trim();
+    try {
+      long seconds = Long.parseLong(v);
+      return seconds >= 0 ? Optional.of(Duration.ofSeconds(seconds)) : Optional.empty();
+    } catch (NumberFormatException notSeconds) {
+      try {
+        ZonedDateTime at = ZonedDateTime.parse(v, DateTimeFormatter.RFC_1123_DATE_TIME);
+        Duration d = Duration.between(ZonedDateTime.now(at.getZone()), at);
+        return Optional.of(d.isNegative() ? Duration.ZERO : d);
+      } catch (DateTimeParseException notDate) {
+        return Optional.empty();
+      }
+    }
+  }
+}

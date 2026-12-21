@@ -86,7 +86,12 @@ subprojects {
 configure(listOf(project(":core"), project(":ct"))) { apply(plugin = "java-library") }
 
 project(":ct") {
-    dependencies { add("api", project(":core")) }
+    val libs = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
+    dependencies {
+        add("api", project(":core"))
+        add("implementation", libs.findLibrary("jackson-databind").get())
+        add("implementation", libs.findLibrary("bcprov").get())
+    }
 }
 
 project(":app") {
@@ -97,7 +102,10 @@ project(":app") {
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("slf4j-api").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logback-classic").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logstash-encoder").get())
+        add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("jackson-databind").get())
     }
+    // CLI paths (data/, results/) are relative to the repository root.
+    tasks.named<JavaExec>("run") { workingDir = rootProject.projectDir }
     extensions.configure<JavaApplication> {
         applicationName = "firstcert"
         mainClass = "firstcert.app.cli.Main"

@@ -15,7 +15,8 @@ public record Config(
     int leaseSeconds,
     int heartbeatSeconds,
     int maxFetchPerLog,
-    String indexDir) {
+    String indexDir,
+    String gitSha) {
 
   /** Builds a Config from the given environment map; invalid values name the variable. */
   public static Config fromEnv(Map<String, String> env) {
@@ -33,7 +34,8 @@ public record Config(
         integer(env, "FC_LEASE_SECONDS", 10, 1, Integer.MAX_VALUE),
         integer(env, "FC_HEARTBEAT_SECONDS", 3, 1, Integer.MAX_VALUE),
         integer(env, "FC_MAX_FETCH_PER_LOG", 8, 1, Integer.MAX_VALUE),
-        str(env, "FC_INDEX_DIR", "build/index"));
+        str(env, "FC_INDEX_DIR", "build/index"),
+        str(env, "FC_GIT_SHA", ""));
   }
 
   private static String str(Map<String, String> env, String name, String fallback) {
@@ -87,6 +89,8 @@ public record Config(
         + maxFetchPerLog
         + ", indexDir="
         + indexDir
+        + ", gitSha="
+        + gitSha
         + "]";
   }
 }
