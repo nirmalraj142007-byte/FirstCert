@@ -17,6 +17,11 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - name: Secret scan (tracked files)
         run: |
           if git grep -nIE 'AKIA[0-9A-Z]{16}|BEGIN .*PRIVATE KEY|aws_secret_access_key' -- . ':!.github/workflows/ci.yml'; then
@@ -25,3 +30,5 @@ jobs:
           fi
       - name: Build
         run: ./gradlew build -PjqwikTries=10000
+      - name: UI check
+        run: make ui-check

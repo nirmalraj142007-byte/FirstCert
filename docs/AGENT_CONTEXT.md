@@ -8,7 +8,9 @@ FirstCert detects lookalike phishing domains in public Certificate Transparency
 JDK `HttpServer` and `HttpClient`; PostgreSQL 17 via pgjdbc, HikariCP, Flyway;
 BouncyCastle, ICU4J, Guava; Jackson; SLF4J + Logback + logstash-logback-encoder;
 Micrometer Prometheus; JUnit Jupiter, jqwik, Testcontainers; JMH, JOL, JFR;
-static HTML + vanilla JS; Docker Compose; AWS CloudFormation on EC2; GitHub
+lean React frontend in `web/` (React, React Router, Tailwind CSS, Vite, ESLint,
+Vitest, Testing Library; Node 22; builds into `web/dist`; no state manager, no
+UI kit, no chart library); Docker Compose; AWS CloudFormation on EC2; GitHub
 Actions; Python 3.12 only for `scripts/` (poller, charts). No Spring, no Lombok.
 
 ## Pinned versions (`gradle/libs.versions.toml`, the single source)

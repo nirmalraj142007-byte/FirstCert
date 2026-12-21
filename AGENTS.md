@@ -5,6 +5,8 @@ Before any change, read docs/AGENT_CONTEXT.md and docs/STATE.md; update docs/STA
 ## Hard rules
 
 - Fixed stack: never add or swap technologies.
+- Frontend is lean React in web/ (React, React Router, Tailwind CSS, Vite, ESLint, Vitest, Testing Library; Node 22; builds into web/dist). Nothing else.
+- If a phase runs over, cut UI polish first, never evidence.
 - No Spring. Root package is `firstcert`.
 - Never mock the index, the oracle, the baselines or PostgreSQL.
 - Never write secrets to files, commits or output.

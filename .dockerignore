@@ -1,0 +1,7 @@
+.git
+.gradle
+build
+**/build
+web/node_modules
+web/dist
+.env

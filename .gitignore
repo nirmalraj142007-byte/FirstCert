@@ -8,3 +8,7 @@ results/raw/jfr/*.jfr
 __pycache__/
 .venv/
 .jqwik-database
+
+# Web (Vite)
+web/node_modules/
+web/dist/
