@@ -28,10 +28,10 @@ Current phase: 3 done. Next: phase 4.
 ## Gates
 | day | date | planned h | actual h | gate | status |
 |-----|------|-----------|----------|------|--------|
-| 1 | 2026-12-19 / 2026-12-21 | 2.5 | 3.0 | 0a + 0b: build, CI, React shell, make up, pre-registration | pass |
-| 2-3 | 2026-12-21 / 2026-12-23 | 2.5 | to fill | 1: static-ct-api client, tile decoder, log selection | pass |
-| 3-4 | 2026-12-23 | 2.5 | to fill | 2: certificate names, normalization, skeleton | pass |
-| 4-5 | 2026-12-23 | 3.0 | to fill | 3: Tranco watchlist, containment index, index file, match CLI | pass |
+| 1 | 2026-12-19 / 2026-12-21 | 2.5 | ~3.0 (est.) | 0a + 0b: build, CI, React shell, make up, pre-registration | pass |
+| 2-3 | 2026-12-21 / 2026-12-23 | 2.5 | ~1.5 (est.) | 1: static-ct-api client, tile decoder, log selection | pass |
+| 3-4 | 2026-12-23 | 2.5 | ~1.5 (est.) | 2: certificate names, normalization, skeleton | pass |
+| 4-5 | 2026-12-23 | 3.0 | ~1.5 (est.) | 3: Tranco watchlist, containment index, index file, match CLI | pass |
 
 ## AWS sessions
 | date | start | end | instances | checklist result |
