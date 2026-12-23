@@ -67,6 +67,24 @@ final class Args {
     }
   }
 
+  /** A required non-negative number, such as an entry or tile index. */
+  long index(String name) {
+    String v = required(name);
+    try {
+      long n = Long.parseLong(v);
+      if (n >= 0) {
+        return n;
+      }
+    } catch (NumberFormatException e) {
+      // reported below
+    }
+    throw new UsageException("--" + name + " must be a non-negative integer, got " + v);
+  }
+
+  long index(String name, long fallback) {
+    return values.containsKey(name) ? index(name) : fallback;
+  }
+
   /** A bad command line: printed with usage, exit code 2. */
   static final class UsageException extends RuntimeException {
     private static final long serialVersionUID = 1L;

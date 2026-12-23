@@ -66,5 +66,7 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
   per build and secret: they exist only in memory and in the private `*.fcix` file;
   never log, print, serve or commit them.
 - CLI: command output on stdout, JSON logs on stderr. `:app:run` runs in the repo root.
+- Pipeline: tile ranges are [from, to); an `AlertSink` is called by several threads at once;
+  long-running loops check for a stopped run and do not rely on the interrupt alone.
 - CT specs and log choice: docs/logs.md.
 - Commit messages: `phase <n>: <summary> (R..)`.

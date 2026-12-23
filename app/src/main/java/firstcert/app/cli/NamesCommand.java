@@ -32,7 +32,7 @@ final class NamesCommand {
   static void run(List<String> args, PrintStream out) {
     Args a = Args.parse(args, Set.of());
     Path path = Path.of(a.required("tile"));
-    long firstIndex = firstIndex(a.required("first-index"));
+    long firstIndex = a.index("first-index");
     byte[] tile;
     try {
       tile = Files.readAllBytes(path);
@@ -70,17 +70,5 @@ final class NamesCommand {
       case Normalized n -> n.name().ascii() + "\t" + n.name().registrable();
       case Rejected r -> "REJECTED\t" + r.reason();
     };
-  }
-
-  private static long firstIndex(String value) {
-    try {
-      long n = Long.parseLong(value);
-      if (n >= 0) {
-        return n;
-      }
-    } catch (NumberFormatException e) {
-      // reported below
-    }
-    throw new Args.UsageException("--first-index must be a non-negative integer, got " + value);
   }
 }

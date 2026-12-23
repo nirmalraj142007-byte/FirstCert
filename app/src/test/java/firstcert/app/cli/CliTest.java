@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -68,6 +69,38 @@ class CliTest {
     assertEquals("NO_MATCH\tpaypal.com\tis on the Tranco list\n", match("paypal.com", index));
     assertEquals("REJECTED\tINVALID_SYNTAX\n", match("a b.com", index));
     assertThrows(Args.UsageException.class, () -> match("--index", index));
+  }
+
+  @Test
+  void replayPrintsTheAlertsOfTheFixtureTiles() {
+    String out = run(o -> ReplayCommand.run(replay("--source", "fixtures", "--threads", "2"), o));
+    List<String> lines = out.lines().toList();
+    assertTrue(lines.size() > 100, "only " + lines.size() + " alerts");
+    assertTrue(lines.stream().allMatch(l -> l.startsWith("{\"log\":\"sycamore2027h1\"")));
+  }
+
+  @Test
+  void replayRefusesBadOptions() {
+    for (List<String> bad :
+        List.of(
+            replay(),
+            replay("--source", "disk"),
+            replay("--source", "http"),
+            replay("--source", "fixtures", "--sink", "file"),
+            replay("--source", "fixtures", "--threads", "0"),
+            replay("--source", "fixtures", "--from-tile", "-1"),
+            replay("--source", "fixtures", "--from-tile", "9", "--to-tile", "9"))) {
+      assertThrows(Args.UsageException.class, () -> ReplayCommand.run(bad, System.out));
+    }
+  }
+
+  /** Tests run in the app module, so every path needs its option. */
+  private static List<String> replay(String... options) {
+    List<String> args = new ArrayList<>(List.of(options));
+    args.addAll(List.of("--log-list", "../data/ct/log_list.json"));
+    args.addAll(List.of("--watchlist", "../data/watchlist/watchlist-v0.json"));
+    args.addAll(List.of("--fixtures-dir", "../ct/src/test/resources/tiles"));
+    return args;
   }
 
   private static String match(String name, String index) {

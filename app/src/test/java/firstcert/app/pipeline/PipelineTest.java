@@ -1,0 +1,372 @@
+package firstcert.app.pipeline;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import firstcert.app.pipeline.PipelineException.Reason;
+import firstcert.app.pipeline.PipelineFixtures.CollectingSink;
+import firstcert.core.match.Match;
+import firstcert.core.match.MatchType;
+import firstcert.core.normalize.Normalized;
+import firstcert.core.normalize.NormalizedName;
+import firstcert.core.normalize.Normalizer;
+import firstcert.core.oracle.BruteForceOracle;
+import firstcert.ct.CertNames;
+import firstcert.ct.FileTileSource;
+import firstcert.ct.LogEntry;
+import firstcert.ct.MalformedEntryException;
+import firstcert.ct.TileClient;
+import firstcert.ct.TileNotFoundException;
+import firstcert.ct.TileSource;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class PipelineTest {
+  private static final int FETCHES = 8;
+  private static final int WORKERS = 2;
+  private static final long MANY_TILES = 1_000_000_000L;
+  private static final Duration LIMIT = Duration.ofSeconds(5);
+
+  private final Pipeline pipeline = new Pipeline(PipelineFixtures.INDEX, FETCHES, WORKERS);
+
+  @Test
+  void alertsOfTheFixtureTilesEqualTheOracle() {
+    CollectingSink sink = new CollectingSink();
+    RunStats stats = runFixtures(sink);
+    assertEquals(256L * PipelineFixtures.TILES, stats.entries());
+    assertEquals(0, stats.rejected());
+    assertEquals(sink.alerts.size(), stats.alerts());
+
+    Set<List<Object>> actual = new HashSet<>();
+    sink.alerts.forEach(a -> actual.add(List.of(a.entryIndex(), a.name(), a.match())));
+    assertEquals(sink.alerts.size(), actual.size(), "duplicate alerts");
+    assertEquals(oracleAlerts(), actual);
+  }
+
+  private static Set<List<Object>> oracleAlerts() {
+    BruteForceOracle oracle = new BruteForceOracle(PipelineFixtures.INDEX::isTrancoDomain);
+    Normalizer normalizer = new Normalizer();
+    Set<List<Object>> alerts = new HashSet<>();
+    for (long t = PipelineFixtures.FROM; t < PipelineFixtures.TO; t++) {
+      for (LogEntry e : tile(PipelineFixtures.TILE_FILES, t)) {
+        CertNames names = CertNames.extract(e);
+        Set<String> raw = new HashSet<>(names.dnsNames());
+        names.commonName().ifPresent(raw::add);
+        for (String s : raw) {
+          if (normalizer.normalize(s) instanceof Normalized(NormalizedName n)) {
+            for (Match m :
+                oracle.match(n, PipelineFixtures.INDEX.watchlist(), Set.of(MatchType.EXACT))) {
+              alerts.add(List.of(e.index(), n.ascii(), m));
+            }
+          }
+        }
+      }
+    }
+    return alerts;
+  }
+
+  @Test
+  void anEmptyRangeEnds() {
+    RunStats stats = run(PipelineFixtures.TILE_FILES, 5, 5, new CollectingSink());
+    assertEquals(0, stats.entries());
+  }
+
+  @Test
+  void malformedEntriesAreCountedAndTheRestIsMatched(@TempDir Path dir) throws IOException {
+    String path = TileClient.dataTilePath(0, 256);
+    Path good = PipelineFixtures.ROOT.resolve(PipelineFixtures.LOG.name());
+    Path file = dir.resolve(PipelineFixtures.LOG.name()).resolve(path);
+    Files.createDirectories(file.getParent());
+    byte[] tile =
+        Files.readAllBytes(good.resolve(TileClient.dataTilePath(PipelineFixtures.FROM, 256)));
+
+    // Break the DER of the first certificate: timestamp, type, issuer key hash (precerts), length.
+    byte[] badDer = tile.clone();
+    badDer[8 + 2 + (tile[9] == 1 ? 32 : 0) + 3] ^= 0x7F;
+    Files.write(file, badDer);
+    RunStats stats = run(new FileTileSource(dir), 0, 1, new CollectingSink());
+    assertEquals(256, stats.entries());
+    assertEquals(1, stats.rejected());
+
+    // A cut tile loses everything from the cut entry on.
+    Files.write(file, Arrays.copyOf(tile, tile.length / 2));
+    EntryProcessor processor = processor();
+    FetchedTile cut =
+        new FetchedTile(
+            "x", 0, new FileTileSource(dir).fetch(PipelineFixtures.LOG, 0, TileClient.FULL_WIDTH));
+    EntryProcessor.Result r = processor.process(cut);
+    processor.stop();
+    assertEquals(256, r.entries());
+    assertEquals(
+        List.of(
+            new Rejected(
+                "x",
+                cut.tile().entries().size(),
+                256 - cut.tile().entries().size(),
+                MalformedEntryException.Reason.TRUNCATED)),
+        r.rejected());
+    assertTrue(!r.alerts().isEmpty());
+  }
+
+  private EntryProcessor processor() {
+    return new EntryProcessor(
+        PipelineFixtures.INDEX,
+        new Normalizer(),
+        1,
+        new ArrayBlockingQueue<>(1),
+        batch -> {},
+        () -> {},
+        e -> {});
+  }
+
+  /** A permit is held until its tile is queued, so a blocked sink stops the downloads. */
+  @Test
+  void aBlockedSinkStopsTheFetches() throws InterruptedException {
+    AtomicInteger fetches = new AtomicInteger();
+    TileSource counting =
+        (log, tile, width) -> {
+          fetches.incrementAndGet();
+          return PipelineFixtures.ENDLESS.fetch(log, tile, width);
+        };
+    CountDownLatch release = new CountDownLatch(1);
+    CollectingSink collected = new CollectingSink();
+    AtomicLong entries = new AtomicLong();
+    int tiles = 200;
+    AlertSink blocked =
+        batch -> {
+          await(release);
+          collected.accept(batch);
+        };
+    Thread runner =
+        Thread.ofPlatform()
+            .daemon()
+            .start(() -> entries.set(run(counting, 0, tiles, blocked).entries()));
+    int most = Pipeline.QUEUE_TILES + FETCHES + WORKERS;
+    awaitTrue(() -> fetches.get() >= most);
+    Thread.sleep(300);
+    assertEquals(most, fetches.get());
+    assertEquals(Pipeline.QUEUE_TILES, pipeline.maxQueueSize());
+
+    release.countDown();
+    runner.join(Duration.ofSeconds(60));
+    assertEquals(256L * tiles, entries.get());
+    assertEquals(tiles, fetches.get());
+    assertEquals(Pipeline.QUEUE_TILES, pipeline.maxQueueSize());
+  }
+
+  @RepeatedTest(5)
+  void aFailingTileStopsTheRunWhileTheQueueIsFull() {
+    AtomicLong failedAt = new AtomicLong();
+    CountDownLatch never = new CountDownLatch(1);
+    PipelineException e =
+        fails(() -> run(failingOnceTheQueueIsFull(failedAt), 0, MANY_TILES, batch -> await(never)));
+    assertStoppedSince(failedAt.get());
+    assertEquals(Reason.FETCH_FAILED, e.reason());
+    assertInstanceOf(TileNotFoundException.class, e.getCause());
+    assertUsableAgain();
+  }
+
+  @RepeatedTest(5)
+  void aFailingSinkStopsTheRunWhileTheQueueIsFull() {
+    AtomicLong failedAt = new AtomicLong();
+    IllegalStateException broken = new IllegalStateException("disk full");
+    AlertSink sink =
+        batch -> {
+          awaitTrue(() -> pipeline.maxQueueSize() == Pipeline.QUEUE_TILES);
+          failedAt.compareAndSet(0, System.nanoTime());
+          throw broken;
+        };
+    PipelineException e = fails(() -> run(PipelineFixtures.ENDLESS, 0, MANY_TILES, sink));
+    assertStoppedSince(failedAt.get());
+    assertEquals(Reason.SINK_FAILED, e.reason());
+    assertSame(broken, e.getCause());
+    assertUsableAgain();
+  }
+
+  /** The failure is the last thing that happens: no other thread is left to notice it. */
+  @Test
+  void aSinkFailingOnTheLastTileIsNotASuccess() {
+    AtomicInteger batches = new AtomicInteger();
+    int withAlerts = withAlerts();
+    AlertSink sink =
+        batch -> {
+          if (batches.incrementAndGet() == withAlerts) {
+            throw new AssertionError("an Error, not an Exception");
+          }
+        };
+    PipelineException e = fails(() -> runFixtures(sink));
+    assertEquals(Reason.SINK_FAILED, e.reason());
+    assertInstanceOf(AssertionError.class, e.getCause());
+  }
+
+  private int withAlerts() {
+    AtomicInteger batches = new AtomicInteger();
+    runFixtures(batch -> batches.incrementAndGet());
+    return batches.get();
+  }
+
+  @Test
+  void codeThatIgnoresInterruptsCannotHoldUpTheReport() {
+    AtomicLong failedAt = new AtomicLong();
+    AtomicBoolean release = new AtomicBoolean();
+    AtomicInteger batches = new AtomicInteger();
+    AlertSink stubborn =
+        batch -> {
+          batches.incrementAndGet();
+          swallowInterruptsUntil(release);
+        };
+    TileSource failing = failingOnceTheQueueIsFull(failedAt);
+    TileSource source =
+        (log, tile, width) -> {
+          if (tile == 11) {
+            swallowInterruptsUntil(release);
+          }
+          return failing.fetch(log, tile, width);
+        };
+    try {
+      PipelineException e = fails(() -> run(source, 0, MANY_TILES, stubborn));
+      assertTrue(System.nanoTime() - failedAt.get() < LIMIT.toNanos());
+      assertEquals(Reason.FETCH_FAILED, e.reason());
+    } finally {
+      release.set(true);
+    }
+    awaitTrue(() -> workerThreads() == 0);
+    awaitTrue(() -> pipeline.freePermits(PipelineFixtures.LOG) == FETCHES);
+    assertEquals(WORKERS, batches.get(), "a stopped run must not go on delivering alerts");
+  }
+
+  private static void swallowInterruptsUntil(AtomicBoolean release) {
+    while (!release.get()) {
+      LockSupport.parkNanos(1_000_000);
+      boolean ignored = Thread.interrupted();
+    }
+  }
+
+  @Test
+  void interruptionStopsEveryThread() throws InterruptedException {
+    AtomicReference<Throwable> thrown = new AtomicReference<>();
+    AtomicBoolean flag = new AtomicBoolean();
+    CountDownLatch never = new CountDownLatch(1);
+    Thread runner =
+        Thread.ofPlatform()
+            .daemon()
+            .start(() -> {
+              try {
+                run(PipelineFixtures.ENDLESS, 0, MANY_TILES, batch -> await(never));
+              } catch (PipelineException e) {
+                thrown.set(e);
+                flag.set(Thread.currentThread().isInterrupted());
+              }
+            });
+    awaitTrue(() -> pipeline.maxQueueSize() == Pipeline.QUEUE_TILES);
+    final long at = System.nanoTime();
+    runner.interrupt();
+    runner.join(LIMIT);
+    assertStoppedSince(at);
+    assertEquals(
+        Reason.INTERRUPTED, assertInstanceOf(PipelineException.class, thrown.get()).reason());
+    assertTrue(flag.get(), "the interrupt flag must be set again");
+    assertUsableAgain();
+  }
+
+  @Test
+  void alertsCarryTheDataOfTheirEntry() {
+    CollectingSink sink = new CollectingSink();
+    runFixtures(sink);
+    AlertCandidate a = sink.alerts.element();
+    LogEntry e =
+        tile(PipelineFixtures.TILE_FILES, a.entryIndex() / 256).get((int) (a.entryIndex() % 256));
+    assertEquals(e.index(), a.entryIndex());
+    assertArrayEquals(e.leafHash(), a.leafHash());
+    assertEquals(e.timestampMillis(), a.ctTimeMillis());
+    assertEquals("sycamore2027h1", a.log());
+  }
+
+  /** Tile 10 does not exist, which shows only once the queue is full. */
+  private TileSource failingOnceTheQueueIsFull(AtomicLong failedAt) {
+    return (log, tile, width) -> {
+      if (tile != 10) {
+        return PipelineFixtures.ENDLESS.fetch(log, tile, width);
+      }
+      awaitTrue(() -> pipeline.maxQueueSize() == Pipeline.QUEUE_TILES);
+      failedAt.set(System.nanoTime());
+      return PipelineFixtures.TILE_FILES.fetch(log, tile, width);
+    };
+  }
+
+  private RunStats runFixtures(AlertSink sink) {
+    return run(PipelineFixtures.TILE_FILES, PipelineFixtures.FROM, PipelineFixtures.TO, sink);
+  }
+
+  private RunStats run(TileSource src, long from, long to, AlertSink sink) {
+    return pipeline.run(src, PipelineFixtures.LOG, from, to, sink);
+  }
+
+  private static PipelineException fails(Runnable run) {
+    return assertTimeoutPreemptively(
+        Duration.ofSeconds(30), () -> assertThrows(PipelineException.class, run::run));
+  }
+
+  private static void assertStoppedSince(long nanoTime) {
+    Duration took = Duration.ofNanos(System.nanoTime() - nanoTime);
+    assertTrue(took.compareTo(LIMIT) < 0, "took " + took);
+    assertEquals(0, workerThreads(), "worker threads left");
+  }
+
+  /** All permits must be back: a run with fewer permits than fetches would still work, slowly. */
+  private void assertUsableAgain() {
+    assertEquals(FETCHES, pipeline.freePermits(PipelineFixtures.LOG));
+    assertEquals(256L * PipelineFixtures.TILES, runFixtures(new CollectingSink()).entries());
+  }
+
+  private static long workerThreads() {
+    return Thread.getAllStackTraces().keySet().stream()
+        .filter(t -> t.getName().startsWith("fc-match-"))
+        .count();
+  }
+
+  private static List<LogEntry> tile(TileSource src, long tile) {
+    return src.fetch(PipelineFixtures.LOG, tile, TileClient.FULL_WIDTH).entries();
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("interrupted", e);
+    }
+  }
+
+  private static void awaitTrue(BooleanSupplier condition) {
+    long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+    while (!condition.getAsBoolean()) {
+      if (System.nanoTime() > deadline) {
+        throw new AssertionError("condition not reached");
+      }
+      LockSupport.parkNanos(1_000_000);
+    }
+  }
+}

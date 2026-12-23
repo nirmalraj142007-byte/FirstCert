@@ -39,11 +39,7 @@ final class MatchCommand {
         return;
       }
     }
-    String file = a.get("index");
-    BrandIndex index =
-        file == null
-            ? buildIndex(Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST)))
-            : IndexFile.read(Path.of(file));
+    BrandIndex index = index(a);
 
     List<Match> matches = index.match(name);
     if (matches.isEmpty()) {
@@ -65,7 +61,13 @@ final class MatchCommand {
     }
   }
 
-  private static BrandIndex buildIndex(Path json) {
+  /** The index file given with --index, or else an index built from --watchlist. */
+  static BrandIndex index(Args a) {
+    String file = a.get("index");
+    if (file != null) {
+      return IndexFile.read(Path.of(file));
+    }
+    Path json = Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST));
     Watchlist w = Watchlist.load(json);
     return BrandIndex.build(w, TrancoList.read(w.trancoFile(json)));
   }
