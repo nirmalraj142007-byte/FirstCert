@@ -29,12 +29,34 @@ gouda2027h1 (IPng); eszigno2027h1 (Microsec); aquamarine2027h1 (GoDaddy).
   https://mon.sycamore.ct.letsencrypt.org/2027h1/). Of the two Let's Encrypt candidates it grew
   faster in a two-sample check on 2026-12-21 at about 11:03 UTC: +10,561 entries against
   willow2027h1's +9,705, with samples about 20 s apart. The test fixtures come from this log.
-- **Other operator: parcelyard2027h1, provisional.** In the same short check it grew fastest
-  (+9,783; plumbersarms2027h1 +9,013, gouda2027h1 +7,289, tuscolo2027h1 +5,445). A one-minute
-  `logs growth` run measured about 20.3 M entries/day for parcelyard2027h1 and 16.4 M for
-  sycamore2027h1. The 60-minute `logs growth` run started at the end of phase 1 decides. Its
-  summary file's `selection.other` field applies rule 3. If it names a different log, update
-  this section.
+- **Other operator: parcelyard2027h1 (Google), confirmed 2026-12-23** by the 60-minute growth
+  run below (monitoring prefix
+  https://storage.googleapis.com/parcelyard2027h1.prod.certificate.transparency.goog/).
+
+### Growth run 20261223T000735Z-beaac4
+
+`logs growth --minutes 60`, 2026-12-23 00:07 to 01:07 UTC, env local, git_sha cdeb05c: 61
+samples per log, 0 errors. Files: `results/raw/log_growth/20261223T000735Z-beaac4.csv` and
+`.summary.json`.
+
+| Log | Operator | Entries added | Entries/day |
+|-----|----------|--------------:|------------:|
+| sycamore2027h1 | Let's Encrypt | 864,978 | 20,762,459 |
+| parcelyard2027h1 | Google | 847,190 | 20,334,351 |
+| plumbersarms2027h1 | Google | 844,520 | 20,270,316 |
+| willow2027h1 | Let's Encrypt | 833,383 | 20,009,413 |
+| tuscolo2027h1 | Geomys | 723,927 | 17,380,998 |
+| gouda2027h1 | IPng Networks | 695,597 | 16,705,270 |
+| halloumi2027h1 | IPng Networks | 468,562 | 11,251,598 |
+| eszigno2027h1 | Microsec | 459,374 | 11,033,331 |
+| luoshu2027 | TrustAsia | 419,204 | 10,064,010 |
+| trastevere2027h1 | Geomys | 341,159 | 8,191,484 |
+| aquamarine2027h1 | GoDaddy | 240,505 | 5,776,875 |
+
+The rule picks parcelyard2027h1, but its lead over plumbersarms2027h1 is only 0.3% (2,670
+entries in the hour), so the two are practically tied and another hour could order them the other
+way. Both are Google logs, so the operator does not depend on the tie. The rates come from one
+hour (00:07 to 01:07 UTC) scaled to a day; they are not a measured daily volume.
 
 ## Fixtures
 
