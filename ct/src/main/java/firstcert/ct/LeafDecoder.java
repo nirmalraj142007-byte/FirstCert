@@ -77,6 +77,21 @@ public final class LeafDecoder {
     return new DecodedTile(List.copyOf(entries), List.copyOf(rejected));
   }
 
+  /**
+   * Decodes a fetched tile and checks that all its entries are accounted for: decoded plus rejected
+   * is always {@code width} in the result.
+   *
+   * @throws TileEntryCountException if the tile holds another number of entries
+   */
+  static DecodedTile decodeTile(byte[] tile, String log, long tileIndex, int width) {
+    DecodedTile d = decode(tile, tileIndex * TileClient.FULL_WIDTH, width);
+    long actual = d.entries().size() + d.rejected().stream().mapToLong(Rejected::count).sum();
+    if (actual != width) {
+      throw new TileEntryCountException(log, tileIndex, width, actual);
+    }
+    return d;
+  }
+
   private static Parsed parseOne(byte[] b, int start) {
     Cursor c = new Cursor(b, start);
     long timestamp = c.u64();

@@ -14,6 +14,6 @@ public final class HttpTileSource implements TileSource {
   @Override
   public DecodedTile fetch(LogInfo log, long tileIndex, int width) {
     byte[] tile = client.fetchDataTile(log, tileIndex, width);
-    return LeafDecoder.decode(tile, tileIndex * TileClient.FULL_WIDTH, width);
+    return LeafDecoder.decodeTile(tile, log.name(), tileIndex, width);
   }
 }

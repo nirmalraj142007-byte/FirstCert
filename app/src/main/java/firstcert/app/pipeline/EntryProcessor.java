@@ -120,7 +120,7 @@ final class EntryProcessor {
     alerts.add(r.alerts.size());
   }
 
-  /** What one tile gave; {@code entries} includes the rejected ones. */
+  /** What one tile gave; {@code entries} does not include the rejected ones. */
   record Result(
       int entries, List<AlertCandidate> alerts, List<Rejected> rejected, int rejectedNames) {}
 
@@ -128,11 +128,10 @@ final class EntryProcessor {
   Result process(FetchedTile t) {
     List<AlertCandidate> alerts = new ArrayList<>();
     List<Rejected> rejected = new ArrayList<>();
-    int entries = t.tile().entries().size();
+    int entries = 0;
     int rejectedNames = 0;
     for (LeafDecoder.Rejected r : t.tile().rejected()) {
       rejected.add(new Rejected(t.log(), r.index(), r.count(), r.reason()));
-      entries += r.count();
     }
     for (LogEntry e : t.tile().entries()) {
       CertNames names;
@@ -142,6 +141,7 @@ final class EntryProcessor {
         rejected.add(new Rejected(t.log(), e.index(), 1, ex.reason()));
         continue;
       }
+      entries++;
       List<String> raw = new ArrayList<>(names.dnsNames());
       names.commonName().ifPresent(raw::add);
       // Most certificates list both x.com and *.x.com, which are the same name here.

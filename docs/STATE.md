@@ -8,7 +8,7 @@ Current phase: 4 done. Next: phase 5.
 - 1: module ct (package firstcert.ct): `LogList` (Chrome v3 `tiled_logs`, candidates by date), `Checkpoint` (signed-note parse, no verification), `TileClient` (checkpoint + data tiles, tlog-tiles index paths, gzip, 2 MiB cap, 404/429/5xx/timeout exceptions, no retries, no redirects), `LeafDecoder` (TileLeaf framing, RFC 6962 leaf hash, 64 KiB entry cap, `Rejected` records), `Dedupe.dedupeKey` (SHA-256 of issuer DN DER + serial). Fixtures from Let's Encrypt Sycamore2027h1 (5 full + 1 partial data tile, level-0 hash tiles, checkpoint). `data/ct/log_list.json` committed. CLI: `logs candidates`, `logs growth`, `tail --once`. Logs chosen: sycamore2027h1 and parcelyard2027h1 (60-minute growth run 20261223T000735Z-beaac4, committed); rule and spec notes in docs/logs.md (R1, R10, R32, R51).
 - 2: `firstcert.ct.CertNames.extract` (SAN dNSNames, CN only without SAN, 1,000-name cap, BouncyCastle) and `firstcert.core.normalize` (`Normalizer`, `NormalizedName`, `RejectReason`): UTS #46 for IDN labels, confusable skeleton on non-ASCII characters only (accents and strokes dropped), Guava registrable domain. CLI: `names` (R2, R3, R10).
 - 3: `scripts/fetch_tranco.sh`; Tranco list 382KL (2026-12-09) in `data/tranco/`; `firstcert.core.watchlist` (`Brand`, `Watchlist`, `WatchlistBuilder`, `TrancoList`, stopwords); `data/watchlist/watchlist-v0.json` (10,000 brands); `firstcert.core.match` (`ContainmentIndex`: rolling hash + open addressing + byte check; `BrandIndex`: Tranco exclusion, skeleton labels, probe cap; `TrancoFilter`: list fingerprints with a secret random key per build; `IndexFile`: FCIX v2). Property tests against a String.indexOf oracle. CLI: `watchlist build`, `index build`, `match`. Local one-off numbers, not results: an index build takes about 1.2 s, nearly all of it fingerprinting the 1M listed domains (the 10,000-brand table alone took about 14 ms), 16 MiB heap after the build (R4, R5, R8, R10).
-- 4: `firstcert.core.oracle.BruteForceOracle` (String.indexOf reference, EXACT only; TYPO and APPROX throw UnsupportedOperationException) and `BrandIndexOracleProperties` (I1, I2); ct `TileSource` with `HttpTileSource` and `FileTileSource`; `firstcert.app.pipeline` (`Pipeline`, `TileFetcher`, `EntryProcessor`, `AlertSink`, `StdoutSink`, `AlertCandidate`, `RunStats`, `PipelineException`): virtual fetch threads with a per-log limit, queue of 64 tiles, fixed worker pool, first failure stops the run in under 5 s. CLI: `replay`. The five fixture tiles give 1,280 entries, 0 rejected, 167 alerts with watchlist-v0, equal to the oracle (R11, R14, R53, R55).
+- 4: `firstcert.core.oracle.BruteForceOracle` (String.indexOf reference, EXACT only; TYPO and APPROX throw UnsupportedOperationException) and `BrandIndexOracleProperties` (I1, I2); ct `TileSource` with `HttpTileSource` and `FileTileSource`; `firstcert.app.pipeline` (`Pipeline`, `TileFetcher`, `EntryProcessor`, `AlertSink`, `StdoutSink`, `AlertCandidate`, `RunStats`, `PipelineException`): virtual fetch threads with a per-log limit, queue of 64 tiles, fixed worker pool, first failure stops the run in under 5 s. Every fetched tile accounts for exactly `width` entries (`TileEntryCountException` otherwise) and `RunStats.entries + rejected` is the number requested. CLI: `replay`. The five fixture tiles give 1,280 entries, 0 rejected, 167 alerts with watchlist-v0, equal to the oracle (R11, R14, R53, R55).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -34,7 +34,7 @@ Current phase: 4 done. Next: phase 5.
 | 2-3 | 2026-12-21 / 2026-12-23 | 2.5 | ~1.5 (est.) | 1: static-ct-api client, tile decoder, log selection | pass |
 | 3-4 | 2026-12-23 | 2.5 | ~1.5 (est.) | 2: certificate names, normalization, skeleton | pass |
 | 4-5 | 2026-12-23 | 3.0 | ~1.5 (est.) | 3: Tranco watchlist, containment index, index file, match CLI | pass |
-| 5 | 2026-12-23 | (owner) | (owner) | 4: brute-force oracle, tile sources, bounded pipeline, replay CLI | pass |
+| 5 | 2026-12-23 | 2.0 | ~0.5 (est.) | 4: brute-force oracle, tile sources, bounded pipeline, replay CLI | pass |
 
 ## AWS sessions
 | date | start | end | instances | checklist result |
@@ -53,7 +53,6 @@ Current phase: 4 done. Next: phase 5.
 - Building an index (or `match` without `--index`) needs `data/tranco/<ID>.csv.gz`; reading a .fcix file does not.
 - Only EXACT containment exists; names like `paypa1` or `paypla` need the TYPO and APPROX matchers. MatchType already lists them.
 - `BrandIndex.probeCapOverflows()` is not exported as a metric yet.
-- A tile whose framing is intact but that holds fewer or more than 256 entries is not detected; only `RunStats.entries` shows it. Tile hash verification (phase 15) would.
 - EXACT containment is noisy: the fixture alerts include ordinary words that are brands (`origin`, `capital`, `coral`).
 - `Pipeline` handles full tiles only.
-- Actual hours for phases 1 to 4 are not known to the agent; owner to fill in the gate table.
+- Actual hours for phases 1 to 3 are not known to the agent; owner to fill in the gate table.

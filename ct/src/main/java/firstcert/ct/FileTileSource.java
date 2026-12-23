@@ -35,6 +35,6 @@ public final class FileTileSource implements TileSource {
       throw new CtFetchException(
           Reason.TOO_LARGE, "over " + TileClient.MAX_BODY_BYTES + " bytes: " + file);
     }
-    return LeafDecoder.decode(tile, tileIndex * TileClient.FULL_WIDTH, width);
+    return LeafDecoder.decodeTile(tile, log.name(), tileIndex, width);
   }
 }

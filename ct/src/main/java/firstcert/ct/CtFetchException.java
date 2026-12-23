@@ -15,7 +15,9 @@ public class CtFetchException extends RuntimeException {
     /** Any other HTTP status, including redirects (tlog-tiles forbids them). */
     UNEXPECTED_STATUS,
     /** The body could not be read or decompressed. */
-    BAD_BODY
+    BAD_BODY,
+    /** The tile holds more or fewer entries than requested. */
+    WRONG_ENTRY_COUNT
   }
 
   private final Reason reason;

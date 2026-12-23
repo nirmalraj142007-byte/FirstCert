@@ -126,10 +126,18 @@ class DecoderFuzzTest {
     for (Rejected r : d.rejected()) {
       assertTrue(r.count() >= 1 && r.offset() >= 0 && r.offset() <= tile.length);
     }
+    try {
+      DecodedTile whole = LeafDecoder.decodeTile(tile, "log", 0, 256);
+      int rejected = whole.rejected().stream().mapToInt(Rejected::count).sum();
+      assertEquals(256, whole.entries().size() + rejected);
+    } catch (TileEntryCountException e) {
+      assertTrue(e.actual() != 256);
+    }
     return d;
   }
 
-  private static int[] entryStarts(byte[] tile) {
+  /** The offset of every entry of a well-formed tile. */
+  static int[] entryStarts(byte[] tile) {
     List<Integer> starts = new ArrayList<>();
     int pos = 0;
     DecodedTile d = LeafDecoder.decode(tile, 0);

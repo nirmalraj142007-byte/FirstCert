@@ -1,7 +1,7 @@
 package firstcert.app.cli;
 
 import firstcert.ct.Checkpoint;
-import firstcert.ct.LeafDecoder;
+import firstcert.ct.HttpTileSource;
 import firstcert.ct.LeafDecoder.DecodedTile;
 import firstcert.ct.LogEntry;
 import firstcert.ct.LogList;
@@ -36,8 +36,7 @@ final class TailCommand {
       throw new IllegalStateException(log.name() + " has no full tile yet");
     }
     long tile = fullTiles - 1;
-    byte[] data = client.fetchDataTile(log, tile, TileClient.FULL_WIDTH);
-    DecodedTile d = LeafDecoder.decode(data, tile * TileClient.FULL_WIDTH);
+    DecodedTile d = new HttpTileSource(client).fetch(log, tile, TileClient.FULL_WIDTH);
     for (LogEntry e : d.entries()) {
       out.println(
           e.index() + "\t" + Instant.ofEpochMilli(e.timestampMillis()) + "\t" + e.type().name());

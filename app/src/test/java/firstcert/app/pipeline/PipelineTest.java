@@ -18,9 +18,11 @@ import firstcert.core.normalize.Normalizer;
 import firstcert.core.oracle.BruteForceOracle;
 import firstcert.ct.CertNames;
 import firstcert.ct.FileTileSource;
+import firstcert.ct.LeafDecoder.DecodedTile;
 import firstcert.ct.LogEntry;
 import firstcert.ct.MalformedEntryException;
 import firstcert.ct.TileClient;
+import firstcert.ct.TileEntryCountException;
 import firstcert.ct.TileNotFoundException;
 import firstcert.ct.TileSource;
 import java.io.IOException;
@@ -107,18 +109,21 @@ class PipelineTest {
     badDer[8 + 2 + (tile[9] == 1 ? 32 : 0) + 3] ^= 0x7F;
     Files.write(file, badDer);
     RunStats stats = run(new FileTileSource(dir), 0, 1, new CollectingSink());
-    assertEquals(256, stats.entries());
+    assertEquals(255, stats.entries());
     assertEquals(1, stats.rejected());
 
     // A cut tile loses everything from the cut entry on.
     Files.write(file, Arrays.copyOf(tile, tile.length / 2));
+    stats = run(new FileTileSource(dir), 0, 1, new CollectingSink());
+    assertTrue(stats.entries() > 0 && stats.rejected() > 1, stats.toString());
+    assertEquals(256, stats.entries() + stats.rejected());
     EntryProcessor processor = processor();
     FetchedTile cut =
         new FetchedTile(
             "x", 0, new FileTileSource(dir).fetch(PipelineFixtures.LOG, 0, TileClient.FULL_WIDTH));
     EntryProcessor.Result r = processor.process(cut);
     processor.stop();
-    assertEquals(256, r.entries());
+    assertEquals(cut.tile().entries().size(), r.entries());
     assertEquals(
         List.of(
             new Rejected(
@@ -128,6 +133,35 @@ class PipelineTest {
                 MalformedEntryException.Reason.TRUNCATED)),
         r.rejected());
     assertTrue(!r.alerts().isEmpty());
+  }
+
+  /** The saved partial tile, stored as if it were a full one: it parses, but 127 are missing. */
+  @Test
+  void aTileWithMissingEntriesFailsTheRun(@TempDir Path dir) throws IOException {
+    Path good = PipelineFixtures.ROOT.resolve(PipelineFixtures.LOG.name());
+    Path file = dir.resolve(PipelineFixtures.LOG.name()).resolve(TileClient.dataTilePath(0, 256));
+    Files.createDirectories(file.getParent());
+    Files.copy(good.resolve(TileClient.dataTilePath(PipelineFixtures.TO, 129)), file);
+    PipelineException e = fails(() -> run(new FileTileSource(dir), 0, 1, new CollectingSink()));
+    assertEquals(Reason.FETCH_FAILED, e.reason());
+    TileEntryCountException cause = assertInstanceOf(TileEntryCountException.class, e.getCause());
+    assertEquals(256, cause.expected());
+    assertEquals(129, cause.actual());
+  }
+
+  /** The pipeline checks the total itself, whatever the source promises. */
+  @Test
+  void aSourceThatLosesAnEntryFailsTheRun() {
+    TileSource lossy =
+        (log, tile, width) -> {
+          DecodedTile d = PipelineFixtures.TILE_FILES.fetch(log, tile, width);
+          return new DecodedTile(d.entries().subList(1, width), d.rejected());
+        };
+    PipelineException e =
+        fails(() -> run(lossy, PipelineFixtures.FROM, PipelineFixtures.TO, new CollectingSink()));
+    assertEquals(Reason.WRONG_TOTAL, e.reason());
+    assertEquals(
+        "WRONG_TOTAL: sycamore2027h1: 1275 entries processed, 1280 requested", e.getMessage());
   }
 
   private EntryProcessor processor() {

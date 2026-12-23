@@ -4,6 +4,7 @@ import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.normalize.Normalizer;
 import firstcert.ct.LogList.LogInfo;
+import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -59,7 +60,7 @@ public final class Pipeline {
 
   /**
    * Processes the full tiles {@code fromTile} (inclusive) to {@code toTile} (exclusive). Returns
-   * only after every tile was processed and the sink took every alert.
+   * only after every requested entry was matched or rejected and the sink took every alert.
    *
    * @throws PipelineException if anything failed or this thread was interrupted; the sink may have
    *     received some of the alerts by then
@@ -98,6 +99,14 @@ public final class Pipeline {
       throw new IllegalStateException("only PipelineExceptions are reported", e);
     } finally {
       awaitStop(fetcher.stop(), processor.stop());
+    }
+    long requested = (toTile - fromTile) * TileClient.FULL_WIDTH;
+    long total = processor.entries.sum() + processor.rejected.sum();
+    if (total != requested) {
+      throw new PipelineException(
+          Reason.WRONG_TOTAL,
+          log.name() + ": " + total + " entries processed, " + requested + " requested",
+          null);
     }
     if (processor.rejectedNames.sum() > 0) {
       LOG.info("{}: {} names cannot be matched", log.name(), processor.rejectedNames.sum());

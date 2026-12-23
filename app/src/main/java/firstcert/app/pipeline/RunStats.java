@@ -1,10 +1,11 @@
 package firstcert.app.pipeline;
 
 /**
- * Totals of a finished run.
+ * Totals of a finished run. {@code entries + rejected} is the number of entries requested, 256 per
+ * tile.
  *
- * @param entries log entries read, including rejected ones
- * @param rejected entries that could not be decoded
+ * @param entries log entries whose names were matched, without the rejected ones
+ * @param rejected malformed entries
  * @param alerts alerts the sink accepted
  * @param millis wall-clock time
  */
