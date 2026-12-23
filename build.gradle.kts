@@ -117,6 +117,11 @@ project(":app") {
 
 project(":core") {
     dependencies {
+        val libs = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
+        add("implementation", libs.findLibrary("guava").get())
+        add("implementation", libs.findLibrary("icu4j").get())
+        // Tests only: NormalizerProperties reads names out of the ct fixture tiles.
+        add("testImplementation", project(":ct"))
         add("testImplementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("aho-corasick").get())
     }
 }

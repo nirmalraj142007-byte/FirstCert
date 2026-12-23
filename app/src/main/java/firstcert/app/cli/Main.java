@@ -34,6 +34,7 @@ public final class Main {
         }
         case "logs" -> LogsCommand.run(rest, System.out);
         case "tail" -> TailCommand.run(rest, System.out);
+        case "names" -> NamesCommand.run(rest, System.out);
         default -> throw new Args.UsageException("unknown command: " + command);
       }
     } catch (Args.UsageException e) {
@@ -54,7 +55,8 @@ public final class Main {
         logs candidates [--at 2027-03-19] [--log-list data/ct/log_list.json]
         logs growth [--minutes 60] [--interval-seconds 60] [--at 2027-03-19] [--logs a,b] \
       [--out results/raw/log_growth]
-        tail --once --log <name>\
+        tail --once --log <name>
+        names --tile <path> --first-index <n>\
       """;
 
   static String version() {

@@ -15,7 +15,11 @@ public final class MalformedEntryException extends RuntimeException {
     /** A length field is invalid (empty certificate, chain not a multiple of 32). */
     BAD_LENGTH,
     /** The entry frames correctly but its certificate DER does not parse (dedupe only). */
-    BAD_CERTIFICATE
+    BAD_CERTIFICATE,
+    /** The certificate or TBSCertificate DER does not parse (name extraction). */
+    BAD_DER,
+    /** The certificate has more than {@link CertNames#MAX_NAMES} dNSNames. */
+    TOO_MANY_NAMES
   }
 
   private final Reason reason;
