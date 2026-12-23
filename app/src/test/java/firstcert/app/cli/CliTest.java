@@ -7,9 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class CliTest {
 
@@ -42,5 +45,38 @@ class CliTest {
     assertTrue(out.contains("sycamore2027h1"));
     assertTrue(out.contains("usable at 2027-03-19T00:00:00Z"));
     assertTrue(!out.contains("monument2027h1"), "Sectigo Monument is only qualified");
+  }
+
+  @Test
+  void indexBuildThenMatch(@TempDir Path dir) {
+    String built =
+        run(out ->
+            IndexCommand.run(
+                List.of(
+                    "build",
+                    "--watchlist",
+                    "../data/watchlist/watchlist-v0.json",
+                    "--out",
+                    dir.toString()),
+                out));
+    assertTrue(built.contains("brands\t10000"), built);
+    String index = dir.resolve("watchlist-v0.fcix").toString();
+    assertTrue(
+        match("login-paypal-secure.com", index)
+            .startsWith("EXACT\tpaypal\tlogin-paypal-secure\t6-12\t"));
+    assertTrue(match("xn--pypal-4ve.com", index).startsWith("EXACT\tpaypal\tpaypal\t0-6\t"));
+    assertEquals("NO_MATCH\tpaypal.com\tis on the Tranco list\n", match("paypal.com", index));
+    assertEquals("REJECTED\tINVALID_SYNTAX\n", match("a b.com", index));
+    assertThrows(Args.UsageException.class, () -> match("--index", index));
+  }
+
+  private static String match(String name, String index) {
+    return run(out -> MatchCommand.run(List.of(name, "--index", index), out));
+  }
+
+  private static String run(Consumer<PrintStream> command) {
+    ByteArrayOutputStream buf = new ByteArrayOutputStream();
+    command.accept(new PrintStream(buf, true, StandardCharsets.UTF_8));
+    return buf.toString(StandardCharsets.UTF_8);
   }
 }

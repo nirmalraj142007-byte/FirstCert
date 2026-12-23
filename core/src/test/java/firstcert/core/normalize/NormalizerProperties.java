@@ -58,6 +58,14 @@ class NormalizerProperties {
     }
   }
 
+  @Property
+  void skeletonHasAsManyLabelsAsAscii(@ForAll("domainLike") String raw) {
+    if (normalizer.normalize(raw) instanceof Normalized(NormalizedName n)) {
+      assertEquals(
+          n.ascii().split("\\.", -1).length, n.skeleton().split("\\.", -1).length, n.skeleton());
+    }
+  }
+
   @Provide
   Arbitrary<String> asciiNames() {
     Arbitrary<String> label =
@@ -82,13 +90,15 @@ class NormalizerProperties {
             .withChars('-', '_')
             .ofMinLength(1)
             .ofMaxLength(10);
-    // Cyrillic, Greek, accented, fullwidth, sharp s, dotted I, CJK, joiners, ideographic stop.
+    // Cyrillic, Greek, accented, fullwidth, sharp s, dotted I, CJK, joiners, ideographic stop,
+    // and characters whose skeleton contains a dot (U+0660, U+A4F8, U+A4FA).
     Arbitrary<String> unicode =
         Arbitraries.strings()
             .withChars(
                 "ab1-\u0430\u0435\u043e\u0440\u03bf\u00e9\u00fc\u00df\u0130\u0131\uff41\u4e2d"
                     .toCharArray())
-            .withChars('\u0301', '\u200d', '\u3002', '\u0660', '\u05d0', '\u217f')
+            .withChars(
+                '\u0301', '\u200d', '\u3002', '\u0660', '\u05d0', '\u217f', '\ua4f8', '\ua4fa')
             .ofMinLength(1)
             .ofMaxLength(10);
     Arbitrary<String> ace =

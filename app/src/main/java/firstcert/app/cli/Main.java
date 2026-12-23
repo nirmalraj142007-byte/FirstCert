@@ -35,6 +35,9 @@ public final class Main {
         case "logs" -> LogsCommand.run(rest, System.out);
         case "tail" -> TailCommand.run(rest, System.out);
         case "names" -> NamesCommand.run(rest, System.out);
+        case "watchlist" -> WatchlistCommand.run(rest, System.out);
+        case "index" -> IndexCommand.run(rest, System.out);
+        case "match" -> MatchCommand.run(rest, System.out);
         default -> throw new Args.UsageException("unknown command: " + command);
       }
     } catch (Args.UsageException e) {
@@ -56,7 +59,10 @@ public final class Main {
         logs growth [--minutes 60] [--interval-seconds 60] [--at 2027-03-19] [--logs a,b] \
       [--out results/raw/log_growth]
         tail --once --log <name>
-        names --tile <path> --first-index <n>\
+        names --tile <path> --first-index <n>
+        watchlist build --tranco-id <ID> [--limit 10000] [--out data/watchlist/watchlist-v0.json]
+        index build --watchlist <json> --out <dir>
+        match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v0.json]\
       """;
 
   static String version() {

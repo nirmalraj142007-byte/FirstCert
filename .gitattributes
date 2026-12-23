@@ -2,3 +2,4 @@
 *.bat text eol=crlf
 ct/src/test/resources/tiles/** -text
 ct/src/test/resources/fuzz-seeds/** -text
+*.gz binary

@@ -49,6 +49,13 @@ class NormalizerTest {
   }
 
   @Test
+  void dotLookalikesDoNotSplitTheLabel() {
+    // U+A4F8 LISU LETTER TONE MYA TI has the skeleton ".", U+A4FA has "..".
+    assertEquals("a?b.com", ok("a\ua4f8b.com").skeleton());
+    assertEquals("a?b.com", ok("a\ua4fab.com").skeleton());
+  }
+
+  @Test
   void accentsAndStrokesAreDropped() {
     // Precomposed, then the same letter followed by a separate combining accent.
     for (String raw :

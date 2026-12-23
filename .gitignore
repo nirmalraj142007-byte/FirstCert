@@ -12,3 +12,6 @@ __pycache__/
 # Web (Vite)
 web/node_modules/
 web/dist/
+
+# Private index files: they hold the secret hash base
+*.fcix

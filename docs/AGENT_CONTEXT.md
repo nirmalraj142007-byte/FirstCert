@@ -61,6 +61,9 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
 - Results go to `results/raw/<kind>/<run_id>/`; every result file carries
   `env` (aws|local), `git_sha` and `run_id`.
 - Docker/GHCR image names are lowercase: `ghcr.io/nirmalraj142007-byte/firstcert`.
+- Brands are matched on `NormalizedName.skeleton`, the Tranco check on the ASCII
+  registrable domain. The index hash base is secret: it exists only in memory and in
+  the private `*.fcix` file; never log, print, serve or commit it.
 - CLI: command output on stdout, JSON logs on stderr. `:app:run` runs in the repo root.
 - CT specs and log choice: docs/logs.md.
 - Commit messages: `phase <n>: <summary> (R..)`.

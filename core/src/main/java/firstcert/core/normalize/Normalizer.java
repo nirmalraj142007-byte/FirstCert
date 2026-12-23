@@ -122,7 +122,8 @@ public final class Normalizer {
 
   /**
    * ASCII characters are kept: the ICU skeleton would turn paypal.com into paypal.corn. Only
-   * non-ASCII characters are replaced, one at a time, and lose their accents and strokes.
+   * non-ASCII characters are replaced, one at a time, and lose their accents and strokes. No
+   * replacement contains a dot, so the skeleton has exactly the labels of the ASCII form.
    */
   private String skeleton(String unicodeName) {
     StringBuilder out = new StringBuilder(unicodeName.length());
@@ -146,6 +147,11 @@ public final class Normalizer {
         .codePoints()
         .filter(c -> Character.getType(c) != Character.NON_SPACING_MARK)
         .forEach(bare::appendCodePoint);
+    if (bare.indexOf(".") >= 0) {
+      // E.g. U+A4F8 looks like a dot, which would split the label.
+      out.append('?');
+      return;
+    }
     bare.toString()
         .toLowerCase(Locale.ROOT)
         .replace("rn", "m")
@@ -154,6 +160,6 @@ public final class Normalizer {
   }
 
   private static boolean isMatchable(int c) {
-    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
   }
 }

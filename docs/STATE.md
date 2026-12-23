@@ -1,12 +1,13 @@
 # State
 
-Current phase: 2 done. Next: phase 3.
+Current phase: 3 done. Next: phase 4.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
 - 0b: Dockerfile (3 stages, non-root), docker-compose (postgres 17 + selfcheck), Makefile, `scripts/ui_check.sh`, lean React app in `web/`, CI ui-check step, preregistration.md, Apache-2.0 LICENSE, frontend rules in agent files (R67, R73, R74, R75).
 - 1: module ct (package firstcert.ct): `LogList` (Chrome v3 `tiled_logs`, candidates by date), `Checkpoint` (signed-note parse, no verification), `TileClient` (checkpoint + data tiles, tlog-tiles index paths, gzip, 2 MiB cap, 404/429/5xx/timeout exceptions, no retries, no redirects), `LeafDecoder` (TileLeaf framing, RFC 6962 leaf hash, 64 KiB entry cap, `Rejected` records), `Dedupe.dedupeKey` (SHA-256 of issuer DN DER + serial). Fixtures from Let's Encrypt Sycamore2027h1 (5 full + 1 partial data tile, level-0 hash tiles, checkpoint). `data/ct/log_list.json` committed. CLI: `logs candidates`, `logs growth`, `tail --once`. Logs chosen: sycamore2027h1 and parcelyard2027h1 (60-minute growth run 20261223T000735Z-beaac4, committed); rule and spec notes in docs/logs.md (R1, R10, R32, R51).
 - 2: `firstcert.ct.CertNames.extract` (SAN dNSNames, CN only without SAN, 1,000-name cap, BouncyCastle) and `firstcert.core.normalize` (`Normalizer`, `NormalizedName`, `RejectReason`): UTS #46 for IDN labels, confusable skeleton on non-ASCII characters only (accents and strokes dropped), Guava registrable domain. CLI: `names` (R2, R3, R10).
+- 3: `scripts/fetch_tranco.sh`; Tranco list 382KL (2026-12-09) in `data/tranco/`; `firstcert.core.watchlist` (`Brand`, `Watchlist`, `WatchlistBuilder`, `TrancoList`, stopwords); `data/watchlist/watchlist-v0.json` (10,000 brands); `firstcert.core.match` (`ContainmentIndex`: rolling hash + open addressing + byte check; `BrandIndex`: Tranco exclusion, skeleton labels, probe cap; `IndexFile`: FCIX v1). Property tests against a String.indexOf oracle. CLI: `watchlist build`, `index build`, `match`. Local one-off numbers, not results: 10,000 brands build in about 14 ms (first call of a JVM), loading the watchlist takes about 1.3 s, 24 MiB heap after the build (R4, R5, R8, R10).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -17,6 +18,10 @@ Current phase: 2 done. Next: phase 3.
 - `./gradlew :app:run --args="tail --once --log sycamore2027h1"`: newest full tile, one line per entry (index, timestamp, type)
 - `./gradlew :app:run --args="names --tile ct/src/test/resources/tiles/sycamore2027h1/tile/data/x007/x600/365 --first-index 1945693440"`: one line per certificate name (index, ascii, registrable, or index, REJECTED, reason)
 - `./gradlew :app:run --args="logs growth --minutes 60"`: checkpoint of every candidate each 60 s; writes `results/raw/log_growth/<run_id>.csv` and `<run_id>.summary.json`
+- `scripts/fetch_tranco.sh 2026-12-09`: downloads that day's Tranco list to `data/tranco/<ID>.csv.gz`, prints ID and SHA-256
+- `./gradlew :app:run --args="watchlist build --tranco-id 382KL"`: rebuilds `data/watchlist/watchlist-v0.json` (options `--limit`, `--out`)
+- `./gradlew :app:run --args="index build --watchlist data/watchlist/watchlist-v0.json --out <dir>"`: writes `<dir>/watchlist-v0.fcix`; needs `data/tranco/<ID>.csv.gz` of that watchlist. The file is private (it holds the hash base): never commit, log or serve it
+- `./gradlew -q :app:run --args="match login-paypal-secure.com"`: brands in a name (type, brand, label, span, median lookup time); `--index <file.fcix>` uses an index file, otherwise the index is built in memory
 - CLI logs (JSON) go to stderr; command output goes to stdout
 - `fixtures bench results demo aws-up aws-pause aws-down aws-check aws-secrets`: placeholders, print "added in a later phase"
 
@@ -39,5 +44,10 @@ Current phase: 2 done. Next: phase 3.
 - IP-address certificates have no DNS name; `names` prints `NO_NAMES` for them.
 - A first Docker build (empty Gradle cache mount) downloads Gradle from GitHub; on 2026-12-23 one address of that host (185.199.109.133) was unreachable from the dev machine and such a download can time out. Retry.
 - NormalizerProperties reads fixtures/slice (if it appears) as one name per line.
+- Building an index (or `match` without `--index`) needs `data/tranco/<ID>.csv.gz`; reading a .fcix file does not.
+- The Tranco fingerprint key is public, so a determined attacker could craft a domain that collides with a listed one and is skipped (about 2^44 hash computations); see DECISIONS.md.
+- Only EXACT containment exists; names like `paypa1` or `paypla` need the TYPO and APPROX matchers. MatchType already lists them.
+- `BrandIndex.probeCapOverflows()` is not exported as a metric yet.
+- Phase 3 has no gate row yet; owner to add.
 - Phase 2 has no gate row yet; owner to add.
 - Planned/actual hours for day 1 were not available to the agent; owner to fill in. Phase 1 has no gate row yet, because the agent does not know its plan day; owner to add.

@@ -1,0 +1,53 @@
+package firstcert.app.cli;
+
+import firstcert.core.match.BrandIndex;
+import firstcert.core.match.IndexFile;
+import firstcert.core.watchlist.Watchlist;
+import java.io.PrintStream;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** {@code index build}: writes the private index file of a watchlist. */
+final class IndexCommand {
+  private static final Logger LOG = LoggerFactory.getLogger(IndexCommand.class);
+
+  private IndexCommand() {}
+
+  static void run(List<String> args, PrintStream out) {
+    if (args.isEmpty() || !args.getFirst().equals("build")) {
+      throw new Args.UsageException("expected 'index build'");
+    }
+    Args a = Args.parse(args.subList(1, args.size()), Set.of());
+    Path json = Path.of(a.required("watchlist"));
+    Path dir = Path.of(a.required("out"));
+
+    long t0 = System.nanoTime();
+    Watchlist w = Watchlist.load(json);
+    long t1 = System.nanoTime();
+    BrandIndex index = BrandIndex.build(w);
+    long t2 = System.nanoTime();
+    Runtime rt = Runtime.getRuntime();
+    System.gc();
+    long heap = rt.totalMemory() - rt.freeMemory();
+    // Never log the hash base.
+    LOG.info(
+        "index built: brands={} watchlist_load_ms={} index_build_ms={} heap_after_mib={}",
+        w.brands().size(),
+        ms(t1 - t0),
+        ms(t2 - t1),
+        heap >> 20);
+
+    Path file = dir.resolve(json.getFileName().toString().replaceFirst("\\.json$", "") + ".fcix");
+    IndexFile.write(index, file);
+    out.println("file\t" + file);
+    out.println("brands\t" + w.brands().size());
+    out.println("index build ms\t" + ms(t2 - t1));
+  }
+
+  private static double ms(long nanos) {
+    return Math.round(nanos / 1e4) / 100.0;
+  }
+}
