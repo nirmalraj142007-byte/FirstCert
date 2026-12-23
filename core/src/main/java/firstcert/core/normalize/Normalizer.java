@@ -2,6 +2,7 @@ package firstcert.core.normalize;
 
 import com.google.common.net.InternetDomainName;
 import com.ibm.icu.text.IDNA;
+import com.ibm.icu.text.Normalizer2;
 import com.ibm.icu.text.SpoofChecker;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +20,7 @@ public final class Normalizer {
   private final IDNA idna =
       IDNA.getUTS46Instance(IDNA.NONTRANSITIONAL_TO_ASCII | IDNA.NONTRANSITIONAL_TO_UNICODE);
   private final SpoofChecker spoofChecker = new SpoofChecker.Builder().build();
+  private final Normalizer2 nfd = Normalizer2.getNFDInstance();
 
   /** Normalizes one name. */
   public NormalizeResult normalize(String raw) {
@@ -120,7 +122,7 @@ public final class Normalizer {
 
   /**
    * ASCII characters are kept: the ICU skeleton would turn paypal.com into paypal.corn. Only
-   * non-ASCII characters are replaced, one at a time.
+   * non-ASCII characters are replaced, one at a time, and lose their accents and strokes.
    */
   private String skeleton(String unicodeName) {
     StringBuilder out = new StringBuilder(unicodeName.length());
@@ -137,12 +139,18 @@ public final class Normalizer {
   }
 
   private void appendConfusable(StringBuilder out, int codePoint) {
-    String mapped =
-        spoofChecker
-            .getSkeleton(Character.toString(codePoint))
-            .toLowerCase(Locale.ROOT)
-            .replace("rn", "m");
-    mapped.codePoints().forEach(c -> out.append(isMatchable(c) ? (char) c : '?'));
+    String confusable = spoofChecker.getSkeleton(Character.toString(codePoint));
+    // Marks are stripped after the ICU skeleton, which writes e.g. U+0142 as l plus an overlay.
+    StringBuilder bare = new StringBuilder();
+    nfd.normalize(confusable)
+        .codePoints()
+        .filter(c -> Character.getType(c) != Character.NON_SPACING_MARK)
+        .forEach(bare::appendCodePoint);
+    bare.toString()
+        .toLowerCase(Locale.ROOT)
+        .replace("rn", "m")
+        .codePoints()
+        .forEach(c -> out.append(isMatchable(c) ? (char) c : '?'));
   }
 
   private static boolean isMatchable(int c) {

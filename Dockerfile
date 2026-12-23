@@ -12,7 +12,9 @@ RUN npm run build
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY . .
-RUN ./gradlew :app:installDist --no-daemon
+# The cache mount keeps the Gradle distribution and dependencies between builds.
+RUN --mount=type=cache,id=firstcert-gradle,target=/root/.gradle,sharing=locked \
+    ./gradlew :app:installDist --no-daemon
 
 # (c) Runtime.
 FROM eclipse-temurin:25-jre

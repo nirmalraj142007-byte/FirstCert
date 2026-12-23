@@ -8,7 +8,8 @@ import java.util.List;
  * @param original the input, unchanged
  * @param ascii lowercase punycode form, without wildcard label or trailing dot
  * @param skeleton what the name looks like: ASCII characters kept, each non-ASCII character of the
- *     Unicode form replaced by its confusable skeleton, or {@code ?} when that is not ASCII
+ *     Unicode form replaced by its confusable skeleton without nonspacing marks, or {@code ?} when
+ *     that is still not ASCII
  * @param registrable the registrable domain (public suffix plus one label), in punycode
  * @param registrableLabel the first label of {@code registrable}
  * @param subdomainLabels the labels left of {@code registrable}

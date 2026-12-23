@@ -18,8 +18,11 @@ ui-check:
 web-dev:
 	cd web && npm run dev
 
+# selfcheck exits when done, which `up --wait` can report as a failure; run it in the foreground.
 up:
-	docker compose up -d --build --wait
+	docker compose build
+	docker compose up -d --wait postgres
+	docker compose run --rm selfcheck
 
 down:
 	docker compose down

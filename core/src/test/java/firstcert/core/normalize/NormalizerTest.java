@@ -46,8 +46,33 @@ class NormalizerTest {
   @Test
   void nonAsciiOutsideTheAlphabetBecomesQuestionMark() {
     assertEquals("caf?.com", ok("caf\u4e2d.com").skeleton());
-    // U+00E9 decomposes into e plus a combining accent.
-    assertEquals("cafe?.com", ok("caf\u00e9.com").skeleton());
+  }
+
+  @Test
+  void accentsAndStrokesAreDropped() {
+    // Precomposed, then the same letter followed by a separate combining accent.
+    for (String raw :
+        List.of(
+            "p\u00e0ypal.com",
+            "pa\u0300ypal.com",
+            "payp\u00e1l.com",
+            "paypa\u0301l.com",
+            "paypa\u0142.com",
+            "p\u0430ypal.com")) {
+      NormalizedName n = ok(raw);
+      assertEquals("paypal.com", n.skeleton(), raw);
+      assertEquals(raw, n.original());
+      assertTrue(n.ascii().startsWith("xn--"), n.ascii());
+    }
+    assertEquals(ok("p\u00e0ypal.com").ascii(), ok("pa\u0300ypal.com").ascii());
+    assertEquals("google.com", ok("g\u00f8\u00f8gle.com").skeleton());
+    assertEquals("cafe.com", ok("caf\u00e9.com").skeleton());
+  }
+
+  @Test
+  void aCharacterThatIsOnlyAMarkBecomesNothing() {
+    // There is no precomposed q with an acute accent, so U+0301 survives NFC.
+    assertEquals("quote.com", ok("q\u0301uote.com").skeleton());
   }
 
   @Test
