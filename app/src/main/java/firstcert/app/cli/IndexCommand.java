@@ -2,6 +2,7 @@ package firstcert.app.cli;
 
 import firstcert.core.match.BrandIndex;
 import firstcert.core.match.IndexFile;
+import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -27,12 +28,12 @@ final class IndexCommand {
     long t0 = System.nanoTime();
     Watchlist w = Watchlist.load(json);
     long t1 = System.nanoTime();
-    BrandIndex index = BrandIndex.build(w);
+    BrandIndex index = BrandIndex.build(w, TrancoList.read(w.trancoFile(json)));
     long t2 = System.nanoTime();
     Runtime rt = Runtime.getRuntime();
     System.gc();
     long heap = rt.totalMemory() - rt.freeMemory();
-    // Never log the hash base.
+    // Never log the hash base or the fingerprint key.
     LOG.info(
         "index built: brands={} watchlist_load_ms={} index_build_ms={} heap_after_mib={}",
         w.brands().size(),

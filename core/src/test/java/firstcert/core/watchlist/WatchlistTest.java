@@ -16,15 +16,13 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class WatchlistTest {
-  private static final Path DATA = Path.of("../data");
-  private static final Path V0 = DATA.resolve("watchlist/watchlist-v0.json");
+  private static final Path V0 = Path.of("../data/watchlist/watchlist-v0.json");
 
   private final Path dir;
 
@@ -54,23 +52,6 @@ class WatchlistTest {
             new Brand(1, "amazon", 6, 100),
             new Brand(2, "g00gle-x", 10, 100)),
         w.brands());
-    // Every registrable domain has a fingerprint, brand or not; blogspot.com has none.
-    assertArrayEquals(
-        Stream.of(
-                "paypal.com",
-                "abcd.com",
-                "online.com",
-                "xn--pypal-4ve.com",
-                "amazon.co.uk",
-                "paypal.de",
-                "under_score.com",
-                "a".repeat(25) + ".com",
-                "g00gle-x.com",
-                "later.com")
-            .mapToLong(Watchlist::fingerprint)
-            .sorted()
-            .toArray(),
-        w.trancoRegistrableFingerprints());
   }
 
   @Test
@@ -104,20 +85,20 @@ class WatchlistTest {
     assertArrayEquals(
         Hashing.sha256().hashBytes(Files.readAllBytes(json)).asBytes(), before.sha256());
 
-    Watchlist after = Watchlist.load(json, list);
+    Watchlist after = Watchlist.load(json);
     assertEquals(before.brands(), after.brands());
+    assertEquals("T", after.trancoListId());
     assertArrayEquals(before.sha256(), after.sha256());
-    assertArrayEquals(
-        before.trancoRegistrableFingerprints(), after.trancoRegistrableFingerprints());
 
-    // Without an explicit path the list is expected in data/tranco.
-    assertEquals(Reason.TRANCO_MISSING, reason(() -> Watchlist.load(json)));
+    // The list belongs in data/tranco, and must be the same file.
+    Path expected = after.trancoFile(json);
+    assertEquals(dir.resolve("data/tranco/T.csv.gz").toAbsolutePath(), expected);
+    assertEquals(Reason.TRANCO_MISSING, reason(() -> TrancoList.read(expected)));
     Files.createDirectories(dir.resolve("data/tranco"));
-    Files.copy(list, dir.resolve("data/tranco/T.csv.gz"));
-    assertEquals(before.brands(), Watchlist.load(json).brands());
-
-    Path other = csv("1,paypal.com");
-    assertEquals(Reason.TRANCO_MISMATCH, reason(() -> Watchlist.load(json, other)));
+    Files.copy(list, expected);
+    TrancoList.read(expected).requireListOf(after);
+    TrancoList other = TrancoList.read(csv("1,paypal.com"));
+    assertEquals(Reason.TRANCO_MISMATCH, reason(() -> other.requireListOf(after)));
   }
 
   @Test
@@ -132,35 +113,20 @@ class WatchlistTest {
     Path json = dir.resolve("bad.json");
     for (String content : List.of("{", "[]", "{\"brands\": []}", "{\"brands\": [{\"id\": 0}]}")) {
       Files.writeString(json, content);
-      assertEquals(Reason.MALFORMED_WATCHLIST, reason(() -> Watchlist.load(json, json)), content);
+      assertEquals(Reason.MALFORMED_WATCHLIST, reason(() -> Watchlist.load(json)), content);
     }
   }
 
   @Test
   void committedWatchlistIsReproducible() {
     Watchlist committed = Watchlist.load(V0);
-    Path list = DATA.resolve("tranco").resolve(committed.trancoListId() + ".csv.gz");
+    Path list = committed.trancoFile(V0);
     Watchlist rebuilt =
         WatchlistBuilder.build(
             list, committed.trancoListId(), 10_000, WatchlistBuilder.defaultStopwords());
     assertEquals(10_000, committed.brands().size());
     assertEquals(committed.brands(), rebuilt.brands());
     assertArrayEquals(committed.sha256(), rebuilt.sha256());
-
-    long[] fingerprints = committed.trancoRegistrableFingerprints();
-    assertTrue(fingerprints.length > 900_000, "fingerprints: " + fingerprints.length);
-    assertTrue(contains(fingerprints, "paypal.com"));
-    assertFalse(contains(fingerprints, "login-paypal-secure.com"));
-  }
-
-  /** Pins the key: another one would silently give indexes that disagree between machines. */
-  @Test
-  void fingerprintsUseTheDocumentedSipHashKey() {
-    long expected =
-        Hashing.sipHash24(0x0706050403020100L, 0x0f0e0d0c0b0a0908L)
-            .hashBytes("paypal.com".getBytes(StandardCharsets.US_ASCII))
-            .asLong();
-    assertEquals(expected, Watchlist.fingerprint("paypal.com"));
   }
 
   @Test
@@ -169,10 +135,6 @@ class WatchlistTest {
     assertTrue(words.containsAll(Set.of("online", "global", "world", "store")));
     assertTrue(words.stream().allMatch(w -> w.matches("[a-z]{5,24}")));
     assertFalse(words.contains("paypal"));
-  }
-
-  private static boolean contains(long[] fingerprints, String domain) {
-    return LongStream.of(fingerprints).anyMatch(f -> f == Watchlist.fingerprint(domain));
   }
 
   private static Reason reason(org.junit.jupiter.api.function.Executable e) {

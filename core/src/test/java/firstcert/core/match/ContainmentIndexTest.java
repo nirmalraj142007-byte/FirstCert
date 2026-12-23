@@ -27,9 +27,8 @@ class ContainmentIndexTest {
 
   private final Normalizer normalizer = new Normalizer();
   private final BrandIndex index =
-      BrandIndex.build(
-          TestWatchlists.of(
-              List.of("paypal", "amazon", "amazonaws", "palace"), "paypal.com", "amazon.co.uk"));
+      TestWatchlists.index(
+          List.of("paypal", "amazon", "amazonaws", "palace"), "paypal.com", "amazon.co.uk");
 
   @Test
   void brandInsideTheRegistrableLabel() {
@@ -64,7 +63,7 @@ class ContainmentIndexTest {
 
   @Test
   void thePublicSuffixIsNotSearched() {
-    BrandIndex blogspot = BrandIndex.build(TestWatchlists.of(List.of("blogspot")));
+    BrandIndex blogspot = TestWatchlists.index(List.of("blogspot"));
     assertEquals(List.of(), blogspot.match(name("user.blogspot.com")));
     assertEquals(1, blogspot.match(name("blogspot.user.net")).size());
   }
@@ -100,7 +99,7 @@ class ContainmentIndexTest {
     for (int length = 7; length <= 24; length++) {
       lengths.add("z".repeat(length));
     }
-    BrandIndex wide = BrandIndex.build(TestWatchlists.of(lengths));
+    BrandIndex wide = TestWatchlists.index(lengths);
     NormalizedName longName =
         name("paypal." + String.join(".", Collections.nCopies(3, padding)) + ".paypal-x.com");
     assertTrue(
@@ -130,7 +129,7 @@ class ContainmentIndexTest {
 
   @Test
   void emptyWatchlistAndEmptyLabel() {
-    BrandIndex empty = BrandIndex.build(TestWatchlists.of(List.of()));
+    BrandIndex empty = TestWatchlists.index(List.of());
     assertEquals(List.of(), empty.match(name("login-paypal.com")));
     ContainmentIndex c = ContainmentIndex.build(TestWatchlists.of(List.of("paypal")), 3);
     c.candidates(
@@ -158,10 +157,9 @@ class ContainmentIndexTest {
 
   @Test
   void eachBuildDrawsItsOwnBase() {
-    Watchlist w = TestWatchlists.of(List.of("paypal"));
     Set<Long> bases =
         IntStream.range(0, 20)
-            .mapToObj(i -> BrandIndex.build(w).containment().base())
+            .mapToObj(i -> TestWatchlists.index(List.of("paypal")).containment().base())
             .collect(Collectors.toSet());
     assertEquals(20, bases.size());
     assertTrue(bases.stream().allMatch(b -> (b & 1) == 1));

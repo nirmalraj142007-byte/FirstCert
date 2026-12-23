@@ -37,7 +37,7 @@ public final class WatchlistBuilder {
     TrancoList list = TrancoList.read(trancoCsvGz);
     Map<String, Integer> bestRank = new HashMap<>();
     list.forEachRegistrable((domain, rank) -> {
-      String label = domain.parts().getFirst();
+      String label = domain.substring(0, domain.indexOf('.'));
       if (LABEL.matcher(label).matches()
           && !label.startsWith("xn--")
           && !stopwords.contains(label)) {
@@ -56,7 +56,7 @@ public final class WatchlistBuilder {
       int id = brands.size();
       brands.add(new Brand(id, e.getKey(), e.getValue(), tier(id + 1)));
     }
-    return new Watchlist(brands, listId, list.fileSha256(), list.fingerprints());
+    return new Watchlist(brands, listId, list.fileSha256());
   }
 
   /** The common English words that ship with FirstCert. */

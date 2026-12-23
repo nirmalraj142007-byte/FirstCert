@@ -25,10 +25,12 @@ import net.jqwik.api.statistics.StatisticsReport;
 
 /** The oracle is a plain String.indexOf loop over the same labels and brands. */
 class ContainmentProperties {
-  /** The committed 10,000 brands, without the Tranco exclusion (tested in WatchlistTest). */
-  private static final Watchlist V0 = withoutTranco(Watchlist.load(TestWatchlists.V0));
+  private static final Watchlist V0 = TestWatchlists.v0();
 
-  private static final BrandIndex V0_INDEX = BrandIndex.build(V0);
+  /** Without the Tranco exclusion, which TrancoFilterTest covers. */
+  private static final BrandIndex V0_INDEX =
+      new BrandIndex(
+          V0, ContainmentIndex.build(V0, 0x9E3779B97F4A7C15L), new TrancoFilter(1, 2, new long[0]));
 
   private final Normalizer normalizer = new Normalizer();
 
@@ -133,9 +135,5 @@ class ContainmentProperties {
   @Provide
   Arbitrary<String> denseLabel() {
     return Arbitraries.strings().withChars('a', 'b').ofMaxLength(63);
-  }
-
-  private static Watchlist withoutTranco(Watchlist w) {
-    return new Watchlist(w.brands(), w.trancoListId(), w.trancoFileSha256(), new long[0]);
   }
 }

@@ -7,6 +7,7 @@ import firstcert.core.normalize.Normalized;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.normalize.Normalizer;
 import firstcert.core.normalize.Rejected;
+import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -41,8 +42,7 @@ final class MatchCommand {
     String file = a.get("index");
     BrandIndex index =
         file == null
-            ? BrandIndex.build(
-                Watchlist.load(Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST))))
+            ? buildIndex(Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST)))
             : IndexFile.read(Path.of(file));
 
     List<Match> matches = index.match(name);
@@ -63,6 +63,11 @@ final class MatchCommand {
               m.start() + "-" + m.end(),
               micros + " us"));
     }
+  }
+
+  private static BrandIndex buildIndex(Path json) {
+    Watchlist w = Watchlist.load(json);
+    return BrandIndex.build(w, TrancoList.read(w.trancoFile(json)));
   }
 
   /** Median lookup time after warm-up; the first calls of a JVM are interpreted and far slower. */

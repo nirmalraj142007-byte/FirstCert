@@ -16,11 +16,10 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The brands to protect, and the fingerprints of all domains on the Tranco list they came from.
+ * The brands to protect, with the ID and file SHA-256 of the Tranco list they came from.
  *
- * <p>The JSON file holds the brands, the Tranco list ID and the SHA-256 of the list file. The
- * fingerprints (one per listed domain, about 8 MB) are not in it: {@link #load} recomputes them
- * from the list file.
+ * <p>The listed domains themselves are not part of it: building an index also needs the {@link
+ * TrancoList}.
  */
 public final class Watchlist {
   private static final Pattern LABEL = Pattern.compile("[a-z0-9-]{1,63}");
@@ -30,24 +29,17 @@ public final class Watchlist {
   private final List<Brand> brands;
   private final String trancoListId;
   private final String trancoFileSha256;
-  private final long[] fingerprints;
 
   /**
    * Creates a watchlist from its parts.
    *
    * @param brands distinct labels, with ids equal to list positions
    * @param trancoFileSha256 SHA-256 of the gzipped list file, in lowercase hex
-   * @param trancoRegistrableFingerprints ascending
    */
-  public Watchlist(
-      List<Brand> brands,
-      String trancoListId,
-      String trancoFileSha256,
-      long[] trancoRegistrableFingerprints) {
+  public Watchlist(List<Brand> brands, String trancoListId, String trancoFileSha256) {
     this.brands = List.copyOf(brands);
     this.trancoListId = trancoListId;
     this.trancoFileSha256 = trancoFileSha256;
-    this.fingerprints = trancoRegistrableFingerprints.clone();
     check(LIST_ID.matcher(trancoListId).matches(), "bad Tranco list id");
     check(SHA256.matcher(trancoFileSha256).matches(), "bad Tranco file SHA-256");
     Set<String> labels = new HashSet<>();
@@ -56,9 +48,6 @@ public final class Watchlist {
       check(b.id() == i, "brand " + i + " has id " + b.id());
       check(LABEL.matcher(b.label()).matches(), "brand " + i + " has a bad label");
       check(labels.add(b.label()), "duplicate label " + b.label());
-    }
-    for (int i = 1; i < fingerprints.length; i++) {
-      check(fingerprints[i - 1] < fingerprints[i], "fingerprints are not ascending");
     }
   }
 
@@ -82,14 +71,10 @@ public final class Watchlist {
     return trancoFileSha256;
   }
 
-  /** Ascending SipHash-2-4 values of every registrable domain on the Tranco list (a copy). */
-  public long[] trancoRegistrableFingerprints() {
-    return fingerprints.clone();
-  }
-
-  /** The fingerprint of one registrable domain (lowercase punycode). */
-  public static long fingerprint(String registrable) {
-    return TrancoList.fingerprint(registrable);
+  /** Where the Tranco list belongs: {@code ../tranco/<ID>.csv.gz} from the JSON's directory. */
+  public Path trancoFile(Path json) {
+    Path list = Path.of("..", "tranco", trancoListId + ".csv.gz");
+    return json.toAbsolutePath().resolveSibling(list).normalize();
   }
 
   /** SHA-256 of the JSON file that {@link #save} writes. */
@@ -127,38 +112,18 @@ public final class Watchlist {
     return out.append("\n  ]\n}\n").toString().getBytes(StandardCharsets.UTF_8);
   }
 
-  /**
-   * Loads {@code <data>/watchlist/<name>.json} with the Tranco list {@code
-   * <data>/tranco/<ID>.csv.gz} next to it.
-   */
+  /** Loads a JSON file written by {@link #save}. */
   public static Watchlist load(Path json) {
     JsonNode root = parse(json);
-    Path list = Path.of("..", "tranco", text(root, "tranco_list_id") + ".csv.gz");
-    return load(root, json.toAbsolutePath().resolveSibling(list).normalize());
-  }
-
-  /** Loads a watchlist with the Tranco list file at an explicit path. */
-  public static Watchlist load(Path json, Path trancoCsvGz) {
-    return load(parse(json), trancoCsvGz);
-  }
-
-  private static Watchlist load(JsonNode root, Path trancoCsvGz) {
-    List<Brand> brands = new ArrayList<>();
     JsonNode array = root.path("brands");
     check(array.isArray(), "no brands array");
+    List<Brand> brands = new ArrayList<>();
     for (JsonNode b : array) {
       brands.add(
           new Brand(
               integer(b, "id"), text(b, "label"), integer(b, "tranco_rank"), integer(b, "tier")));
     }
-    String expected = text(root, "tranco_file_sha256");
-    TrancoList list = TrancoList.read(trancoCsvGz);
-    if (!list.fileSha256().equals(expected)) {
-      throw new WatchlistException(
-          WatchlistException.Reason.TRANCO_MISMATCH,
-          trancoCsvGz + " has SHA-256 " + list.fileSha256() + ", the watchlist needs " + expected);
-    }
-    return new Watchlist(brands, text(root, "tranco_list_id"), expected, list.fingerprints());
+    return new Watchlist(brands, text(root, "tranco_list_id"), text(root, "tranco_file_sha256"));
   }
 
   private static JsonNode parse(Path json) {

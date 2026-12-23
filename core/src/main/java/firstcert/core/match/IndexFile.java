@@ -21,24 +21,26 @@ import java.util.zip.CRC32C;
  * The index on disk. All numbers are big-endian:
  *
  * <pre>
- * "FCIX" | int version = 1 | 32-byte watchlist SHA-256 | long hash base
+ * "FCIX" | int version = 2 | 32-byte watchlist SHA-256 | long hash base
  * sections, each: int byte count | bytes
  *   brand bytes, brand offsets, brand lengths, distinct lengths, table,
  *   brand Tranco ranks, brand tiers, Tranco list id, Tranco file SHA-256,
+ *   SipHash key (two longs),
  *   Tranco fingerprints, end marker "XICF"
  * int CRC32C of everything before it
  * </pre>
  *
- * <p>The file is private: it holds the hash base. It is created readable by its owner only.
+ * <p>The file is private: it holds the hash base and the SipHash key. It is created readable by its
+ * owner only.
  */
 public final class IndexFile {
   private static final int MAGIC = 0x46434958; // "FCIX"
   private static final int END = 0x58494346; // "XICF"
-  private static final int VERSION = 1;
+  private static final int VERSION = 2;
   private static final int SHA_BYTES = 32;
   private static final int HEADER = 4 + 4 + SHA_BYTES + 8;
   private static final int TRAILER = 4;
-  private static final int SECTIONS = 11;
+  private static final int SECTIONS = 12;
 
   private IndexFile() {}
 
@@ -96,7 +98,8 @@ public final class IndexFile {
             bytes(w.brands().stream().mapToInt(Brand::tier).toArray()),
             ByteBuffer.wrap(w.trancoListId().getBytes(StandardCharsets.US_ASCII)),
             ByteBuffer.wrap(HexFormat.of().parseHex(w.trancoFileSha256())),
-            bytes(w.trancoRegistrableFingerprints()),
+            bytes(new long[] {index.tranco().k0, index.tranco().k1}),
+            bytes(index.tranco().fingerprints),
             ByteBuffer.allocate(4).putInt(0, END));
     long size = HEADER + TRAILER;
     for (ByteBuffer s : sections) {
@@ -142,6 +145,7 @@ public final class IndexFile {
     int[] tiers = ints(section(in));
     String listId = new String(array(section(in)), StandardCharsets.US_ASCII);
     String fileSha256 = HexFormat.of().formatHex(array(section(in)));
+    long[] key = longs(section(in));
     long[] fingerprints = longs(section(in));
 
     List<Brand> brands = new ArrayList<>(brandOffset.length);
@@ -151,8 +155,9 @@ public final class IndexFile {
       brands.add(new Brand(i, label, ranks[i], tiers[i]));
     }
     return new BrandIndex(
-        new Watchlist(brands, listId, fileSha256, fingerprints),
-        new ContainmentIndex(brandBytes, brandOffset, brandLength, distinctLengths, table, base));
+        new Watchlist(brands, listId, fileSha256),
+        new ContainmentIndex(brandBytes, brandOffset, brandLength, distinctLengths, table, base),
+        new TrancoFilter(key[0], key[1], fingerprints));
   }
 
   /** Whether all sections are there and end exactly at the checksum, as in a complete file. */

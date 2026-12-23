@@ -1,11 +1,11 @@
 package firstcert.core.match;
 
 import firstcert.core.normalize.NormalizedName;
+import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.LongAdder;
 
@@ -16,18 +16,28 @@ public final class BrandIndex {
 
   private final Watchlist watchlist;
   private final ContainmentIndex containment;
-  private final long[] trancoFingerprints;
+  private final TrancoFilter tranco;
   private final LongAdder probeCapOverflows = new LongAdder();
 
-  BrandIndex(Watchlist watchlist, ContainmentIndex containment) {
+  BrandIndex(Watchlist watchlist, ContainmentIndex containment, TrancoFilter tranco) {
     this.watchlist = watchlist;
     this.containment = containment;
-    this.trancoFingerprints = watchlist.trancoRegistrableFingerprints();
+    this.tranco = tranco;
   }
 
-  /** Builds the index with a fresh random hash base. */
-  public static BrandIndex build(Watchlist w) {
-    return new BrandIndex(w, ContainmentIndex.build(w, new SecureRandom().nextLong() | 1));
+  /**
+   * Builds the index with a fresh random hash base and a fresh random 128-bit fingerprint key.
+   *
+   * @param list the Tranco list file the watchlist was built from
+   * @throws firstcert.core.watchlist.WatchlistException if it is another file
+   */
+  public static BrandIndex build(Watchlist w, TrancoList list) {
+    list.requireListOf(w);
+    SecureRandom random = new SecureRandom();
+    return new BrandIndex(
+        w,
+        ContainmentIndex.build(w, random.nextLong() | 1),
+        TrancoFilter.build(list, random.nextLong(), random.nextLong()));
   }
 
   public Watchlist watchlist() {
@@ -38,9 +48,14 @@ public final class BrandIndex {
     return containment;
   }
 
+  /** Holds the secret key, for {@link IndexFile} only. */
+  TrancoFilter tranco() {
+    return tranco;
+  }
+
   /** Whether a registrable domain (lowercase punycode) is on the Tranco list. */
   public boolean isTrancoDomain(String registrable) {
-    return Arrays.binarySearch(trancoFingerprints, Watchlist.fingerprint(registrable)) >= 0;
+    return tranco.contains(registrable);
   }
 
   /**

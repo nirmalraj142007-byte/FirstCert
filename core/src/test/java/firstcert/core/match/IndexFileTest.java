@@ -2,7 +2,9 @@ package firstcert.core.match;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import firstcert.core.match.IndexCorruptException.Reason;
 import firstcert.core.watchlist.Watchlist;
@@ -23,20 +25,23 @@ class IndexFileTest {
   }
 
   private final BrandIndex small =
-      BrandIndex.build(
-          TestWatchlists.of(List.of("paypal", "amazon", "google-pay"), "paypal.com", "a.net"));
+      TestWatchlists.index(List.of("paypal", "amazon", "google-pay"), "paypal.com", "a.net");
 
   @Test
   void roundTripOfTheCommittedWatchlist() {
-    BrandIndex before = BrandIndex.build(Watchlist.load(TestWatchlists.V0));
+    BrandIndex before = BrandIndex.build(TestWatchlists.v0(), TestWatchlists.v0List());
     Path file = dir.resolve("v0.fcix");
     IndexFile.write(before, file);
-    assertSameIndex(before, IndexFile.read(file));
+    BrandIndex after = IndexFile.read(file);
+    assertSameIndex(before, after);
+    // The key read back is the one the fingerprints were made with.
+    assertTrue(after.isTrancoDomain("paypal.com"));
+    assertFalse(after.isTrancoDomain("login-paypal-secure.com"));
   }
 
   @Test
   void roundTripOfAnEmptyWatchlist() {
-    BrandIndex before = BrandIndex.build(TestWatchlists.of(List.of()));
+    BrandIndex before = TestWatchlists.index(List.of());
     Path file = dir.resolve("empty.fcix");
     IndexFile.write(before, file);
     assertSameIndex(before, IndexFile.read(file));
@@ -48,7 +53,7 @@ class IndexFileTest {
     IndexFile.write(small, file);
     IndexFile.write(small, file); // replaces
     byte[] bytes = Files.readAllBytes(file);
-    assertArrayEquals(new byte[] {'F', 'C', 'I', 'X', 0, 0, 0, 1}, Arrays.copyOf(bytes, 8));
+    assertArrayEquals(new byte[] {'F', 'C', 'I', 'X', 0, 0, 0, 2}, Arrays.copyOf(bytes, 8));
     assertArrayEquals(small.watchlist().sha256(), Arrays.copyOfRange(bytes, 8, 40));
     try (Stream<Path> files = Files.list(file.resolveSibling(""))) {
       assertEquals(List.of(file), files.toList());
@@ -97,12 +102,14 @@ class IndexFileTest {
     assertArrayEquals(x.distinctLengths, y.distinctLengths);
     assertArrayEquals(x.table, y.table);
     assertEquals(x.base(), y.base());
+    assertEquals(a.tranco().k0, b.tranco().k0);
+    assertEquals(a.tranco().k1, b.tranco().k1);
+    assertArrayEquals(a.tranco().fingerprints, b.tranco().fingerprints);
     Watchlist v = a.watchlist();
     Watchlist w = b.watchlist();
     assertEquals(v.brands(), w.brands());
     assertEquals(v.trancoListId(), w.trancoListId());
     assertEquals(v.trancoFileSha256(), w.trancoFileSha256());
-    assertArrayEquals(v.trancoRegistrableFingerprints(), w.trancoRegistrableFingerprints());
     assertArrayEquals(v.sha256(), w.sha256());
   }
 }
