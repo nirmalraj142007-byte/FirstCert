@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
  * full tiles that are new since the last one become one work unit.
  *
  * <p>A log that is briefly unavailable does not end the run: the unit continues from its stored
- * progress at the next checkpoint.
+ * progress at the next checkpoint. Every poll logs how far the tail is behind.
  */
 public final class LiveTail {
   static final Duration POLL = Duration.ofSeconds(5);
@@ -56,8 +56,22 @@ public final class LiveTail {
    *
    * @param units work units, all of them done
    * @param entries entries in these units, matched or rejected
+   * @param firstTreeSize tree size at the start
+   * @param lastTreeSize tree size at the end, read again after the last unit
+   * @param savedUpto one past the last saved entry
+   * @param lag entries in full tiles at the end that are not saved
+   * @param maxLag the largest lag that any checkpoint showed. A cache in front of the log can hold
+   *     checkpoints back, so new tiles arrive in bursts and this is normally above 0
    */
-  public record Summary(long jobId, int units, long entries) {}
+  public record Summary(
+      long jobId,
+      int units,
+      long entries,
+      long firstTreeSize,
+      long lastTreeSize,
+      long savedUpto,
+      long lag,
+      long maxLag) {}
 
   private final UnitRunner runner;
   private final JobStore store;
@@ -121,20 +135,28 @@ public final class LiveTail {
       Thread.currentThread().interrupt();
       throw new PipelineException(Reason.INTERRUPTED, "tail of " + log.name(), e);
     }
-    run.requireComplete();
+    Summary summary = run.finish();
     store.finishJob(run.jobId);
-    return new Summary(run.jobId, run.units, run.entries);
+    return summary;
   }
 
   /** The state of one {@link LiveTail#run}. */
   private final class Run {
     final long jobId;
     final short logId;
-    int units;
-    long entries;
 
-    /** The first tile after the last unit; -1 before the first checkpoint. */
-    private long nextTile = -1;
+    private int units;
+    private long entries;
+
+    /** Tree size of the first and of the newest checkpoint; -1 before the first one. */
+    private long firstTreeSize = -1;
+
+    private long treeSize = -1;
+
+    /** The next entry to save. The first checkpoint sets it: the tail starts there, not at 0. */
+    private long savedUpto;
+
+    private long maxLag;
 
     /** The unit in work and why it is not done yet. */
     private @Nullable WorkUnit unit;
@@ -146,51 +168,86 @@ public final class LiveTail {
       this.logId = logId;
     }
 
+    /** One past the last entry of the last full tile. */
+    private long fullUpto() {
+      return treeSize - treeSize % TileClient.FULL_WIDTH;
+    }
+
+    /** Entries in full tiles that are not saved. */
+    private long lag() {
+      return Math.max(0, fullUpto() - savedUpto);
+    }
+
+    /**
+     * Everything this poll finds is processed before it returns, so the lag that shows whether the
+     * tail keeps up is the one found here, before the work: it grows when the work takes longer
+     * than the log needs to add the same number of entries.
+     */
     void poll() {
-      if (unit == null) {
-        unit = newUnit();
-      }
-      WorkUnit u = unit;
-      if (u == null) {
+      readCheckpoint();
+      if (firstTreeSize < 0) {
         return;
       }
+      long found = lag();
+      maxLag = Math.max(maxLag, found);
+      long start = ticker.nanoTime();
+      work();
+      LOG.info(
+          "poll of {}: lag={} lag_after={} tree_size={} saved_upto={} millis={}",
+          log.name(),
+          found,
+          lag(),
+          treeSize,
+          savedUpto,
+          Duration.ofNanos(ticker.nanoTime() - start).toMillis());
+    }
+
+    private void work() {
+      WorkUnit u = unit;
+      if (u == null) {
+        if (lag() == 0) {
+          return;
+        }
+        u = store.openUnit(jobId, logId, savedUpto, fullUpto());
+        unit = u;
+      }
       try {
-        RunStats stats = runner.run(source, log, u);
-        LOG.info("unit {} done: {}", u.unitId(), stats);
+        runner.run(source, log, u);
       } catch (PipelineException e) {
         if (!isTemporary(e)) {
           throw e;
         }
         LOG.warn("unit {} is not done, trying again: {}", u.unitId(), String.valueOf(e.getCause()));
         lastFailure = e;
-        unit = store.openUnit(jobId, logId, u.startIdx(), u.endIdx()); // with its progress
+        WorkUnit rest = store.openUnit(jobId, logId, u.startIdx(), u.endIdx());
+        unit = rest;
+        savedUpto = rest.doneUpto();
         return;
       }
-      nextTile = u.endIdx() / TileClient.FULL_WIDTH;
+      savedUpto = u.endIdx();
       units++;
       entries += u.endIdx() - u.startIdx();
       unit = null;
     }
 
-    private @Nullable WorkUnit newUnit() {
-      long fullTiles;
+    /** Keeps the largest tree size: a cache may still serve an older checkpoint. */
+    private void readCheckpoint() {
+      long size;
       try {
-        fullTiles = checkpoints.apply(log).treeSize() / TileClient.FULL_WIDTH;
+        size = checkpoints.apply(log).treeSize();
       } catch (CtFetchException | MalformedCheckpointException e) {
-        LOG.warn("no checkpoint of {}: {}", log.name(), e.getMessage());
+        LOG.warn("no checkpoint of {}, the lag may be higher: {}", log.name(), e.getMessage());
         lastFailure = e;
-        return null;
+        return;
       }
-      if (nextTile < 0) {
-        nextTile = fullTiles; // the tail starts here, not at entry 0
+      if (size < treeSize) {
+        LOG.warn("the checkpoint of {} went back from {} to {}", log.name(), treeSize, size);
       }
-      if (fullTiles < nextTile) {
-        LOG.warn("the checkpoint of {} went back to {} full tiles", log.name(), fullTiles);
+      treeSize = Math.max(treeSize, size);
+      if (firstTreeSize < 0) {
+        firstTreeSize = treeSize;
+        savedUpto = fullUpto();
       }
-      return fullTiles <= nextTile
-          ? null
-          : store.openUnit(
-              jobId, logId, nextTile * TileClient.FULL_WIDTH, fullTiles * TileClient.FULL_WIDTH);
     }
 
     /** The log is overloaded, or a cache does not have the newest tile yet. */
@@ -200,15 +257,21 @@ public final class LiveTail {
               || c.reason() == CtFetchException.Reason.NOT_FOUND);
     }
 
-    void requireComplete() {
-      if (nextTile < 0 || unit != null) {
+    /** Compares the progress with a new checkpoint, not with the one just worked off. */
+    Summary finish() {
+      readCheckpoint();
+      if (firstTreeSize < 0) {
+        throw new PipelineException(
+            Reason.FETCH_FAILED, "no checkpoint of " + log.name(), lastFailure);
+      }
+      maxLag = Math.max(maxLag, lag());
+      if (unit != null) {
         throw new PipelineException(
             Reason.FETCH_FAILED,
-            unit == null
-                ? "no checkpoint of " + log.name()
-                : "unit " + unit.unitId() + " of " + log.name() + " is not done",
+            "unit " + unit.unitId() + " of " + log.name() + " is not done, lag " + lag(),
             lastFailure);
       }
+      return new Summary(jobId, units, entries, firstTreeSize, treeSize, savedUpto, lag(), maxLag);
     }
   }
 }

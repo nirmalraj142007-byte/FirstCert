@@ -45,7 +45,7 @@ class LiveTailIT {
   private final FakeTicker ticker = new FakeTicker();
   private final List<Long> pollSeconds = new ArrayList<>();
 
-  /** Follows the log for as many polls as there are tree sizes. */
+  /** Follows the log; the last tree size is the one read after the last poll. */
   private Summary tail(TileSource source, long... treeSizes) {
     LiveTail tail =
         new LiveTail(
@@ -63,7 +63,7 @@ class LiveTailIT {
             LOG,
             TestDb.PROVENANCE,
             ticker);
-    return tail.run(LiveTail.POLL.multipliedBy(treeSizes.length - 1));
+    return tail.run(LiveTail.POLL.multipliedBy(treeSizes.length - 2));
   }
 
   private static List<String> units(long job) {
@@ -85,9 +85,13 @@ class LiveTailIT {
             (FROM + 2) * 256 + 5,
             (FROM + 1) * 256, // an old checkpoint from a cache
             (FROM + 2) * 256 + 9,
-            TO * 256);
-    assertEquals(List.of(0L, 5L, 10L, 15L, 20L, 25L), pollSeconds);
-    assertEquals(new Summary(s.jobId(), 2, 256 * (TO - FROM)), s);
+            TO * 256,
+            TO * 256 + 3);
+    assertEquals(List.of(0L, 5L, 10L, 15L, 20L, 25L, 25L), pollSeconds);
+    assertEquals(
+        new Summary(
+            s.jobId(), 2, 256 * (TO - FROM), FROM * 256 + 10, TO * 256 + 3, TO * 256, 0, 3 * 256),
+        s);
     long middle = FROM + 2;
     assertEquals(
         List.of(
@@ -101,8 +105,9 @@ class LiveTailIT {
 
   @Test
   void aLogWithoutNewTilesGivesNoUnit() {
-    Summary s = tail(TILE_FILES, TO * 256, TO * 256 + 100);
+    Summary s = tail(TILE_FILES, TO * 256, TO * 256 + 100, TO * 256 + 200);
     assertEquals(0, s.units());
+    assertEquals(0, s.maxLag());
     assertEquals(List.of(), units(s.jobId()));
   }
 
@@ -117,12 +122,22 @@ class LiveTailIT {
           }
           return TILE_FILES.fetch(log, tile, width);
         };
-    // The poll after the failure continues the unit and does not ask for a checkpoint.
-    Summary s = tail(flaky, UNAVAILABLE, FROM * 256, UNAVAILABLE, TO * 256, TO * 256);
-    assertEquals(List.of(0L, 5L, 10L, 15L), pollSeconds);
+    Summary s = tail(flaky, UNAVAILABLE, FROM * 256, UNAVAILABLE, TO * 256, TO * 256, UNAVAILABLE);
+    assertEquals(List.of(0L, 5L, 10L, 15L, 20L, 20L), pollSeconds);
+    assertEquals(0, s.lag());
+    assertEquals(256 * (TO - FROM), s.maxLag());
     assertEquals(1, s.units());
     assertEquals(List.of(FROM + " " + TO + " " + TO + " done"), units(s.jobId()));
     assertEquals(2, fetches.get());
+  }
+
+  /** The log grows during the last unit: the tail has saved all it knew of, and is behind. */
+  @Test
+  void theFinalLagIsMeasuredAgainstANewCheckpoint() {
+    Summary s = tail(TILE_FILES, FROM * 256, (FROM + 1) * 256, (FROM + 4) * 256 + 255);
+    assertEquals((FROM + 1) * 256, s.savedUpto());
+    assertEquals(3 * 256, s.lag());
+    assertEquals(3 * 256, s.maxLag());
   }
 
   @Test
@@ -132,9 +147,13 @@ class LiveTailIT {
           throw new LogUnavailableException(503, Optional.empty(), "tile");
         };
     PipelineException e =
-        assertThrows(PipelineException.class, () -> tail(down, FROM * 256, TO * 256, TO * 256));
+        assertThrows(
+            PipelineException.class, () -> tail(down, FROM * 256, TO * 256, TO * 256, TO * 256));
     assertEquals(Reason.FETCH_FAILED, e.reason());
-    e = assertThrows(PipelineException.class, () -> new LiveTailIT().tail(down, UNAVAILABLE));
+    assertTrue(String.valueOf(e.getMessage()).endsWith("lag 1280"), e.getMessage());
+    e =
+        assertThrows(
+            PipelineException.class, () -> new LiveTailIT().tail(down, UNAVAILABLE, UNAVAILABLE));
     assertInstanceOf(LogUnavailableException.class, e.getCause());
   }
 

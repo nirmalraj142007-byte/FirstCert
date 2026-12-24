@@ -1,6 +1,6 @@
 # State
 
-Current phase: 5 done. Next: phase 6.
+Current phase: 5a done. Next: phase 5b.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -9,7 +9,7 @@ Current phase: 5 done. Next: phase 6.
 - 2: `firstcert.ct.CertNames.extract` (SAN dNSNames, CN only without SAN, 1,000-name cap, BouncyCastle) and `firstcert.core.normalize` (`Normalizer`, `NormalizedName`, `RejectReason`): UTS #46 for IDN labels, confusable skeleton on non-ASCII characters only (accents and strokes dropped), Guava registrable domain. CLI: `names` (R2, R3, R10).
 - 3: `scripts/fetch_tranco.sh`; Tranco list 382KL (2026-12-09) in `data/tranco/`; `firstcert.core.watchlist` (`Brand`, `Watchlist`, `WatchlistBuilder`, `TrancoList`, stopwords); `data/watchlist/watchlist-v0.json` (10,000 brands); `firstcert.core.match` (`ContainmentIndex`: rolling hash + open addressing + byte check; `BrandIndex`: Tranco exclusion, skeleton labels, probe cap; `TrancoFilter`: list fingerprints with a secret random key per build; `IndexFile`: FCIX v2). Property tests against a String.indexOf oracle. CLI: `watchlist build`, `index build`, `match`. Local one-off numbers, not results: an index build takes about 1.2 s, nearly all of it fingerprinting the 1M listed domains (the 10,000-brand table alone took about 14 ms), 16 MiB heap after the build (R4, R5, R8, R10).
 - 4: `firstcert.core.oracle.BruteForceOracle` (String.indexOf reference, EXACT only; TYPO and APPROX throw UnsupportedOperationException) and `BrandIndexOracleProperties` (I1, I2); ct `TileSource` with `HttpTileSource` and `FileTileSource`; `firstcert.app.pipeline` (`Pipeline`, `TileFetcher`, `EntryProcessor`, `AlertSink`, `StdoutSink`, `AlertCandidate`, `RunStats`, `PipelineException`): virtual fetch threads with a per-log limit, queue of 64 tiles, fixed worker pool, first failure stops the run in under 5 s. Every fetched tile accounts for exactly `width` entries (`TileEntryCountException` otherwise) and `RunStats.entries + rejected` is the number requested. CLI: `replay`. The five fixture tiles give 1,280 entries, 0 rejected, 167 alerts with watchlist-v0, equal to the oracle (R11, R14, R53, R55).
-- 5: Flyway migrations `V1__coordination.sql` and `V2__alerts.sql`; `firstcert.app.db` (`Db` pool with `transaction`, `JobStore` for logs, watchlists, jobs and local work units, `WorkUnit`, `FencedCommitException`); `firstcert.app.pipeline`: `JdbcAlertSink` (progress, alerts and rejected entries in one transaction, conditioned on lease epoch and previous `done_upto`; every 4 tiles), `TileSequencer` (index order, window of 128 tiles), `UnitRunner`, `LiveTail`. CLI: `replay --sink jdbc`, `tail --follow`. Integration tests against PostgreSQL 17 in Testcontainers: `JdbcSinkIT`, `LiveTailIT` (R11, R15, R19).
+- 5a: Flyway migrations `V1__coordination.sql` and `V2__alerts.sql`; `firstcert.app.db` (`Db` pool with `transaction`, `JobStore` for logs, watchlists, jobs and local work units, `WorkUnit`, `FencedCommitException`); `firstcert.app.pipeline`: `JdbcAlertSink` (progress, alerts and rejected entries in one transaction, conditioned on lease epoch and previous `done_upto`; every 4 tiles), `TileSequencer` (index order, window of 128 tiles), `UnitRunner`, `LiveTail`. CLI: `replay --sink jdbc`, `tail --follow`. Integration tests against PostgreSQL 17 in Testcontainers: `JdbcSinkIT`, `LiveTailIT` (R11, R15, R19).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -26,7 +26,7 @@ Current phase: 5 done. Next: phase 6.
 - `./gradlew -q :app:run --args="match login-paypal-secure.com"`: brands in a name (type, brand, label, span, median lookup time); `--index <file.fcix>` uses an index file, otherwise the index is built in memory
 - `./gradlew -q :app:run --args="replay --source fixtures --sink stdout"`: runs the pipeline over the saved tiles; one JSON alert per line on stdout, totals in the log on stderr. For the real log: `--source http --log <name> --from-tile <a> --to-tile <b>` (b exclusive). Options `--threads`, `--index <file.fcix>`
 - `--sink jdbc` on the same command stores the range as a new 'replay' job and prints the job id. It needs `make up` and `FC_DB_PASSWORD` in the environment; the schema is migrated first
-- `./gradlew -q :app:run --args="tail --follow --minutes 2 --sink jdbc"`: follows a log (default sycamore2027h1, `--log <name>`) as a new 'live' job; prints job, units and entries. Same database settings
+- `./gradlew -q :app:run --args="tail --follow --minutes 2 --sink jdbc"`: follows a log (default sycamore2027h1, `--log <name>`) as a new 'live' job; prints job, units, entries, tree size at start and end, last saved entry, `lag` (entries in full tiles not saved, against a checkpoint read at the end) and `max_lag`; every poll logs its lag. Same database settings
 - `docker compose exec postgres psql -U firstcert -c "SELECT count(*) FROM alerts"`: look into the database
 - CLI logs (JSON) go to stderr; command output goes to stdout
 - `fixtures bench results demo aws-up aws-pause aws-down aws-check aws-secrets`: placeholders, print "added in a later phase"
@@ -39,7 +39,7 @@ Current phase: 5 done. Next: phase 6.
 | 3-4 | 2026-12-23 | 2.5 | ~1.5 (est.) | 2: certificate names, normalization, skeleton | pass |
 | 4-5 | 2026-12-23 | 3.0 | ~1.5 (est.) | 3: Tranco watchlist, containment index, index file, match CLI | pass |
 | 5 | 2026-12-23 | 2.0 | ~0.5 (est.) | 4: brute-force oracle, tile sources, bounded pipeline, replay CLI | pass |
-| 6 | 2026-12-24 | ? | ~0.5 (est.) | 5: PostgreSQL schema, fenced transactional sink, live tail | pass |
+| 6 | 2026-12-24 | 1.0 | ~0.6 | 5a: PostgreSQL schema, fenced transactional sink, live tail | pass |
 
 ## AWS sessions
 | date | start | end | instances | checklist result |
@@ -64,4 +64,4 @@ Current phase: 5 done. Next: phase 6.
 - A work unit left behind by a failed local run stays 'leased' with its progress; no command continues it yet. A database outage ends a tail (only log outages are retried).
 - `./gradlew build` needs Docker (Testcontainers) since phase 5.
 - The Docker image holds no `data/` directory, so `replay` and `tail` run on the host for now.
-- Actual hours for phases 1 to 3 and the planned hours of phase 5 are not known to the agent; owner to fill in the gate table.
+- Actual hours for phases 1 to 3 are not known to the agent; owner to fill in the gate table.

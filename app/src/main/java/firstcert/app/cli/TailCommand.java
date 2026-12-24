@@ -76,6 +76,11 @@ final class TailCommand {
       out.println("job\t" + s.jobId());
       out.println("units\t" + s.units());
       out.println("entries\t" + s.entries());
+      out.println("tree_size_start\t" + s.firstTreeSize());
+      out.println("tree_size_end\t" + s.lastTreeSize());
+      out.println("last_saved_entry\t" + (s.savedUpto() - 1));
+      out.println("lag\t" + s.lag());
+      out.println("max_lag\t" + s.maxLag());
     }
   }
 
