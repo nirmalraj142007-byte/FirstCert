@@ -1,0 +1,413 @@
+package firstcert.app.pipeline;
+
+import static firstcert.app.pipeline.PipelineFixtures.FROM;
+import static firstcert.app.pipeline.PipelineFixtures.LOG;
+import static firstcert.app.pipeline.PipelineFixtures.TILE_FILES;
+import static firstcert.app.pipeline.PipelineFixtures.TO;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import firstcert.app.db.DbException;
+import firstcert.app.db.FencedCommitException;
+import firstcert.app.db.WorkUnit;
+import firstcert.app.pipeline.PipelineException.Reason;
+import firstcert.app.pipeline.PipelineFixtures.CollectingSink;
+import firstcert.core.match.Match;
+import firstcert.core.match.MatchType;
+import firstcert.core.normalize.Normalized;
+import firstcert.core.normalize.NormalizedName;
+import firstcert.core.normalize.Normalizer;
+import firstcert.ct.FileTileSource;
+import firstcert.ct.MalformedEntryException;
+import firstcert.ct.TileClient;
+import firstcert.ct.TileSource;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Commits against a real PostgreSQL. */
+class JdbcSinkIT {
+  private static final long START = FROM * 256;
+  private static final long END = TO * 256;
+
+  private final Pipeline pipeline = new Pipeline(PipelineFixtures.INDEX, 8, 4);
+  private final UnitRunner runner = new UnitRunner(pipeline, TestDb.DB);
+  private final long job = TestDb.newJob();
+
+  @Test
+  void aReplayStoresOneAlertPerCertificateAndBrand() {
+    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    RunStats stats = runner.run(TILE_FILES, LOG, unit);
+
+    CollectingSink all = new CollectingSink();
+    pipeline.run(TILE_FILES, LOG, FROM, TO, all);
+    long distinct =
+        all.alerts.stream()
+            .map(a -> List.of(ByteBuffer.wrap(a.leafHash()), a.match().brandId()))
+            .distinct()
+            .count();
+    assertEquals(all.alerts.size(), stats.alerts());
+    assertTrue(distinct > 0);
+    assertEquals(distinct, TestDb.alerts(job));
+    assertEquals(
+        List.of("done " + END + " local 0"),
+        TestDb.query(
+            "SELECT state, done_upto, owner, lease_epoch FROM work_units WHERE job_id = ?", job));
+
+    // The span, applied to what the name looks like, gives the brand.
+    assertEquals(
+        distinct,
+        TestDb.number(
+            """
+            SELECT count(*) FROM alerts a JOIN jobs j USING (job_id)
+            JOIN brands b ON b.watchlist_sha = j.watchlist_sha AND b.brand_id = a.brand_id
+            WHERE a.job_id = ? AND a.epoch = 0 AND a.committed_by = 'local' AND a.detector = 0
+              AND a.ct_day = (a.ct_time AT TIME ZONE 'UTC')::date AND a.match_type = 1
+              AND substr(coalesce(a.skeleton, a.name), a.span_start + 1,
+                         a.span_end - a.span_start) = b.label
+            """,
+            job));
+  }
+
+  @Test
+  void replayingAFinishedRangeAddsNothing() {
+    runner.run(TILE_FILES, LOG, TestDb.unit(job, FROM, TO));
+    List<String> before = rows(job);
+
+    WorkUnit again = TestDb.unit(job, FROM, TO);
+    assertEquals(END, again.doneUpto());
+    assertEquals(0, runner.run(TILE_FILES, LOG, again).entries());
+    assertEquals(before, rows(job));
+  }
+
+  /** Here every alert is inserted a second time, and only the unique key stops it. */
+  @Test
+  void replayingAfterAResetAddsNothing() {
+    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    runner.run(TILE_FILES, LOG, unit);
+    List<String> before = rows(job);
+    assertTrue(!before.isEmpty());
+
+    TestDb.execute("UPDATE work_units SET done_upto = start_idx WHERE unit_id = " + unit.unitId());
+    WorkUnit reset = TestDb.unit(job, FROM, TO);
+    assertEquals(START, reset.doneUpto());
+    assertEquals(256 * (TO - FROM), runner.run(TILE_FILES, LOG, reset).entries());
+    assertEquals(before, rows(job));
+    assertEquals(END, TestDb.doneUpto(unit));
+  }
+
+  @Test
+  void theStoredAlertsDoNotDependOnTiming() {
+    new UnitRunner(new Pipeline(PipelineFixtures.INDEX, 1, 1), TestDb.DB)
+        .run(TILE_FILES, LOG, TestDb.unit(job, FROM, TO));
+    for (int i = 0; i < 5; i++) {
+      long other = TestDb.newJob();
+      runner.run(TILE_FILES, LOG, TestDb.unit(other, FROM, TO));
+      assertEquals(rows(job), rows(other));
+    }
+  }
+
+  @Test
+  void aCommitWithAnotherEpochIsFenced() {
+    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    WorkUnit other = withEpoch(unit, 1);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, other);
+    assertThrows(
+        FencedCommitException.class,
+        () -> sink.commit(START, START + 1024, List.of(alert("paypal-a.com", 1)), List.of()));
+    assertEquals(START, TestDb.doneUpto(unit));
+    assertEquals(0, TestDb.alerts(job));
+
+    // The same through the pipeline, which reports it as the cause.
+    PipelineException e =
+        assertThrows(PipelineException.class, () -> runner.run(TILE_FILES, LOG, other));
+    assertEquals(Reason.SINK_FAILED, e.reason());
+    assertInstanceOf(FencedCommitException.class, e.getCause());
+    assertEquals(START, TestDb.doneUpto(unit));
+    assertEquals(0, TestDb.alerts(job));
+  }
+
+  @Test
+  void aCommitFromOldProgressIsFenced() {
+    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit);
+    sink.commit(START, START + 1024, List.of(alert("paypal-a.com", 1)), List.of());
+    assertThrows(
+        FencedCommitException.class,
+        () -> sink.commit(START, START + 1024, List.of(alert("paypal-b.com", 2)), List.of()));
+    assertEquals(START + 1024, TestDb.doneUpto(unit));
+    assertEquals(1, TestDb.alerts(job));
+  }
+
+  /** PostgreSQL itself refuses one of the alerts, after others of the batch went in. */
+  @Test
+  void aFailedInsertChangesNeitherProgressNorAlerts() {
+    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit);
+    sink.commit(START, START + 1024, List.of(alert("paypal-first.com", 1)), List.of());
+    TestDb.execute(
+        "ALTER TABLE alerts ADD CONSTRAINT refused CHECK (name <> 'paypal-refused.com')");
+    try {
+      DbException e =
+          assertThrows(
+              DbException.class,
+              () ->
+                  sink.commit(
+                      START + 1024,
+                      END,
+                      List.of(alert("paypal-ok.com", 2), alert("paypal-refused.com", 3)),
+                      List.of(rejected(START + 1030, 1, "x"))));
+      assertEquals(DbException.Reason.TRANSACTION_FAILED, e.reason());
+      assertInstanceOf(java.sql.SQLException.class, e.getCause());
+      assertEquals(START + 1024, TestDb.doneUpto(unit));
+      assertEquals(
+          List.of("paypal-first.com"),
+          TestDb.query("SELECT name FROM alerts WHERE job_id = ?", job));
+      assertEquals(0, TestDb.number("SELECT count(*) FROM rejected_entries WHERE job_id = ?", job));
+    } finally {
+      TestDb.execute("ALTER TABLE alerts DROP CONSTRAINT refused");
+    }
+  }
+
+  /** Tile 5 is held back while everything else that may run does. */
+  @Test
+  void progressNeverPassesALateTile() throws InterruptedException {
+    int tiles = 300;
+    CountDownLatch release = new CountDownLatch(1);
+    AtomicInteger fetched = new AtomicInteger();
+    TileSource source =
+        (log, tile, width) -> {
+          fetched.incrementAndGet();
+          if (tile == 5) {
+            awaitQuietly(release);
+          }
+          return PipelineFixtures.ENDLESS.fetch(log, tile, width);
+        };
+    WorkUnit unit = TestDb.unit(job, 0, tiles);
+    AtomicLong entries = new AtomicLong();
+    Thread run =
+        Thread.ofPlatform()
+            .daemon()
+            .start(() -> entries.set(runner.run(source, LOG, unit).entries()));
+
+    // Tiles 0 to 3 are committed, 4 waits for its group, and the window begins at 4.
+    int most = 4 + JdbcAlertSink.WINDOW_TILES;
+    awaitTrue(() -> fetched.get() == most && TestDb.doneUpto(unit) == 4 * 256);
+    Thread.sleep(500);
+    assertEquals(most, fetched.get(), "fetching must stop while the tile is missing");
+    assertEquals(4 * 256, TestDb.doneUpto(unit));
+
+    release.countDown();
+    assertTrue(run.join(Duration.ofSeconds(60)));
+    assertEquals(256L * tiles, entries.get());
+    assertEquals(256L * tiles, TestDb.doneUpto(unit));
+  }
+
+  /** The alerts of one certificate arrive in any order; the same one must win. */
+  @Test
+  void theBestNameOfACertificateIsKept() {
+    List<AlertCandidate> alerts =
+        new ArrayList<>(
+            List.of(
+                alert("a.paypal.example.com", 1, 1, 0), // label index 1
+                alert("x-paypal.example.com", 1, 0, 2), // later start
+                alert("paypal-b.example.com", 1, 0, 0), // later name
+                alert("paypal-a.example.com", 1, 0, 0)));
+    for (int i = 0; i < 24; i++) {
+      Collections.shuffle(alerts);
+      long j = TestDb.newJob();
+      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO))
+          .commit(START, START + 1024, alerts, List.of());
+      assertEquals(
+          List.of("paypal-a.example.com 0 6"),
+          TestDb.query("SELECT name, span_start, span_end FROM alerts WHERE job_id = ?", j));
+    }
+  }
+
+  @Test
+  void aLookalikeKeepsItsSkeletonAndTheSpanRefersToIt() {
+    // Cyrillic a: the ASCII form of the name does not contain the brand.
+    NormalizedName n =
+        assertInstanceOf(
+                Normalized.class, new Normalizer().normalize("www.my-xn.p\u0430ypal-login.com"))
+            .name();
+    Match m =
+        PipelineFixtures.INDEX.match(n).stream()
+            .filter(x -> brand(x.brandId()).equals("paypal"))
+            .findFirst()
+            .orElseThrow();
+    AlertCandidate a =
+        new AlertCandidate(
+            LOG.name(), START, new byte[] {1}, 0, n.ascii(), n.skeleton(), n.registrable(), m);
+    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO))
+        .commit(START, START + 1024, List.of(a, alert("paypal-a.com", 2)), List.of());
+    assertEquals(
+        List.of(n.ascii() + " www.my-xn.paypal-login.com paypal", "paypal-a.com null paypal"),
+        TestDb.query(
+            """
+            SELECT name, skeleton,
+                   substr(coalesce(skeleton, name), span_start + 1, span_end - span_start)
+            FROM alerts WHERE job_id = ? ORDER BY alert_id
+            """,
+            job));
+    assertTrue(n.ascii().contains("xn--"), n.ascii());
+  }
+
+  @Test
+  void aTimeThatPostgresCannotStoreIsLeftOut() {
+    List<AlertCandidate> alerts = new ArrayList<>();
+    for (long millis : new long[] {Long.MIN_VALUE, -1, 0, Long.MAX_VALUE}) {
+      Match m = new Match(0, 0, 0, 1, MatchType.EXACT, 0);
+      byte[] leaf = {(byte) alerts.size()};
+      alerts.add(new AlertCandidate(LOG.name(), START, leaf, millis, "a.com", "a.com", "a.com", m));
+    }
+    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO))
+        .commit(START, START + 1024, alerts, List.of());
+    assertEquals(
+        List.of("null", "null", "1970-01-01", "null"),
+        TestDb.query("SELECT ct_day FROM alerts WHERE job_id = ? ORDER BY leaf_hash", job));
+  }
+
+  @Test
+  void everyEntryAfterAFramingErrorHasARow(@TempDir Path dir) throws IOException {
+    Path good = PipelineFixtures.ROOT.resolve(LOG.name());
+    Path file = dir.resolve(LOG.name()).resolve(TileClient.dataTilePath(0, 256));
+    Files.createDirectories(file.getParent());
+    byte[] tile = Files.readAllBytes(good.resolve(TileClient.dataTilePath(FROM, 256)));
+    Files.write(file, Arrays.copyOf(tile, tile.length / 2));
+    TileSource cut = new FileTileSource(dir);
+    int intact = cut.fetch(LOG, 0, 256).entries().size();
+    assertTrue(intact > 0 && intact < 255);
+
+    WorkUnit unit = TestDb.unit(job, 0, 1);
+    RunStats stats = runner.run(cut, LOG, unit);
+    assertEquals(256 - intact, stats.rejected());
+    assertEquals(256, TestDb.doneUpto(unit));
+    assertEquals(
+        List.of((256 - intact) + " " + intact + " 255 1 1"),
+        TestDb.query(
+            """
+            SELECT count(*), min(entry_idx), max(entry_idx), min(reason), max(reason)
+            FROM rejected_entries WHERE job_id = ? AND detail LIKE 'at byte %'
+            """,
+            job));
+  }
+
+  @Test
+  void theDetailOfARejectedEntryIsMadeStorable() {
+    String emoji = "\uD83D\uDE00";
+    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO))
+        .commit(
+            START,
+            START + 1024,
+            List.of(),
+            List.of(
+                rejected(START, 1, "a\0b\0"),
+                rejected(START + 1, 1, "half \uD83D pair"),
+                rejected(START + 2, 2, emoji.repeat(300))));
+    assertEquals(
+        List.of("ab", "half ? pair", emoji.repeat(200), emoji.repeat(200)),
+        TestDb.query(
+            "SELECT detail FROM rejected_entries WHERE job_id = ? ORDER BY entry_idx", job));
+  }
+
+  @Test
+  void aUnitCannotBeOpenedWithAnotherEnd() {
+    TestDb.unit(job, FROM, TO);
+    DbException e = assertThrows(DbException.class, () -> TestDb.unit(job, FROM, TO + 1));
+    assertEquals(DbException.Reason.CONFLICTING_ROW, e.reason());
+  }
+
+  @Test
+  void anUnfinishedUnitCannotBeMarkedDone() {
+    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    assertThrows(FencedCommitException.class, () -> TestDb.STORE.finishUnit(unit));
+    assertEquals(
+        List.of("leased"),
+        TestDb.query("SELECT state FROM work_units WHERE unit_id = ?", unit.unitId()));
+  }
+
+  @Test
+  void logsAndWatchlistsAreStoredOnce() {
+    TestDb.newJob();
+    assertEquals(TestDb.STORE.logId(LOG), TestDb.STORE.logId(LOG));
+    assertEquals(1, TestDb.number("SELECT count(*) FROM logs WHERE name = ?", LOG.name()));
+    assertEquals(1, TestDb.number("SELECT count(*) FROM watchlists"));
+    assertEquals(
+        PipelineFixtures.INDEX.watchlist().brands().size(),
+        TestDb.number("SELECT count(*) FROM brands"));
+    assertEquals(
+        List.of("replay local test-sha"),
+        TestDb.query("SELECT kind, env, git_sha FROM jobs WHERE job_id = ?", job));
+  }
+
+  /** The alerts of a job without the columns that differ between jobs. */
+  private static List<String> rows(long job) {
+    return TestDb.query(
+        """
+        SELECT detector, encode(leaf_hash, 'hex'), log_id, entry_idx, ct_time, ct_day, name,
+               skeleton, registrable, brand_id, match_type, span_start, span_end, score, epoch
+        FROM alerts WHERE job_id = ? ORDER BY leaf_hash, brand_id
+        """,
+        job);
+  }
+
+  private static String brand(int id) {
+    return PipelineFixtures.INDEX.watchlist().brands().get(id).label();
+  }
+
+  private static WorkUnit withEpoch(WorkUnit u, long epoch) {
+    return new WorkUnit(
+        u.unitId(), u.jobId(), u.logId(), u.startIdx(), u.endIdx(), u.doneUpto(), u.owner(), epoch);
+  }
+
+  private static AlertCandidate alert(String name, int certificate) {
+    return alert(name, certificate, 0, 0);
+  }
+
+  private static AlertCandidate alert(String name, int certificate, int label, int start) {
+    return new AlertCandidate(
+        LOG.name(),
+        START + certificate,
+        new byte[] {(byte) certificate},
+        1_800_000_000_000L,
+        name,
+        name,
+        "example.com",
+        new Match(3, label, start, start + 6, MatchType.EXACT, 0));
+  }
+
+  private static Rejected rejected(long index, int count, String detail) {
+    return new Rejected(LOG.name(), index, count, MalformedEntryException.Reason.BAD_DER, detail);
+  }
+
+  private static void awaitQuietly(CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  private static void awaitTrue(BooleanSupplier condition) throws InterruptedException {
+    long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+    while (!condition.getAsBoolean()) {
+      assertTrue(System.nanoTime() < deadline, "condition not reached");
+      Thread.sleep(10);
+    }
+  }
+}

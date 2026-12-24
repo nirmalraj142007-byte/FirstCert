@@ -21,7 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Reads tiles, matches their certificate names and hands the alerts to a sink:
+ * Reads tiles, matches their certificate names and hands the results to a sink:
  *
  * <pre>
  * virtual fetch threads -> queue of 64 tiles -> one worker thread per core -> sink
@@ -60,10 +60,10 @@ public final class Pipeline {
 
   /**
    * Processes the full tiles {@code fromTile} (inclusive) to {@code toTile} (exclusive). Returns
-   * only after every requested entry was matched or rejected and the sink took every alert.
+   * only after every requested entry was matched or rejected and the sink took every result.
    *
    * @throws PipelineException if anything failed or this thread was interrupted; the sink may have
-   *     received some of the alerts by then
+   *     received some of the results by then
    */
   public RunStats run(TileSource src, LogInfo log, long fromTile, long toTile, AlertSink sink) {
     if (fromTile < 0 || toTile < fromTile) {
@@ -84,7 +84,7 @@ public final class Pipeline {
             outcome::completeExceptionally);
     TileFetcher fetcher =
         new TileFetcher(
-            src, log, permits(log), queue, maxQueueSize, outcome::completeExceptionally);
+            src, log, permits(log), sink, queue, maxQueueSize, outcome::completeExceptionally);
     try {
       processor.start();
       fetcher.start(LongStream.range(fromTile, toTile), threads);
@@ -107,6 +107,11 @@ public final class Pipeline {
           Reason.WRONG_TOTAL,
           log.name() + ": " + total + " entries processed, " + requested + " requested",
           null);
+    }
+    try {
+      sink.finish();
+    } catch (Throwable e) {
+      throw new PipelineException(Reason.SINK_FAILED, "end of run on " + log.name(), e);
     }
     if (processor.rejectedNames.sum() > 0) {
       LOG.info("{}: {} names cannot be matched", log.name(), processor.rejectedNames.sum());

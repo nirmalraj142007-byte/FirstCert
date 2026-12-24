@@ -19,7 +19,7 @@ class StdoutSinkTest {
   void writesOneSortedJsonLinePerAlert() {
     ByteArrayOutputStream buf = new ByteArrayOutputStream();
     new StdoutSink(new PrintStream(buf, false, StandardCharsets.UTF_8), watchlist())
-        .accept(List.of(alert(7, "b.com"), alert(7, "a.com"), alert(3, "c.com")));
+        .accept(tile(alert(7, "b.com"), alert(7, "a.com"), alert(3, "c.com")));
     String brand = watchlist().brands().get(0).label();
     assertEquals(
         line(3, "c.com", brand) + line(7, "a.com", brand) + line(7, "b.com", brand),
@@ -37,7 +37,7 @@ class StdoutSinkTest {
         };
     StdoutSink sink =
         new StdoutSink(new PrintStream(closed, true, StandardCharsets.UTF_8), watchlist());
-    assertThrows(IllegalStateException.class, () -> sink.accept(List.of(alert(1, "a.com"))));
+    assertThrows(IllegalStateException.class, () -> sink.accept(tile(alert(1, "a.com"))));
   }
 
   private static Watchlist watchlist() {
@@ -45,7 +45,12 @@ class StdoutSinkTest {
   }
 
   private static AlertCandidate alert(long entry, String name) {
-    return new AlertCandidate("log", entry, new byte[] {1, (byte) 0xAB}, 99, name, name, match());
+    return new AlertCandidate(
+        "log", entry, new byte[] {1, (byte) 0xAB}, 99, name, name, name, match());
+  }
+
+  private static TileResult tile(AlertCandidate... alerts) {
+    return new TileResult("log", 0, 256, List.of(alerts), List.of(), 0);
   }
 
   private static Match match() {

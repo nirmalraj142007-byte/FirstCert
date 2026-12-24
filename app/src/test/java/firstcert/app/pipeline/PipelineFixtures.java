@@ -38,8 +38,8 @@ final class PipelineFixtures {
     final ConcurrentLinkedQueue<AlertCandidate> alerts = new ConcurrentLinkedQueue<>();
 
     @Override
-    public void accept(List<AlertCandidate> batch) {
-      alerts.addAll(batch);
+    public void accept(TileResult tile) {
+      alerts.addAll(tile.alerts());
     }
 
     List<String> sorted() {

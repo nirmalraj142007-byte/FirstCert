@@ -26,6 +26,7 @@ final class TileFetcher {
   private final TileSource src;
   private final LogInfo log;
   private final Semaphore permits;
+  private final AlertSink sink;
   private final BlockingQueue<FetchedTile> queue;
   private final LongAccumulator maxQueueSize;
   private final Consumer<PipelineException> onFailure;
@@ -36,18 +37,21 @@ final class TileFetcher {
 
   /**
    * @param permits limits the fetches in flight; shared by all runs that read this log
+   * @param sink asked for room before each fetch
    * @param onFailure called when a tile cannot be delivered; the caller then has to {@link #stop}
    */
   TileFetcher(
       TileSource src,
       LogInfo log,
       Semaphore permits,
+      AlertSink sink,
       BlockingQueue<FetchedTile> queue,
       LongAccumulator maxQueueSize,
       Consumer<PipelineException> onFailure) {
     this.src = src;
     this.log = log;
     this.permits = permits;
+    this.sink = sink;
     this.queue = queue;
     this.maxQueueSize = maxQueueSize;
     this.onFailure = onFailure;
@@ -73,6 +77,7 @@ final class TileFetcher {
     PrimitiveIterator.OfLong tiles = tileIndexes.iterator();
     while (tiles.hasNext()) {
       long tile = tiles.nextLong();
+      sink.reserve(tile);
       permits.acquire();
       boolean started = false;
       try {

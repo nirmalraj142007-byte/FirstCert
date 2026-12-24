@@ -18,6 +18,7 @@ import firstcert.core.normalize.Normalizer;
 import firstcert.core.oracle.BruteForceOracle;
 import firstcert.ct.CertNames;
 import firstcert.ct.FileTileSource;
+import firstcert.ct.LeafDecoder;
 import firstcert.ct.LeafDecoder.DecodedTile;
 import firstcert.ct.LogEntry;
 import firstcert.ct.MalformedEntryException;
@@ -34,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -121,7 +123,7 @@ class PipelineTest {
     FetchedTile cut =
         new FetchedTile(
             "x", 0, new FileTileSource(dir).fetch(PipelineFixtures.LOG, 0, TileClient.FULL_WIDTH));
-    EntryProcessor.Result r = processor.process(cut);
+    TileResult r = processor.process(cut);
     processor.stop();
     assertEquals(cut.tile().entries().size(), r.entries());
     assertEquals(
@@ -130,7 +132,8 @@ class PipelineTest {
                 "x",
                 cut.tile().entries().size(),
                 256 - cut.tile().entries().size(),
-                MalformedEntryException.Reason.TRUNCATED)),
+                MalformedEntryException.Reason.TRUNCATED,
+                r.rejected().getFirst().detail())),
         r.rejected());
     assertTrue(!r.alerts().isEmpty());
   }
@@ -243,10 +246,9 @@ class PipelineTest {
   @Test
   void aSinkFailingOnTheLastTileIsNotASuccess() {
     AtomicInteger batches = new AtomicInteger();
-    int withAlerts = withAlerts();
     AlertSink sink =
         batch -> {
-          if (batches.incrementAndGet() == withAlerts) {
+          if (batches.incrementAndGet() == PipelineFixtures.TILES) {
             throw new AssertionError("an Error, not an Exception");
           }
         };
@@ -255,10 +257,41 @@ class PipelineTest {
     assertInstanceOf(AssertionError.class, e.getCause());
   }
 
-  private int withAlerts() {
-    AtomicInteger batches = new AtomicInteger();
-    runFixtures(batch -> batches.incrementAndGet());
-    return batches.get();
+  /** The end of the run is where a sink writes what it still holds. */
+  @Test
+  void aSinkFailingAtTheEndIsNotASuccess() {
+    IllegalStateException broken = new IllegalStateException("disk full");
+    AlertSink sink =
+        new AlertSink() {
+          @Override
+          public void accept(TileResult tile) {}
+
+          @Override
+          public void finish() {
+            throw broken;
+          }
+        };
+    PipelineException e = fails(() -> runFixtures(sink));
+    assertEquals(Reason.SINK_FAILED, e.reason());
+    assertSame(broken, e.getCause());
+  }
+
+  @Test
+  void theSinkGetsEveryTileAlsoWithoutAlerts() {
+    TileSource empty =
+        (log, tile, width) ->
+            new DecodedTile(
+                List.of(),
+                List.of(
+                    new LeafDecoder.Rejected(
+                        MalformedEntryException.Reason.TRUNCATED, 7, tile * width, width)));
+    ConcurrentLinkedQueue<TileResult> tiles = new ConcurrentLinkedQueue<>();
+    run(empty, 3, 5, tiles::add);
+    Rejected first =
+        new Rejected(
+            "sycamore2027h1", 768, 256, MalformedEntryException.Reason.TRUNCATED, "at byte 7");
+    assertEquals(List.of(3L, 4L), tiles.stream().map(TileResult::tileIndex).sorted().toList());
+    assertTrue(tiles.stream().anyMatch(t -> t.rejected().equals(List.of(first))));
   }
 
   @Test

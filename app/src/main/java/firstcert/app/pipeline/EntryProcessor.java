@@ -13,6 +13,7 @@ import firstcert.ct.MalformedEntryException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -20,8 +21,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 /** Parses and matches the tiles of one run on a fixed pool of platform threads. */
 final class EntryProcessor {
@@ -36,6 +39,9 @@ final class EntryProcessor {
   private final Consumer<PipelineException> onFailure;
   private final ExecutorService threads;
   private final AtomicInteger running;
+
+  /** The logging context of the thread that started the run, for the lines the workers log. */
+  private final @Nullable Map<String, String> mdc = MDC.getCopyOfContextMap();
 
   final LongAdder entries = new LongAdder();
   final LongAdder rejected = new LongAdder();
@@ -81,6 +87,9 @@ final class EntryProcessor {
   }
 
   private void work() {
+    if (mdc != null) {
+      MDC.setContextMap(mdc);
+    }
     try {
       for (FetchedTile t = queue.take(); !t.isEnd(); t = queue.take()) {
         handle(t);
@@ -101,44 +110,39 @@ final class EntryProcessor {
   }
 
   private void handle(FetchedTile t) {
-    Result r = process(t);
-    int bad = r.rejected.stream().mapToInt(Rejected::count).sum();
-    if (bad > 0) {
-      LOG.warn("tile {} of {}: rejected {}", t.tileIndex(), t.log(), r.rejected);
+    TileResult r = process(t);
+    if (!r.rejected().isEmpty()) {
+      LOG.warn("tile {} of {}: rejected {}", t.tileIndex(), t.log(), r.rejected());
     }
-    if (!r.alerts.isEmpty()) {
-      try {
-        sink.accept(r.alerts);
-      } catch (Throwable e) {
-        throw new PipelineException(
-            Reason.SINK_FAILED, "alerts of tile " + t.tileIndex() + " of " + t.log(), e);
-      }
+    try {
+      sink.accept(r);
+    } catch (Throwable e) {
+      throw new PipelineException(
+          Reason.SINK_FAILED, "result of tile " + t.tileIndex() + " of " + t.log(), e);
     }
-    entries.add(r.entries);
-    rejected.add(bad);
-    rejectedNames.add(r.rejectedNames);
-    alerts.add(r.alerts.size());
+    entries.add(r.entries());
+    rejected.add(r.rejectedEntries());
+    rejectedNames.add(r.rejectedNames());
+    alerts.add(r.alerts().size());
   }
 
-  /** What one tile gave; {@code entries} does not include the rejected ones. */
-  record Result(
-      int entries, List<AlertCandidate> alerts, List<Rejected> rejected, int rejectedNames) {}
-
   /** Matches every name of every entry. Malformed entries are returned, not thrown. */
-  Result process(FetchedTile t) {
+  TileResult process(FetchedTile t) {
     List<AlertCandidate> alerts = new ArrayList<>();
     List<Rejected> rejected = new ArrayList<>();
     int entries = 0;
     int rejectedNames = 0;
     for (LeafDecoder.Rejected r : t.tile().rejected()) {
-      rejected.add(new Rejected(t.log(), r.index(), r.count(), r.reason()));
+      rejected.add(
+          new Rejected(t.log(), r.index(), r.count(), r.reason(), "at byte " + r.offset()));
     }
     for (LogEntry e : t.tile().entries()) {
       CertNames names;
       try {
         names = CertNames.extract(e);
       } catch (MalformedEntryException ex) {
-        rejected.add(new Rejected(t.log(), e.index(), 1, ex.reason()));
+        rejected.add(
+            new Rejected(t.log(), e.index(), 1, ex.reason(), String.valueOf(ex.getMessage())));
         continue;
       }
       entries++;
@@ -158,12 +162,13 @@ final class EntryProcessor {
                     e.leafHash(),
                     e.timestampMillis(),
                     n.ascii(),
+                    n.skeleton(),
                     n.registrable(),
                     m));
           }
         }
       }
     }
-    return new Result(entries, List.copyOf(alerts), List.copyOf(rejected), rejectedNames);
+    return new TileResult(t.log(), t.tileIndex(), entries, alerts, rejected, rejectedNames);
   }
 }

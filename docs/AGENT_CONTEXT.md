@@ -68,5 +68,9 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
 - CLI: command output on stdout, JSON logs on stderr. `:app:run` runs in the repo root.
 - Pipeline: tile ranges are [from, to); an `AlertSink` is called by several threads at once;
   long-running loops check for a stopped run and do not rely on the interrupt alone.
+- Database: all writes go through `Db.transaction`. `done_upto` (exclusive) moves only in the
+  transaction that stores the alerts, conditioned on lease epoch and previous `done_upto`; on
+  `FencedCommitException` drop the unit. Applied migrations are never edited: add a new `V<n>__`.
+- Tests that need PostgreSQL use `TestDb` (Testcontainers, `postgres:17`) and a job of their own.
 - CT specs and log choice: docs/logs.md.
 - Commit messages: `phase <n>: <summary> (R..)`.

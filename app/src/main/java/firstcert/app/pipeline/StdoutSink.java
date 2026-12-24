@@ -6,9 +6,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import firstcert.core.watchlist.Watchlist;
 import java.io.PrintStream;
 import java.util.HexFormat;
-import java.util.List;
 
-/** Writes one JSON object per alert and line, sorted within each batch. */
+/** Writes one JSON object per alert and line, sorted within each tile. */
 public final class StdoutSink implements AlertSink {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -24,9 +23,14 @@ public final class StdoutSink implements AlertSink {
   }
 
   @Override
-  public void accept(List<AlertCandidate> batch) {
+  public void accept(TileResult tile) {
+    if (tile.alerts().isEmpty()) {
+      return;
+    }
     StringBuilder lines = new StringBuilder();
-    batch.stream().sorted(AlertCandidate.ORDER).forEach(a -> lines.append(json(a)).append('\n'));
+    tile.alerts().stream()
+        .sorted(AlertCandidate.ORDER)
+        .forEach(a -> lines.append(json(a)).append('\n'));
     synchronized (out) {
       out.print(lines);
       // A PrintStream never throws; without this check a closed pipe would look like success.

@@ -60,12 +60,14 @@ public final class Main {
         logs growth [--minutes 60] [--interval-seconds 60] [--at 2027-03-19] [--logs a,b] \
       [--out results/raw/log_growth]
         tail --once --log <name>
+        tail --follow [--log sycamore2027h1] --minutes <m> --sink jdbc \
+      [--index <file.fcix> | --watchlist <json>]
         names --tile <path> --first-index <n>
         watchlist build --tranco-id <ID> [--limit 10000] [--out data/watchlist/watchlist-v0.json]
         index build --watchlist <json> --out <dir>
         match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v0.json]
         replay --source fixtures|http --log <name> --from-tile <a> --to-tile <b, exclusive> \
-      [--sink stdout] [--threads <n>] [--index <file.fcix> | --watchlist <json>]\
+      [--sink stdout|jdbc] [--threads <n>] [--index <file.fcix> | --watchlist <json>]\
       """;
 
   static String version() {

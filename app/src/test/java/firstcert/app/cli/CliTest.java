@@ -94,6 +94,23 @@ class CliTest {
     }
   }
 
+  @Test
+  void tailRefusesBadOptions() {
+    for (String bad :
+        List.of(
+            "--log x",
+            "--once --follow --log x",
+            "--follow --sink jdbc",
+            "--follow --minutes 0 --sink jdbc",
+            "--follow --minutes 1",
+            "--follow --minutes 1 --sink stdout")) {
+      assertThrows(
+          Args.UsageException.class,
+          () -> TailCommand.run(List.of(bad.split(" ", -1)), System.out),
+          bad);
+    }
+  }
+
   /** Tests run in the app module, so every path needs its option. */
   private static List<String> replay(String... options) {
     List<String> args = new ArrayList<>(List.of(options));

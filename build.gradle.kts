@@ -103,6 +103,11 @@ project(":app") {
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logback-classic").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logstash-encoder").get())
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("jackson-databind").get())
+        add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("hikaricp").get())
+        add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("flyway-core").get())
+        add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("flyway-postgresql").get())
+        add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("postgresql").get())
+        add("testImplementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("testcontainers-postgresql").get())
     }
     // CLI paths (data/, results/) are relative to the repository root.
     tasks.named<JavaExec>("run") { workingDir = rootProject.projectDir }

@@ -1,14 +1,21 @@
 package firstcert.app.cli;
 
 import firstcert.app.config.Config;
+import firstcert.app.db.Db;
+import firstcert.app.db.JobStore;
+import firstcert.app.db.JobStore.Kind;
+import firstcert.app.db.JobStore.Provenance;
+import firstcert.app.db.WorkUnit;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.app.pipeline.RunStats;
 import firstcert.app.pipeline.StdoutSink;
+import firstcert.app.pipeline.UnitRunner;
 import firstcert.core.match.BrandIndex;
 import firstcert.ct.FileTileSource;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
+import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -18,9 +25,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * {@code replay}: runs the pipeline over a range of full tiles and prints the alerts as JSON lines.
- * The totals go to the log on stderr. For {@code --source fixtures}, log and range default to the
- * saved tiles.
+ * {@code replay}: runs the pipeline over a range of full tiles. The alerts are printed as JSON
+ * lines or, with {@code --sink jdbc}, stored as a new job. The totals go to the log on stderr. For
+ * {@code --source fixtures}, log and range default to the saved tiles.
  */
 final class ReplayCommand {
   private static final Logger LOG = LoggerFactory.getLogger(ReplayCommand.class);
@@ -39,8 +46,9 @@ final class ReplayCommand {
     if (!fixtures && !sourceName.equals("http")) {
       throw new Args.UsageException("--source must be fixtures or http, got " + sourceName);
     }
-    if (!a.get("sink", "stdout").equals("stdout")) {
-      throw new Args.UsageException("only --sink stdout exists so far");
+    String sink = a.get("sink", "stdout");
+    if (!sink.equals("stdout") && !sink.equals("jdbc")) {
+      throw new Args.UsageException("--sink must be stdout or jdbc, got " + sink);
     }
     String logName = fixtures ? a.get("log", FIXTURES_LOG) : a.required("log");
     long from = fixtures ? a.index("from-tile", FIXTURES_FROM) : a.index("from-tile");
@@ -61,10 +69,20 @@ final class ReplayCommand {
             ? new FileTileSource(Path.of(a.get("fixtures-dir", FIXTURES_DIR)))
             : new HttpTileSource(CtSupport.tileClient());
     BrandIndex index = MatchCommand.index(a);
-    int maxFetch = Config.fromEnv(System.getenv()).maxFetchPerLog();
+    Config config = Config.fromEnv(System.getenv());
+    Pipeline pipeline = new Pipeline(index, config.maxFetchPerLog(), threads);
     RunStats stats =
-        new Pipeline(index, maxFetch, threads)
-            .run(source, log, from, to, new StdoutSink(out, index.watchlist()));
+        sink.equals("stdout")
+            ? pipeline.run(source, log, from, to, new StdoutSink(out, index.watchlist()))
+            : replayJob(
+                pipeline,
+                source,
+                log,
+                from,
+                to,
+                JobSupport.provenance(a, index, config),
+                config,
+                out);
     LOG.info(
         "replay done: log={} tiles={} entries={} rejected={} alerts={} millis={}",
         log.name(),
@@ -73,5 +91,31 @@ final class ReplayCommand {
         stats.rejected(),
         stats.alerts(),
         stats.millis());
+  }
+
+  /** Runs the range as the only work unit of a new job. */
+  private static RunStats replayJob(
+      Pipeline pipeline,
+      TileSource source,
+      LogInfo log,
+      long from,
+      long to,
+      Provenance provenance,
+      Config config,
+      PrintStream out) {
+    try (Db db = Db.open(config, true)) {
+      JobStore store = new JobStore(db);
+      long job = store.createJob(Kind.REPLAY, provenance);
+      out.println("job\t" + job);
+      WorkUnit unit =
+          store.openUnit(
+              job,
+              store.logId(log),
+              Math.multiplyExact(from, (long) TileClient.FULL_WIDTH),
+              Math.multiplyExact(to, (long) TileClient.FULL_WIDTH));
+      RunStats stats = new UnitRunner(pipeline, db).run(source, log, unit);
+      store.finishJob(job);
+      return stats;
+    }
   }
 }
