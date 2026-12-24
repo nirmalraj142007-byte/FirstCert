@@ -1,8 +1,9 @@
 # Database settings of every container that runs firstcert. FC_DB_PASSWORD must be in .env.
-x-db-env: &db-env
+x-app-env: &app-env
   FC_DB_URL: ${FC_DB_URL:-jdbc:postgresql://postgres:5432/firstcert}
   FC_DB_USER: ${FC_DB_USER:-firstcert}
   FC_DB_PASSWORD: ${FC_DB_PASSWORD}
+  FC_ENV: ${FC_ENV:-local}
 
 services:
   postgres:
@@ -21,15 +22,41 @@ services:
       timeout: 5s
       retries: 10
 
-  selfcheck:
-    build: .
-    command: ["selfcheck"]
-    environment:
-      <<: *db-env
+  # Stores the alerts of the saved tiles, once: --reuse keeps a second run from adding a job.
+  replay-fixtures:
+    image: firstcert:local
+    pull_policy: never # built by the api service
+    command: ["replay", "--source", "fixtures", "--sink", "jdbc", "--reuse"]
+    environment: *app-env
+    healthcheck:
+      disable: true
     depends_on:
       postgres:
         condition: service_healthy
     restart: "no"
+
+  api:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${FC_GIT_SHA:-}
+    image: firstcert:local
+    command: ["api"]
+    environment: *app-env
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s # the index is built before the server listens
+      start_interval: 1s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      replay-fixtures:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:

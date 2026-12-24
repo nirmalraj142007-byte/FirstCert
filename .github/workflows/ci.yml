@@ -32,3 +32,31 @@ jobs:
         run: ./gradlew build -PjqwikTries=10000
       - name: UI check
         run: make ui-check
+
+  image:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/nirmalraj142007-byte/firstcert
+    steps:
+      - uses: actions/checkout@v4
+      # Only the runtime stage's commands are emulated; npm and Gradle run natively.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push (amd64, arm64)
+        run: >
+          docker buildx build --platform linux/amd64,linux/arm64
+          --build-arg GIT_SHA="$GITHUB_SHA"
+          --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:main"
+          --push .
+      - name: Show what was pushed
+        run: docker buildx imagetools inspect "$IMAGE:main"

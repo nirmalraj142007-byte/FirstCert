@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import firstcert.app.db.DbException;
 import firstcert.app.db.FencedCommitException;
+import firstcert.app.db.JobStore.ReplayJob;
 import firstcert.app.db.WorkUnit;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.app.pipeline.PipelineFixtures.CollectingSink;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -81,6 +83,25 @@ class JdbcSinkIT {
                          a.span_end - a.span_start) = b.label
             """,
             job));
+  }
+
+  @Test
+  void aFinishedReplayIsFoundAgainByRangeAndWatchlist() {
+    var watchlist = TestDb.PROVENANCE.watchlist();
+    short log = TestDb.STORE.logId(LOG);
+    // A range that no other test replays.
+    long start = START + 256;
+    WorkUnit unit = TestDb.STORE.openUnit(job, log, start, END);
+    assertEquals(
+        Optional.of(new ReplayJob(job, false)),
+        TestDb.STORE.findReplay(watchlist, log, start, END));
+
+    runner.run(TILE_FILES, LOG, unit);
+    TestDb.STORE.finishJob(job);
+    TestDb.unit(TestDb.newJob(), FROM + 1, TO); // a newer one that did not finish
+    assertEquals(
+        Optional.of(new ReplayJob(job, true)), TestDb.STORE.findReplay(watchlist, log, start, END));
+    assertEquals(Optional.empty(), TestDb.STORE.findReplay(watchlist, log, start, END + 256));
   }
 
   @Test

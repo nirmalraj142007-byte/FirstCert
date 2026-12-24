@@ -87,6 +87,7 @@ class CliTest {
             replay("--source", "disk"),
             replay("--source", "http"),
             replay("--source", "fixtures", "--sink", "file"),
+            replay("--source", "fixtures", "--reuse"),
             replay("--source", "fixtures", "--threads", "0"),
             replay("--source", "fixtures", "--from-tile", "-1"),
             replay("--source", "fixtures", "--from-tile", "9", "--to-tile", "9"))) {

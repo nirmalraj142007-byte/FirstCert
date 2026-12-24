@@ -8,18 +8,42 @@ RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-# (b) Java build.
-FROM eclipse-temurin:25-jdk AS build
+# (b) Java build: also on the builder's platform, since bytecode is the same for every one.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY . .
 # The cache mount keeps the Gradle distribution and dependencies between builds.
 RUN --mount=type=cache,id=firstcert-gradle,target=/root/.gradle,sharing=locked \
     ./gradlew :app:installDist --no-daemon
 
-# (c) Runtime.
+# (c) Runtime, for the target platform. Its RUN commands are emulated on another one.
 FROM eclipse-temurin:25-jre
-RUN groupadd --system firstcert && useradd --system --gid firstcert --no-create-home firstcert
-COPY --from=build /src/app/build/install/firstcert /opt/firstcert
-COPY --from=web /web/dist /opt/firstcert/web
+LABEL org.opencontainers.image.source=https://github.com/nirmalraj142007-byte/FirstCert
+# curl is for the health check. The package lists stay in a temporary mount, out of the image.
+# The index directory is the one place the user writes to.
+RUN --mount=type=tmpfs,target=/var/lib/apt/lists \
+    apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && groupadd --system firstcert \
+    && useradd --system --gid firstcert --no-create-home firstcert \
+    && mkdir -p /opt/firstcert/index \
+    && chown firstcert:firstcert /opt/firstcert/index
+# The CLI's default paths (data/, ct/src/test/resources/tiles) are relative to this directory.
+WORKDIR /opt/firstcert
+COPY --from=build /src/app/build/install/firstcert ./
+COPY --from=web /web/dist ./web
+# What replay --source fixtures and api read: the log list, watchlist, Tranco list and saved tiles.
+COPY data/ct/log_list.json data/ct/
+COPY data/watchlist/watchlist-v0.json data/watchlist/
+COPY data/tranco/ data/tranco/
+COPY ct/src/test/resources/tiles/ ct/src/test/resources/tiles/
+ARG GIT_SHA=""
+ENV FC_WEB_DIR=/opt/firstcert/web \
+    FC_INDEX_DIR=/opt/firstcert/index \
+    FC_GIT_SHA=$GIT_SHA
 USER firstcert
+EXPOSE 8080
+# For the api command. The index is built before the server listens, hence the start period.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --start-interval=1s --retries=3 \
+    CMD curl -fsS "http://localhost:${FC_HTTP_PORT:-8080}/healthz" || exit 1
 ENTRYPOINT ["/opt/firstcert/bin/firstcert"]

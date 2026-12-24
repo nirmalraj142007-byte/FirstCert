@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Locale;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** Reads and writes logs, watchlists, jobs and the work units of a single node. Thread-safe. */
@@ -36,6 +37,9 @@ public final class JobStore {
    */
   @SuppressWarnings("ArrayRecordComponent") // never compared
   public record Provenance(Watchlist watchlist, byte @Nullable [] indexSha, RunInfo run) {}
+
+  /** A replay job of one range. */
+  public record ReplayJob(long jobId, boolean finished) {}
 
   private final Db db;
 
@@ -147,6 +151,36 @@ public final class JobStore {
       }
       s.executeBatch();
     }
+  }
+
+  /**
+   * The local replay job that covers exactly this range of the log with this watchlist: a finished
+   * one if there is any, else the newest.
+   */
+  public Optional<ReplayJob> findReplay(Watchlist w, short logId, long startIdx, long endIdx) {
+    byte[] watchlistSha = w.sha256();
+    return db.transaction(c -> {
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              SELECT j.job_id, j.finished_at IS NOT NULL
+              FROM jobs j JOIN work_units u ON u.job_id = j.job_id
+              WHERE j.kind = 'replay' AND j.watchlist_sha = ? AND u.owner = ?
+                AND u.log_id = ? AND u.start_idx = ? AND u.end_idx = ?
+              ORDER BY 2 DESC, 1 DESC LIMIT 1
+              """)) {
+        s.setBytes(1, watchlistSha);
+        s.setString(2, LOCAL_OWNER);
+        s.setShort(3, logId);
+        s.setLong(4, startIdx);
+        s.setLong(5, endIdx);
+        try (ResultSet r = s.executeQuery()) {
+          return r.next()
+              ? Optional.of(new ReplayJob(r.getLong(1), r.getBoolean(2)))
+              : Optional.empty();
+        }
+      }
+    });
   }
 
   /** Records that every unit of the job is done. */

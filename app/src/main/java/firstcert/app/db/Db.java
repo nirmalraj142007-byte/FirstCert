@@ -6,11 +6,13 @@ import firstcert.app.config.Config;
 import firstcert.app.db.DbException.Reason;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Duration;
 import org.flywaydb.core.Flyway;
 
 /** The PostgreSQL connection pool. Thread-safe. */
 public final class Db implements AutoCloseable {
   private static final int MAX_CONNECTIONS = 10;
+  private static final Duration DEFAULT_WAIT = Duration.ofSeconds(30);
 
   private final HikariDataSource pool;
 
@@ -25,12 +27,22 @@ public final class Db implements AutoCloseable {
    * @throws DbException if there is no connection or a migration fails
    */
   public static Db open(Config c, boolean migrate) {
+    return open(c, migrate, DEFAULT_WAIT);
+  }
+
+  /**
+   * Like {@link #open(Config, boolean)}, for callers that must not wait long for a connection.
+   *
+   * @param connectionWait how long a transaction waits for a connection before it fails
+   */
+  public static Db open(Config c, boolean migrate, Duration connectionWait) {
     HikariConfig h = new HikariConfig();
     h.setPoolName("firstcert");
     h.setJdbcUrl(c.dbUrl());
     h.setUsername(c.dbUser());
     h.setPassword(c.dbPassword());
     h.setMaximumPoolSize(MAX_CONNECTIONS);
+    h.setConnectionTimeout(connectionWait.toMillis());
     h.addDataSourceProperty("reWriteBatchedInserts", "true");
     HikariDataSource pool = null;
     try {

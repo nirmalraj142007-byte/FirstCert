@@ -17,15 +17,15 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /** The committed watchlist, log list and tiles. Paths are relative to the app module. */
-final class PipelineFixtures {
+public final class PipelineFixtures {
   static final Path ROOT = Path.of("../ct/src/test/resources/tiles");
-  static final long FROM = 7_600_365;
-  static final long TO = 7_600_370;
+  public static final long FROM = 7_600_365;
+  public static final long TO = 7_600_370;
   static final int TILES = (int) (TO - FROM);
 
-  static final LogInfo LOG = LogList.byName(logList(), "sycamore2027h1");
-  static final BrandIndex INDEX = index();
-  static final TileSource TILE_FILES = new FileTileSource(ROOT);
+  public static final LogInfo LOG = LogList.byName(logList(), "sycamore2027h1");
+  public static final BrandIndex INDEX = index();
+  public static final TileSource TILE_FILES = new FileTileSource(ROOT);
 
   /** Any number of real tiles: tile n is one of the five saved ones. */
   static final TileSource ENDLESS =

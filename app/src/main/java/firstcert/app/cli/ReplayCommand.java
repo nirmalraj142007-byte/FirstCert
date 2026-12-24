@@ -5,6 +5,7 @@ import firstcert.app.db.Db;
 import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.Kind;
 import firstcert.app.db.JobStore.Provenance;
+import firstcert.app.db.JobStore.ReplayJob;
 import firstcert.app.db.WorkUnit;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.app.pipeline.RunStats;
@@ -20,14 +21,17 @@ import firstcert.ct.TileSource;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * {@code replay}: runs the pipeline over a range of full tiles. The alerts are printed as JSON
  * lines or, with {@code --sink jdbc}, stored as a new job. The totals go to the log on stderr. For
- * {@code --source fixtures}, log and range default to the saved tiles.
+ * {@code --source fixtures}, log and range default to the saved tiles. With {@code --reuse}, a
+ * replay job of the same range and watchlist is used instead of a new one.
  */
 final class ReplayCommand {
   private static final Logger LOG = LoggerFactory.getLogger(ReplayCommand.class);
@@ -40,7 +44,7 @@ final class ReplayCommand {
   private ReplayCommand() {}
 
   static void run(List<String> args, PrintStream out) {
-    Args a = Args.parse(args, Set.of());
+    Args a = Args.parse(args, Set.of("reuse"));
     String sourceName = a.required("source");
     boolean fixtures = sourceName.equals("fixtures");
     if (!fixtures && !sourceName.equals("http")) {
@@ -49,6 +53,9 @@ final class ReplayCommand {
     String sink = a.get("sink", "stdout");
     if (!sink.equals("stdout") && !sink.equals("jdbc")) {
       throw new Args.UsageException("--sink must be stdout or jdbc, got " + sink);
+    }
+    if (a.flag("reuse") && !sink.equals("jdbc")) {
+      throw new Args.UsageException("--reuse needs --sink jdbc");
     }
     String logName = fixtures ? a.get("log", FIXTURES_LOG) : a.required("log");
     long from = fixtures ? a.index("from-tile", FIXTURES_FROM) : a.index("from-tile");
@@ -82,7 +89,11 @@ final class ReplayCommand {
                 to,
                 JobSupport.provenance(a, index, config),
                 config,
+                a.flag("reuse"),
                 out);
+    if (stats == null) {
+      return;
+    }
     LOG.info(
         "replay done: log={} tiles={} entries={} rejected={} alerts={} millis={}",
         log.name(),
@@ -94,7 +105,7 @@ final class ReplayCommand {
   }
 
   /** Runs the range as the only work unit of a new job. */
-  private static RunStats replayJob(
+  private static @Nullable RunStats replayJob(
       Pipeline pipeline,
       TileSource source,
       LogInfo log,
@@ -102,17 +113,24 @@ final class ReplayCommand {
       long to,
       Provenance provenance,
       Config config,
+      boolean reuse,
       PrintStream out) {
     try (Db db = Db.open(config, true)) {
       JobStore store = new JobStore(db);
-      long job = store.createJob(Kind.REPLAY, provenance);
+      short logId = store.logId(log);
+      long start = Math.multiplyExact(from, (long) TileClient.FULL_WIDTH);
+      long end = Math.multiplyExact(to, (long) TileClient.FULL_WIDTH);
+      Optional<ReplayJob> earlier =
+          reuse ? store.findReplay(provenance.watchlist(), logId, start, end) : Optional.empty();
+      long job =
+          earlier.isPresent() ? earlier.get().jobId() : store.createJob(Kind.REPLAY, provenance);
       out.println("job\t" + job);
-      WorkUnit unit =
-          store.openUnit(
-              job,
-              store.logId(log),
-              Math.multiplyExact(from, (long) TileClient.FULL_WIDTH),
-              Math.multiplyExact(to, (long) TileClient.FULL_WIDTH));
+      if (earlier.isPresent() && earlier.get().finished()) {
+        LOG.info("job {} has replayed this range already, nothing to do", job);
+        return null;
+      }
+      // An unfinished job continues from the progress of its unit.
+      WorkUnit unit = store.openUnit(job, logId, start, end);
       RunStats stats = new UnitRunner(pipeline, db).run(source, log, unit);
       store.finishJob(job);
       return stats;

@@ -16,6 +16,7 @@ public record Config(
     int heartbeatSeconds,
     int maxFetchPerLog,
     String indexDir,
+    String webDir,
     String gitSha) {
 
   /** Builds a Config from the given environment map; invalid values name the variable. */
@@ -35,6 +36,7 @@ public record Config(
         integer(env, "FC_HEARTBEAT_SECONDS", 3, 1, Integer.MAX_VALUE),
         integer(env, "FC_MAX_FETCH_PER_LOG", 8, 1, Integer.MAX_VALUE),
         str(env, "FC_INDEX_DIR", "build/index"),
+        str(env, "FC_WEB_DIR", "web/dist"),
         str(env, "FC_GIT_SHA", ""));
   }
 
@@ -89,6 +91,8 @@ public record Config(
         + maxFetchPerLog
         + ", indexDir="
         + indexDir
+        + ", webDir="
+        + webDir
         + ", gitSha="
         + gitSha
         + "]";

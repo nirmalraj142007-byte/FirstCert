@@ -18,11 +18,15 @@ ui-check:
 web-dev:
 	cd web && npm run dev
 
-# selfcheck exits when done, which `up --wait` can report as a failure; run it in the foreground.
+# The image records the commit it was built from; jobs carry it.
+up: export FC_GIT_SHA = $(shell git rev-parse HEAD)$(shell test -z "$$(git status --porcelain --untracked-files=no)" || echo -dirty)
+
+# The replay exits when done, which `up --wait` can report as a failure; run it in the foreground.
 up:
 	docker compose build
 	docker compose up -d --wait postgres
-	docker compose run --rm selfcheck
+	docker compose run --rm replay-fixtures
+	docker compose up -d --wait --no-deps api
 
 down:
 	docker compose down

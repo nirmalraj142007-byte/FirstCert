@@ -2,8 +2,8 @@ package firstcert.app.pipeline;
 
 import firstcert.app.db.Db;
 import firstcert.app.db.FencedCommitException;
+import firstcert.app.db.MatchCodes;
 import firstcert.app.db.WorkUnit;
-import firstcert.core.match.MatchType;
 import firstcert.ct.MalformedEntryException;
 import firstcert.ct.TileClient;
 import java.nio.ByteBuffer;
@@ -169,7 +169,7 @@ public final class JdbcAlertSink implements AlertSink {
         s.setString(8, a.skeleton().equals(a.name()) ? null : a.skeleton());
         s.setString(9, a.registrable());
         s.setInt(10, a.match().brandId());
-        s.setShort(11, code(a.match().type()));
+        s.setShort(11, MatchCodes.code(a.match().type()));
         s.setShort(12, (short) a.spanStart());
         s.setShort(13, (short) a.spanEnd());
         s.setLong(14, unit.epoch());
@@ -226,14 +226,6 @@ public final class JdbcAlertSink implements AlertSink {
   }
 
   // The codes are stored (see V2__alerts.sql): never change one.
-
-  private static short code(MatchType type) {
-    return switch (type) {
-      case EXACT -> 1;
-      case TYPO -> 2;
-      case APPROX -> 3;
-    };
-  }
 
   private static short code(MalformedEntryException.Reason reason) {
     return switch (reason) {

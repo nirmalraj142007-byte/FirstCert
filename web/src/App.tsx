@@ -1,4 +1,5 @@
-import { NavLink, Route, Routes } from 'react-router'
+import { Navigate, NavLink, Route, Routes } from 'react-router'
+import AlertsPage from './pages/AlertsPage.tsx'
 
 const links = [
   { to: '/', label: 'Results', end: true },
@@ -40,8 +41,9 @@ export default function App() {
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6">
         <Routes>
-          <Route path="/" element={<Placeholder title="Results" />} />
-          <Route path="/alerts" element={<Placeholder title="Alerts" />} />
+          {/* Until the results page exists (phase 16b). */}
+          <Route path="/" element={<Navigate to="/alerts" replace />} />
+          <Route path="/alerts" element={<AlertsPage />} />
           <Route path="/cluster" element={<Placeholder title="Cluster" />} />
           <Route path="/bench" element={<Placeholder title="Bench" />} />
         </Routes>

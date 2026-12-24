@@ -39,6 +39,7 @@ public final class Main {
         case "index" -> IndexCommand.run(rest, System.out);
         case "match" -> MatchCommand.run(rest, System.out);
         case "replay" -> ReplayCommand.run(rest, System.out);
+        case "api" -> ApiCommand.run(rest);
         default -> throw new Args.UsageException("unknown command: " + command);
       }
     } catch (Args.UsageException e) {
@@ -67,7 +68,8 @@ public final class Main {
         index build --watchlist <json> --out <dir>
         match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v0.json]
         replay --source fixtures|http --log <name> --from-tile <a> --to-tile <b, exclusive> \
-      [--sink stdout|jdbc] [--threads <n>] [--index <file.fcix> | --watchlist <json>]\
+      [--sink stdout|jdbc [--reuse]] [--threads <n>] [--index <file.fcix> | --watchlist <json>]
+        api [--watchlist data/watchlist/watchlist-v0.json]\
       """;
 
   static String version() {

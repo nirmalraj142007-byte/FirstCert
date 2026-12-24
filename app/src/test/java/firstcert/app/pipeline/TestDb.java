@@ -9,47 +9,57 @@ import firstcert.app.db.WorkUnit;
 import firstcert.app.results.RunInfo;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** One real PostgreSQL 17 for all integration tests; every test uses jobs of its own. */
-final class TestDb {
+public final class TestDb {
   // Never closed: Testcontainers removes the container when the JVM ends.
   @SuppressWarnings("resource")
   private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
 
-  static final Db DB = open();
-  static final JobStore STORE = new JobStore(DB);
-  static final Provenance PROVENANCE =
+  private static final Config CONFIG = start();
+
+  public static final Db DB = open();
+  public static final JobStore STORE = new JobStore(DB);
+  public static final Provenance PROVENANCE =
       new Provenance(
           PipelineFixtures.INDEX.watchlist(), null, new RunInfo("run", "local", "test-sha"));
 
   private TestDb() {}
 
-  private static Db open() {
-    POSTGRES.start();
-    Config config =
-        Config.fromEnv(
-            Map.of(
-                "FC_DB_URL", POSTGRES.getJdbcUrl(),
-                "FC_DB_USER", POSTGRES.getUsername(),
-                "FC_DB_PASSWORD", POSTGRES.getPassword()));
-    Db.open(config, true).close();
-    return Db.open(config, true); // migrating twice must be harmless
+  /** A new pool on the same database, for tests that close it. */
+  public static Db openSeparate() {
+    return Db.open(CONFIG, false, Duration.ofSeconds(1));
   }
 
-  static long newJob() {
+  private static Config start() {
+    POSTGRES.start();
+    return Config.fromEnv(
+        Map.of(
+            "FC_DB_URL", POSTGRES.getJdbcUrl(),
+            "FC_DB_USER", POSTGRES.getUsername(),
+            "FC_DB_PASSWORD", POSTGRES.getPassword()));
+  }
+
+  private static Db open() {
+    Db.open(CONFIG, true).close();
+    return Db.open(CONFIG, true); // migrating twice must be harmless
+  }
+
+  public static long newJob() {
     return STORE.createJob(Kind.REPLAY, PROVENANCE);
   }
 
   /** The unit of a job for these tiles of the fixture log. */
-  static WorkUnit unit(long job, long fromTile, long toTile) {
+  public static WorkUnit unit(long job, long fromTile, long toTile) {
     return STORE.openUnit(job, STORE.logId(PipelineFixtures.LOG), fromTile * 256, toTile * 256);
   }
 
-  static void execute(String sql) {
+  public static void execute(String sql) {
     DB.transaction(c -> {
       try (PreparedStatement s = c.prepareStatement(sql)) {
         return s.execute();
@@ -58,7 +68,7 @@ final class TestDb {
   }
 
   /** The rows of a query, with the columns as text separated by blanks. */
-  static List<String> query(String sql, Object... args) {
+  public static List<String> query(String sql, Object... args) {
     return DB.transaction(c -> {
       try (PreparedStatement s = c.prepareStatement(sql)) {
         for (int i = 0; i < args.length; i++) {
@@ -79,7 +89,7 @@ final class TestDb {
     });
   }
 
-  static long number(String sql, Object... args) {
+  public static long number(String sql, Object... args) {
     return Long.parseLong(query(sql, args).getFirst());
   }
 

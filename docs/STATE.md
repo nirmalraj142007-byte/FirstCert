@@ -1,6 +1,6 @@
 # State
 
-Current phase: 5a done. Next: phase 5b.
+Current phase: 5b done. Next: phase 6.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -11,11 +11,15 @@ Current phase: 5a done. Next: phase 5b.
 - 4: `firstcert.core.oracle.BruteForceOracle` (String.indexOf reference, EXACT only; TYPO and APPROX throw UnsupportedOperationException) and `BrandIndexOracleProperties` (I1, I2); ct `TileSource` with `HttpTileSource` and `FileTileSource`; `firstcert.app.pipeline` (`Pipeline`, `TileFetcher`, `EntryProcessor`, `AlertSink`, `StdoutSink`, `AlertCandidate`, `RunStats`, `PipelineException`): virtual fetch threads with a per-log limit, queue of 64 tiles, fixed worker pool, first failure stops the run in under 5 s. Every fetched tile accounts for exactly `width` entries (`TileEntryCountException` otherwise) and `RunStats.entries + rejected` is the number requested. CLI: `replay`. The five fixture tiles give 1,280 entries, 0 rejected, 167 alerts with watchlist-v0, equal to the oracle (R11, R14, R53, R55).
 - 5a: Flyway migrations `V1__coordination.sql` and `V2__alerts.sql`; `firstcert.app.db` (`Db` pool with `transaction`, `JobStore` for logs, watchlists, jobs and local work units, `WorkUnit`, `FencedCommitException`); `firstcert.app.pipeline`: `JdbcAlertSink` (progress, alerts and rejected entries in one transaction, conditioned on lease epoch and previous `done_upto`; every 4 tiles), `TileSequencer` (index order, window of 128 tiles), `UnitRunner`, `LiveTail`. CLI: `replay --sink jdbc`, `tail --follow`. Integration tests against PostgreSQL 17 in Testcontainers: `JdbcSinkIT`, `LiveTailIT` (R11, R15, R19).
 
+- 5b: `firstcert.app.api` (`ApiServer`, `HealthHandler`, `AlertsHandler`, `StaticFiles`): `/healthz`, `/readyz`, `GET /api/alerts`, the built web app; `AlertQueries`; CLI `api`, `replay --reuse`; `FC_WEB_DIR`. web/: typed API client and `/alerts` page, `/` redirects there. Compose services postgres, replay-fixtures, api (selfcheck removed). Image for amd64 and arm64, pushed by CI on main to ghcr.io/nirmalraj142007-byte/firstcert. Integration test `ApiServerIT` (R56, R59, R69, R70, R71).
+
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
 - `make ui-check`: `web/` npm ci, typecheck, lint, test, build (also runs in CI)
 - `make web-dev`: Vite dev server; proxies /api, /healthz, /readyz to localhost:8080
-- `make up` / `make down` / `make logs`: Docker Compose; `make up` builds, waits for postgres, then runs selfcheck in the foreground (copy `.env.example` to `.env` first; `.env` is gitignored)
+- `make up` / `make down` / `make logs`: Docker Compose; `make up` builds, waits for postgres, replays the fixtures in the foreground (once per database), then starts the api on http://localhost:8080 and waits until it is healthy (copy `.env.example` to `.env` first; `.env` is gitignored)
+- `./gradlew :app:run --args="api"`: the API and `web/dist` on `FC_HTTP_PORT`; needs PostgreSQL and `FC_DB_PASSWORD`; reads or builds the index in `FC_INDEX_DIR`
+- `curl 'localhost:8080/api/alerts?day=2026-12-21&limit=3'`: the fixture alerts (limit 1 to 200, default 50)
 - `./gradlew :app:run --args="logs candidates --at 2027-03-19"`: tiled logs usable at a date
 - `./gradlew :app:run --args="tail --once --log sycamore2027h1"`: newest full tile, one line per entry (index, timestamp, type)
 - `./gradlew :app:run --args="names --tile ct/src/test/resources/tiles/sycamore2027h1/tile/data/x007/x600/365 --first-index 1945693440"`: one line per certificate name (index, ascii, registrable, or index, REJECTED, reason)
@@ -40,6 +44,7 @@ Current phase: 5a done. Next: phase 5b.
 | 4-5 | 2026-12-23 | 3.0 | ~1.5 (est.) | 3: Tranco watchlist, containment index, index file, match CLI | pass |
 | 5 | 2026-12-23 | 2.0 | ~0.5 (est.) | 4: brute-force oracle, tile sources, bounded pipeline, replay CLI | pass |
 | 6 | 2026-12-24 | 1.0 | ~0.6 | 5a: PostgreSQL schema, fenced transactional sink, live tail | pass |
+| 6 | 2026-12-24 | - | ~0.4 (est.) | 5b: alerts API, alerts page, compose stack, multi-arch image | pass |
 
 ## AWS sessions
 | date | start | end | instances | checklist result |
@@ -63,5 +68,7 @@ Current phase: 5a done. Next: phase 5b.
 - `alerts.score` is NULL until a phase scores alerts, `watchlists.rules` and `jobs.instance_types` are NULL too, and nothing writes `checkpoints` yet (they are not verified before phase 15).
 - A work unit left behind by a failed local run stays 'leased' with its progress; no command continues it yet. A database outage ends a tail (only log outages are retried).
 - `./gradlew build` needs Docker (Testcontainers) since phase 5.
-- The Docker image holds no `data/` directory, so `replay` and `tail` run on the host for now.
+- The `/alerts` page has unit tests (stubbed fetch) but was not looked at in a real browser in phase 5b.
+- `/api/alerts` shows one job per day: a later, shorter job with alerts of a day hides a longer one.
+- The API has no authentication; Compose publishes it on 127.0.0.1 only. The api container has no restart policy and needs the database when it starts.
 - Actual hours for phases 1 to 3 are not known to the agent; owner to fill in the gate table.
