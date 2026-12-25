@@ -1,6 +1,6 @@
 # State
 
-Current phase: 5b done. Next: phase 6.
+Current phase: 6 done. Next: phase 7.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -12,6 +12,7 @@ Current phase: 5b done. Next: phase 6.
 - 5a: Flyway migrations `V1__coordination.sql` and `V2__alerts.sql`; `firstcert.app.db` (`Db` pool with `transaction`, `JobStore` for logs, watchlists, jobs and local work units, `WorkUnit`, `FencedCommitException`); `firstcert.app.pipeline`: `JdbcAlertSink` (progress, alerts and rejected entries in one transaction, conditioned on lease epoch and previous `done_upto`; every 4 tiles), `TileSequencer` (index order, window of 128 tiles), `UnitRunner`, `LiveTail`. CLI: `replay --sink jdbc`, `tail --follow`. Integration tests against PostgreSQL 17 in Testcontainers: `JdbcSinkIT`, `LiveTailIT` (R11, R15, R19).
 
 - 5b: `firstcert.app.api` (`ApiServer`, `HealthHandler`, `AlertsHandler`, `StaticFiles`): `/healthz`, `/readyz`, `GET /api/alerts`, the built web app; `AlertQueries`; CLI `api`, `replay --reuse`; `FC_WEB_DIR`. web/: typed API client and `/alerts` page, `/` redirects there. Compose services postgres, replay-fixtures, api (selfcheck removed). Image for amd64 and arm64, pushed by CI on main to ghcr.io/nirmalraj142007-byte/firstcert. Integration test `ApiServerIT` (R56, R59, R69, R70, R71).
+- 6: AWS deployment: `infra/firstcert.yaml` and `scripts/aws-{secrets,up,pause,down,check,run}.sh`. One `t4g.small` in the default VPC runs PostgreSQL 17 and the API in Docker, image pulled by digest at boot, secrets in SSM SecureStrings, port 22 closed, self-stop 180 minutes after a boot, stack policy against replacing the instance. Verified on 2026-12-25: first boot, a 30-minute tail, stop and start, and `aws-up` on a running box (R19, R57, R58, R60, R73).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -33,7 +34,10 @@ Current phase: 5b done. Next: phase 6.
 - `./gradlew -q :app:run --args="tail --follow --minutes 2 --sink jdbc"`: follows a log (default sycamore2027h1, `--log <name>`) as a new 'live' job; prints job, units, entries, tree size at start and end, last saved entry, `lag` (entries in full tiles not saved, against a checkpoint read at the end) and `max_lag`; every poll logs its lag. Same database settings
 - `docker compose exec postgres psql -U firstcert -c "SELECT count(*) FROM alerts"`: look into the database
 - CLI logs (JSON) go to stderr; command output goes to stdout
-- `fixtures bench results demo aws-up aws-pause aws-down aws-check aws-secrets`: placeholders, print "added in a later phase"
+- `fixtures bench results demo`: placeholders, print "added in a later phase"
+- AWS (profile `firstcert`, us-east-1; `aws login --profile firstcert` when expired): `make aws-secrets` (once), `make aws-up` (create, update or start; `AUTO_SHUTDOWN_MINUTES` overrides 180), `make aws-pause` (stop; the database stays), `make aws-down` (delete the stack and the database; bucket and secrets stay), `make aws-check` (appends to "AWS sessions")
+- `scripts/aws-run.sh "tail --follow --minutes 30 --sink jdbc"`: one firstcert command on the control box; prints its output and the end of its log
+- `.venv/bin/cfn-lint infra/firstcert.yaml` (after `python3 -m venv .venv && .venv/bin/pip install cfn-lint`)
 
 ## Gates
 | day | date | planned h | actual h | gate | status |
@@ -45,12 +49,22 @@ Current phase: 5b done. Next: phase 6.
 | 5 | 2026-12-23 | 2.0 | ~0.5 (est.) | 4: brute-force oracle, tile sources, bounded pipeline, replay CLI | pass |
 | 6 | 2026-12-24 | 1.0 | ~0.6 | 5a: PostgreSQL schema, fenced transactional sink, live tail | pass |
 | 6 | 2026-12-24 | - | ~0.4 (est.) | 5b: alerts API, alerts page, compose stack, multi-arch image | pass |
+| 8 | 2026-12-25 | 2.0 | ~1.5 (est.) | 6: end-to-end on AWS | pass |
+
+Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
 ## AWS sessions
 | date | start | end | instances | checklist result |
 |------|-------|-----|-----------|------------------|
+| 2026-12-25 | 14:36 UTC | 15:10 UTC | t4g.small (stopped) | PASS |
+| 2026-12-25 | 15:12 UTC | 15:14 UTC | t4g.small (stopped) | PASS |
 
 ## Open issues
+- The stopped control instance's 20 GB disk costs about $1.60 a month until `make aws-down`.
+- EXACT matching gave 39,883 alerts from 385,792 entries in 30 minutes on the live log; their precision is not measured (nothing is scored before phase 10).
+- Phase 19b: boot script changes don't reach an existing control box; must be solved without losing the database. The script is part of UserData, which cloud-init runs once, so today only `make aws-down` and `make aws-up` change it, and that loses the database.
+- The image the box runs is what CI last pushed to `:main`, which need not be the local checkout.
+- `FC_ADMIN_TOKEN` is set on the box; no code reads it yet.
 - Checkpoint signatures are not verified yet (phase 15), so partial tiles are fetched only for tests; `tail` uses full tiles.
 - TileClient has no retries or backoff yet (phase 16a).
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
@@ -58,7 +72,7 @@ Current phase: 5b done. Next: phase 6.
 - web/ pins TypeScript 6.0.3 (typescript-eslint does not support 7.x yet); see DECISIONS.md.
 - `docker compose up --build` is slow on a cold cache (image pulls plus Gradle build, several minutes).
 - IP-address certificates have no DNS name; `names` prints `NO_NAMES` for them.
-- A first Docker build (empty Gradle cache mount) downloads Gradle from GitHub; on 2026-12-23 one address of that host (185.199.109.133) was unreachable from the dev machine and such a download can time out. Retry.
+- A first Docker build (empty Gradle cache mount) downloads Gradle from GitHub; on 2026-12-23 one address of that host was unreachable from the dev machine and such a download can time out. Retry.
 - NormalizerProperties reads fixtures/slice (if it appears) as one name per line.
 - Building an index (or `match` without `--index`) needs `data/tranco/<ID>.csv.gz`; reading a .fcix file does not.
 - Only EXACT containment exists; names like `paypa1` or `paypla` need the TYPO and APPROX matchers. MatchType already lists them.

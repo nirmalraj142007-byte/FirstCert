@@ -1,0 +1,298 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  FirstCert control box: one t4g.small running PostgreSQL 17 and the API in Docker,
+  in the default VPC. Deploy with scripts/aws-up.sh.
+
+Metadata:
+  cfn-lint:
+    config:
+      # WorkerCount and WorkerType are declared now and used from phase 19b on.
+      ignore_checks:
+        - W2001
+
+Parameters:
+  ImageDigest:
+    Type: String
+    Description: Digest of ghcr.io/nirmalraj142007-byte/firstcert to run.
+    AllowedPattern: "^sha256:[0-9a-f]{64}$"
+  AllowedCidr:
+    Type: String
+    Description: The one address that may reach port 8080.
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$"
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: A default-VPC public subnet. Changing it would replace the instance.
+  AmiId:
+    Type: AWS::EC2::Image::Id
+    Description: >-
+      Amazon Linux 2023 arm64 AMI, resolved once at creation. Later updates keep the
+      deployed value, because another AMI would replace the instance and its database.
+  CreateBucket:
+    Type: String
+    Description: Set to "no" when the retained bucket of an earlier stack exists.
+    AllowedValues: ["yes", "no"]
+    Default: "yes"
+  AutoShutdownMinutes:
+    Type: Number
+    Description: The instance stops itself this long after every boot.
+    Default: 180
+    MinValue: 15
+    MaxValue: 1440
+  WorkerCount:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 4
+  WorkerType:
+    Type: String
+    Default: t4g.small
+    AllowedValues: [t4g.small, m7i-flex.large]
+
+Conditions:
+  MakeBucket: !Equals [!Ref CreateBucket, "yes"]
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    Condition: MakeBucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "firstcert-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - {Key: app, Value: firstcert}
+
+  # The boot script reads these, so that UserData never changes on an update.
+  ImageDigestParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /firstcert/image_digest
+      Type: String
+      Value: !Ref ImageDigest
+      Tags:
+        app: firstcert
+
+  AutoShutdownParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /firstcert/auto_shutdown_minutes
+      Type: String
+      Value: !Sub "${AutoShutdownMinutes}"
+      Tags:
+        app: firstcert
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      Policies:
+        - PolicyName: firstcert
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [ssm:GetParameter, ssm:GetParameters]
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/firstcert/*"
+              # AmazonSSMManagedInstanceCore allows reading every parameter of the account,
+              # which may hold another project's. This takes that back.
+              - Effect: Deny
+                Action: [ssm:GetParameter, ssm:GetParameters]
+                NotResource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/firstcert/*"
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:s3:::firstcert-${AWS::AccountId}-${AWS::Region}/backups/*"
+                  - !Sub "arn:${AWS::Partition}:s3:::firstcert-${AWS::AccountId}-${AWS::Region}/results/*"
+      Tags:
+        - {Key: app, Value: firstcert}
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+
+  WorkerSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: FirstCert workers, no inbound traffic
+      Tags:
+        - {Key: app, Value: firstcert}
+
+  ControlSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: FirstCert control box, API for one address and PostgreSQL for workers
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          CidrIp: !Ref AllowedCidr
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !GetAtt WorkerSG.GroupId
+      Tags:
+        - {Key: app, Value: firstcert}
+
+  ControlInstance:
+    Type: AWS::EC2::Instance
+    # The first boot reads these two.
+    DependsOn: [ImageDigestParameter, AutoShutdownParameter]
+    Properties:
+      InstanceType: t4g.small
+      ImageId: !Ref AmiId
+      SubnetId: !Ref SubnetId
+      SecurityGroupIds: [!GetAtt ControlSG.GroupId]
+      IamInstanceProfile: !Ref InstanceProfile
+      InstanceInitiatedShutdownBehavior: stop
+      PropagateTagsToVolumeOnCreation: true
+      # Hop limit 1: containers cannot get the role's credentials.
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 20
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - {Key: app, Value: firstcert}
+        - {Key: role, Value: control}
+        - {Key: Name, Value: firstcert-control}
+      # Keep UserData free of values that change: a change would stop the instance, and
+      # cloud-init would not run it again anyway.
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euxo pipefail
+
+          dnf install -y docker
+          systemctl enable --now docker
+
+          # 2 GB of memory is little for PostgreSQL, the API and a one-off run.
+          if [ ! -f /swapfile ]; then
+            dd if=/dev/zero of=/swapfile bs=1M count=1024
+            chmod 600 /swapfile
+            mkswap /swapfile
+            swapon /swapfile
+            echo '/swapfile none swap sw 0 0' >> /etc/fstab
+          fi
+
+          cat > /usr/local/bin/firstcert-run <<'RUN'
+          #!/bin/bash
+          # One-off firstcert command in a container: firstcert-run <args>
+          set -euo pipefail
+          image=$(cat /run/firstcert/image)
+          exec docker run --rm --network firstcert --memory 640m --memory-swap 1g \
+            --env JAVA_OPTS=-XX:MaxRAMPercentage=60 --env FC_ENV=aws \
+            --env FC_DB_URL=jdbc:postgresql://postgres:5432/firstcert --env FC_DB_USER=firstcert \
+            --mount type=bind,source=/run/firstcert/env,target=/run/firstcert/env,readonly \
+            --entrypoint /bin/sh "$image" \
+            -c 'set -a; . /run/firstcert/env; set +a; exec /opt/firstcert/bin/firstcert "$@"' \
+            firstcert "$@"
+          RUN
+          chmod 755 /usr/local/bin/firstcert-run
+
+          mkdir -p /var/lib/cloud/scripts/per-boot
+          cat > /var/lib/cloud/scripts/per-boot/firstcert.sh <<'BOOT'
+          #!/bin/bash
+          # Starts PostgreSQL and the API. Runs on every boot and is safe to run again.
+          set -euo pipefail
+          exec 9>/run/firstcert.lock
+          flock 9
+
+          token=$(curl -fsS -X PUT http://169.254.169.254/latest/api/token \
+            -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')
+          region=$(curl -fsS -H "X-aws-ec2-metadata-token: $token" \
+            http://169.254.169.254/latest/meta-data/placement/region)
+          param() {
+            aws ssm get-parameter --region "$region" --name "/firstcert/$1" --with-decryption \
+              --query Parameter.Value --output text
+          }
+
+          # First, so that the box also stops when something below fails.
+          minutes=$(param auto_shutdown_minutes)
+          shutdown -c || true
+          shutdown -h "+$minutes"
+
+          systemctl start docker
+          image="ghcr.io/nirmalraj142007-byte/firstcert@$(param image_digest)"
+          db_password=$(param db_password)
+          admin_token=$(param admin_token)
+
+          # A container keeps the file it mounted, so stop both before writing new ones.
+          for name in api postgres; do
+            if docker container inspect "$name" >/dev/null 2>&1; then
+              docker stop --time 30 "$name" >/dev/null
+              docker rm "$name" >/dev/null
+            fi
+          done
+
+          # /run is a tmpfs. The directory is for root alone; the files are readable by the
+          # users inside the containers, which get them as mounts, not as container settings
+          # (those would be saved on the disk).
+          rm -rf /run/firstcert
+          install -d -m 700 /run/firstcert
+          (
+            umask 222
+            printf 'FC_DB_PASSWORD=%s\nFC_ADMIN_TOKEN=%s\n' "$db_password" "$admin_token" \
+              > /run/firstcert/env
+            printf '%s' "$db_password" > /run/firstcert/db_password
+          )
+          printf '%s' "$image" > /run/firstcert/image
+          unset db_password admin_token
+
+          docker network inspect firstcert >/dev/null 2>&1 || docker network create firstcert
+          mkdir -p /var/lib/firstcert/pgdata
+          # Port 5432 is for workers; the security group lets nothing else reach it.
+          docker run -d --name postgres --network firstcert --restart unless-stopped \
+            --memory 512m --memory-swap 768m --log-opt max-size=10m --log-opt max-file=3 \
+            -p 5432:5432 \
+            --env POSTGRES_DB=firstcert --env POSTGRES_USER=firstcert \
+            --env POSTGRES_PASSWORD_FILE=/run/firstcert/db_password \
+            --mount type=bind,source=/run/firstcert/db_password,target=/run/firstcert/db_password,readonly \
+            --mount type=bind,source=/var/lib/firstcert/pgdata,target=/var/lib/postgresql/data \
+            postgres:17
+          # Over TCP: during the first start the image runs a server on the socket only.
+          timeout 180 sh -c \
+            'until docker exec postgres pg_isready -h 127.0.0.1 -U firstcert -d firstcert; do sleep 2; done'
+
+          docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+          docker run -d --name api --network firstcert --restart unless-stopped \
+            --memory 512m --memory-swap 768m --log-opt max-size=10m --log-opt max-file=3 \
+            -p 8080:8080 \
+            --env JAVA_OPTS=-XX:MaxRAMPercentage=60 --env FC_ENV=aws \
+            --env FC_DB_URL=jdbc:postgresql://postgres:5432/firstcert --env FC_DB_USER=firstcert \
+            --mount type=bind,source=/run/firstcert/env,target=/run/firstcert/env,readonly \
+            --entrypoint /bin/sh "$image" \
+            -c 'set -a; . /run/firstcert/env; set +a; exec /opt/firstcert/bin/firstcert api'
+          BOOT
+          chmod 755 /var/lib/cloud/scripts/per-boot/firstcert.sh
+
+          # cloud-init has already run the per-boot scripts of this boot, before this one.
+          /var/lib/cloud/scripts/per-boot/firstcert.sh
+
+Outputs:
+  InstanceId:
+    Value: !Ref ControlInstance
+  BucketName:
+    Value: !Sub "firstcert-${AWS::AccountId}-${AWS::Region}"

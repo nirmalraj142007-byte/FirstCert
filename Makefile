@@ -46,17 +46,18 @@ results:
 demo:
 	@echo "added in a later phase"
 
+# AWS: the scripts use the profile "firstcert" and act only on resources tagged app=firstcert.
+aws-secrets:
+	scripts/aws-secrets.sh
+
 aws-up:
-	@echo "added in a later phase"
+	scripts/aws-up.sh
 
 aws-pause:
-	@echo "added in a later phase"
+	scripts/aws-pause.sh
 
 aws-down:
-	@echo "added in a later phase"
+	scripts/aws-down.sh
 
 aws-check:
-	@echo "added in a later phase"
-
-aws-secrets:
-	@echo "added in a later phase"
+	scripts/aws-check.sh
