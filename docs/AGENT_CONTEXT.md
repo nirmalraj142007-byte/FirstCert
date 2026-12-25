@@ -41,6 +41,13 @@ Version substitutions (reasons also in DECISIONS.md):
 Root package `firstcert` (no domain is claimed). All build logic is in the root
 `build.gradle.kts`.
 
+- `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
+  same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
+- Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by
+  `.github/workflows/poller.yml`. Only derived fields, never full URLs; hosts are never printed. Only
+  phishunt rows go into this repository's `data` branch; restricted sources and Safe Browsing results go to
+  the private repository `firstcert-feeds` and are published as totals only. docs/feeds.md.
+
 ## Tests
 
 Names: `*Test`, properties `*Properties`, integration `*IT`. Tags:

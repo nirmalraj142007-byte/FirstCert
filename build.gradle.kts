@@ -126,9 +126,10 @@ project(":core") {
         add("implementation", libs.findLibrary("guava").get())
         add("implementation", libs.findLibrary("icu4j").get())
         add("implementation", libs.findLibrary("jackson-databind").get())
+        // Only the baseline AhoCorasickMatcher uses it.
+        add("implementation", libs.findLibrary("aho-corasick").get())
         // Tests only: NormalizerProperties reads names out of the ct fixture tiles.
         add("testImplementation", project(":ct"))
-        add("testImplementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("aho-corasick").get())
     }
 }
 

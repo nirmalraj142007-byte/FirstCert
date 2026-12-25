@@ -28,6 +28,8 @@ jobs:
             echo "Possible secret found in a tracked file" >&2
             exit 1
           fi
+      - name: Poller tests
+        run: python3 -m unittest discover -s scripts
       - name: Build
         run: ./gradlew build -PjqwikTries=10000
       - name: UI check

@@ -1,0 +1,127 @@
+# Phishing feeds
+
+What `scripts/poll_feeds.py` reads and writes. Terms were read on 2026-12-25; they can change.
+
+## Public and private
+
+| source | stored in | why |
+|--------|-----------|-----|
+| phishunt | public `data` branch | CC0 |
+| PhishStats | private repository | no redistribution without written permission |
+| OpenPhish community | private repository | no distribution to third parties without written permission |
+| PhishTank | private repository | no clear right to republish (see below) |
+| Safe Browsing results and sample | private repository | owner's rule; non-commercial use |
+
+The private repository is `nirmalraj142007-byte/firstcert-feeds`, written with the deploy key in the
+secret `FEEDS_DEPLOY_KEY`. The public branch also gets `cron.csv` and, for every source, the row
+counts of each poll; the number of hosts Safe Browsing lists is left out. Without the deploy key the
+restricted sources and Safe Browsing are not requested. Hosts are never printed in the Actions logs.
+
+Anything published from restricted sources is a total (counts, rates), never a host or a URL hash.
+
+## Attribution
+
+- **phishunt**: data from [phishunt.io](https://phishunt.io/), CC0 1.0.
+- **PhishStats**: data from [PhishStats](https://phishstats.info/).
+- **OpenPhish**: data from the [OpenPhish](https://openphish.com/) community feed.
+- **PhishTank**: data from [PhishTank](https://phishtank.org/), operated by Cisco Talos; its site
+  names CC BY-SA 2.5.
+- **Google Safe Browsing**: advisory provided by Google. Google works to provide the most accurate
+  and up-to-date information about unsafe web resources, but cannot guarantee that it is complete and
+  error-free: some risky sites may not be identified, and some safe sites may be identified in error.
+
+## Summary
+
+| source | timestamp field | resolution | first run (2026-12-25) | requests |
+|--------|-----------------|------------|------------------------|----------|
+| PhishStats | `date`, UTC | 90 min | API answered an anonymous test request | at most one poll of 5 pages per 90 min |
+| phishunt | `first_seen`, ISO 8601 | 1 h | reachable, 747 entries | every run |
+| OpenPhish community | none | 12 h | reachable, 297 entries | every run |
+| PhishTank | `submission_time`, ISO 8601 | 1 h | reachable, 40,099 entries | at most once an hour |
+| Safe Browsing v4 | none (not a listing source) | - | no key in the repository | every run |
+
+"First run" is the local dry run from the development machine.
+
+## PhishStats
+
+- URL: `https://api.phishstats.info/api/phishing?_sort=-date&_size=100&_p=<page>`; the key from the
+  secret `PHISHSTATS_KEY` goes in the `X-API-Key` header. Without it the source is skipped.
+- The older `https://phishstats.info/phish_score.csv` was retired in 2025 and answers 410.
+- API docs: https://phishstats.info/api-docs: 150 requests a day with a free key, data refreshed
+  every 90 minutes. The poller reads newest first until a page holds nothing new, at most 5 pages
+  every 90 minutes: 80 requests a day at most. Status `ok_page_cap` means all 5 pages were new, so
+  entries may have been missed.
+- The first poll takes the newest 500 entries only, not the whole history.
+- Terms: https://phishstats.info/terms (June 2026): no sharing or redistribution of raw data feeds
+  without written permission.
+
+## phishunt
+
+- URL: `https://phishunt.io/feed.json`
+- Terms: https://phishunt.io/tos/: feeds are CC0 1.0, attribution appreciated; 10 requests per second
+  per address. They also forbid calling a domain confirmed phishing only because it is listed.
+- Fields used: `url`, `company`, `first_seen`, and the `malicious_*` flags. `ct_only` is true when
+  none of Google, OpenPhish, PhishTank, TweetFeed and urlscan flags the entry.
+- The feed holds the entries that are active now. It supports `Last-Modified`.
+- Part of it comes from OpenPhish and PhishTank; phishunt releases its own feed as CC0.
+
+## OpenPhish community
+
+- URL: `https://openphish.com/feed.txt`, which redirects (302) to
+  `https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt`
+- Terms: https://openphish.com/terms.html: personal, academic and research use; no commercial use;
+  no distribution of the information to third parties without written permission.
+- One URL per line, no time: `first_seen` is empty and the listing time is only known to 12 hours
+  (43,200 s). Supports `ETag`.
+
+## PhishTank
+
+- URL: `http://data.phishtank.com/data/online-valid.csv`, which redirects to https and then to
+  `cdn.phishtank.com`
+- Terms: https://phishtank.org/terms.php holds "Archived Terms of Use" and points to Cisco's General
+  Terms. The archived text says the "Data" is available for commercial use without charge, offers the
+  Site and Service for personal use and forbids distributing the rights received; the site shows a
+  CC BY-SA 2.5 licence. Cisco's General Terms (version 6.0) do not mention PhishTank and grant no
+  right to republish. Because publishing cannot be undone, PhishTank is treated as restricted.
+- Without an application key: 75 downloads in 3 days (`x-request-limit`), so the poller asks once an
+  hour, not on every run. It asks for a descriptive User-Agent and supports `ETag`.
+- `first_seen` is `submission_time`. The feed lists verified entries, so an entry can appear later
+  than that time says.
+
+## Google Safe Browsing (Lookup API v4)
+
+- URL: `https://safebrowsing.googleapis.com/v4/threatMatches:find`, key in the `X-Goog-Api-Key`
+  header (Google's documentation shows the `key` query parameter; the header is the general Google
+  API form and keeps the key out of URLs). Up to 500 URLs per request.
+- Terms: https://developers.google.com/safe-browsing/terms: non-commercial use only; results shown to
+  users need attribution and a notice that they are not guaranteed.
+- Never a source of listing times. It only checks a fixed random sample of hosts.
+- The check asks about the host's root URL (`http://host/`), because full URLs are not stored. A
+  listing of one page on a host does not show up, so "not listed" means "root not listed".
+
+## Layout (the same in both places)
+
+- `data/<source>/<YYYY-MM-DD>/<HHMM>.csv`: rows new in that poll. A `(source, host, url_sha256)` is
+  written once. `url_sha256` is the SHA-256 of the URL as the feed writes it. No full URL or page
+  content is stored.
+- `data/polls.csv`: one line per source and run: status, rows in the feed, rows written, `backfill`
+  (true for a source's first rows: everything already listed, not newly listed) and resolution. The
+  public file has a line for every source, the private one for the restricted sources.
+- `data/state.json`: ETags and the time of each source's last request.
+- Public only: `data/cron.csv`: `scheduled_at`, `started_at`, `delay_s`, trigger and `missed_slots`.
+- Private only: `data/sb_sample.csv` and `data/sb_checks.csv`, the sample and its checks.
+
+## Schedule
+
+The workflow is scheduled for minutes 7, 22, 37 and 52. GitHub starts scheduled runs late and
+sometimes not at all, so the interval between polls is **not** exactly 15 minutes. `scheduled_at` is
+the latest of those minutes before the start; a run more than 15 minutes late counts for the later
+slot and the earlier one shows in `missed_slots`. Time differences must come from `polled_at`.
+
+## Safe Browsing sample
+
+A host enters the sample when `int(sha256(host)[:8], 16) % 1000 < 25`, until 200 are in it, and only
+if it was first listed from 2027-01-01 00:00 UTC on. The first listing is the earliest `first_seen`
+over all sources; without one, the time of the poll that first saw it. A host that was already there
+in a backfill without a time is left out. Sampled hosts are checked on every run while they are less
+than 48 hours old. Before 2027-01-01 a run only tests the key with Google's test page.

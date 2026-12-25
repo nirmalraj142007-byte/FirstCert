@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.zip.GZIPOutputStream;
 
 /** Real watchlists and Tranco lists for tests; nothing here is a mock. */
-final class TestWatchlists {
+public final class TestWatchlists {
   // Test working directory is the core module.
   private static final Path V0_JSON = Path.of("../data/watchlist/watchlist-v0.json");
 
@@ -30,7 +30,7 @@ final class TestWatchlists {
     return TrancoList.read(v0().trancoFile(V0_JSON));
   }
 
-  static Watchlist of(List<String> labels) {
+  public static Watchlist of(List<String> labels) {
     return of(labels, "0".repeat(64));
   }
 
@@ -40,7 +40,7 @@ final class TestWatchlists {
     return BrandIndex.build(of(labels, list.fileSha256()), list);
   }
 
-  static TrancoList list(String... domains) {
+  public static TrancoList list(String... domains) {
     try {
       Path file = Files.createTempFile("tranco", ".csv.gz");
       try {

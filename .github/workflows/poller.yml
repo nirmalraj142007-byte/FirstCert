@@ -1,0 +1,83 @@
+name: poller
+
+on:
+  schedule:
+    # Not on the hour, where GitHub delays and drops the most runs. scripts/poll_feeds.py
+    # uses the same minutes (SLOT_MINUTES).
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: poller
+  cancel-in-progress: false
+
+# The logs of this repository are public: nothing here may print a host, a URL of a feed entry
+# or a secret.
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_FEEDS_KEY: ${{ secrets.FEEDS_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Restricted sources are stored here only. Without it they are not requested.
+      - name: Check out the private feeds repository
+        id: feeds
+        if: env.HAS_FEEDS_KEY == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: nirmalraj142007-byte/firstcert-feeds
+          ssh-key: ${{ secrets.FEEDS_DEPLOY_KEY }}
+          path: feeds
+      - name: Check out the data branch
+        run: |
+          status=0
+          git ls-remote --exit-code --heads origin data >/dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            git fetch --depth=1 origin data
+            git worktree add -B data "$RUNNER_TEMP/data" FETCH_HEAD
+          elif [ "$status" -eq 2 ]; then
+            git worktree add --orphan -b data "$RUNNER_TEMP/data"
+          else
+            exit "$status"
+          fi
+      - name: Poll the feeds
+        id: poll
+        env:
+          SAFEBROWSING_KEY: ${{ secrets.SAFEBROWSING_KEY }}
+          PHISHSTATS_KEY: ${{ secrets.PHISHSTATS_KEY }}
+          FEEDS_CHECKOUT: ${{ steps.feeds.outcome }}
+        run: |
+          private=()
+          if [ "$FEEDS_CHECKOUT" = success ]; then private=(--private-out feeds); fi
+          python3 scripts/poll_feeds.py --out "$RUNNER_TEMP/data" "${private[@]}"
+      # Private first: if that push fails, the next run collects the same rows again.
+      - name: Commit and push the private repository
+        if: steps.feeds.outcome == 'success'
+        working-directory: feeds
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "poll $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin HEAD
+      - name: Commit and push the data branch
+        if: ${{ !cancelled() && steps.poll.outcome == 'success' }}
+        working-directory: ${{ runner.temp }}/data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "poll $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin data
+      - name: Report a deploy key that does not work
+        if: ${{ !cancelled() && steps.feeds.outcome == 'failure' }}
+        run: exit 1
