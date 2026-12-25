@@ -1,6 +1,6 @@
 # State
 
-Current phase: 7 done. Next: phase 8.
+Current phase: 8, code done; `make bench-quick` and the results files are still open (gate 2). Next: phase 9.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -15,6 +15,8 @@ Current phase: 7 done. Next: phase 8.
 - 6: AWS deployment: `infra/firstcert.yaml` and `scripts/aws-{secrets,up,pause,down,check,run}.sh`. One `t4g.small` in the default VPC runs PostgreSQL 17 and the API in Docker, image pulled by digest at boot, secrets in SSM SecureStrings, port 22 closed, self-stop 180 minutes after a boot, stack policy against replacing the instance. Verified on 2026-12-25: first boot, a 30-minute tail, stop and start, and `aws-up` on a running box (R19, R57, R58, R60, R73).
 
 - 7: `scripts/poll_feeds.py` + `.github/workflows/poller.yml` (cron 7,22,37,52): derived fields of phishunt go to the `data` branch; PhishStats (API), OpenPhish, PhishTank and Safe Browsing go to the private repository `firstcert-feeds`; docs/feeds.md. Baselines `firstcert.core.baseline.NaiveMatcher` (`matchExact`, `matchTypo`) and `AhoCorasickMatcher`, equal to the oracle in `BaselineOracleProperties` (generators now in `MatchCases`). Local checks on 2026-12-25 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, make up/down, poller dry run. First GitHub runs the same day: four feeds answered, the public branch held only phishunt rows, cron.csv and counts, no host or key was in the Actions log, and a second run added no rows (R21, R22, R28, R29).
+
+- 8 (benchmark run open): Gradle project `:phishing-catcher` in `baselines/phishing-catcher/` (GPL-3.0-only): `PhishingCatcherScorer`, `PinnedTld`, `rules.json`, `suffixes.dat`; `PcDiffTest` equals the original on 1,000 domains and 60 edge cases, written by `scripts/pc_diff.py`. bench: `ContainmentBench` (custom, ahocorasick, naive at 1,000, 10,000 and 200,000 brands; 1,000 fixture names, seed 42; every fork first requires equal matches). `scripts/bench_quick.py`, `scripts/regen.py`, CI step `make results-check`. README.md and docs/licences.md. Local checks on 2026-12-25 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, make up/down (R23, R40, R54, R68).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -38,7 +40,10 @@ Current phase: 7 done. Next: phase 8.
 - `./gradlew -q :app:run --args="tail --follow --minutes 2 --sink jdbc"`: follows a log (default sycamore2027h1, `--log <name>`) as a new 'live' job; prints job, units, entries, tree size at start and end, last saved entry, `lag` (entries in full tiles not saved, against a checkpoint read at the end) and `max_lag`; every poll logs its lag. Same database settings
 - `docker compose exec postgres psql -U firstcert -c "SELECT count(*) FROM alerts"`: look into the database
 - CLI logs (JSON) go to stderr; command output goes to stdout
-- `fixtures bench results demo`: placeholders, print "added in a later phase"
+- `python3 scripts/pc_diff.py`: regenerates `baselines/phishing-catcher/` (tables and expected scores) from the pinned original; needs git and uv
+- `make bench-quick`: 10 to 15 minutes; needs a clean commit and an idle machine (Windows host included), otherwise it stops; writes `results/raw/jmh/<run_id>.json` and `.env.json`. `python3 scripts/bench_quick.py --allow-load` records the load instead of stopping
+- `make results` / `make results-check`: `results/jmh_summary.csv` and `results/charts/scaling.svg` from the raw outputs / fails if the committed ones differ (also in CI)
+- `fixtures bench demo`: placeholders, print "added in a later phase"
 - AWS (profile `firstcert`, us-east-1; `aws login --profile firstcert` when expired): `make aws-secrets` (once), `make aws-up` (create, update or start; `AUTO_SHUTDOWN_MINUTES` overrides 180), `make aws-pause` (stop; the database stays), `make aws-down` (delete the stack and the database; bucket and secrets stay), `make aws-check` (appends to "AWS sessions")
 - `scripts/aws-run.sh "tail --follow --minutes 30 --sink jdbc"`: one firstcert command on the control box; prints its output and the end of its log
 - `.venv/bin/cfn-lint infra/firstcert.yaml` (after `python3 -m venv .venv && .venv/bin/pip install cfn-lint`)
@@ -55,6 +60,7 @@ Current phase: 7 done. Next: phase 8.
 | 6 | 2026-12-24 | - | ~0.4 (est.) | 5b: alerts API, alerts page, compose stack, multi-arch image | pass |
 | 8 | 2026-12-25 | 2.0 | ~1.5 (est.) | 6: end-to-end on AWS | pass |
 | 8 | 2026-12-25 | 2.0 | ~0.6 (est.) | 7: feed poller, baseline matchers | pass |
+| 8 | 2026-12-25 | - | - | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | open: benchmark not run |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -79,7 +85,11 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - Checkpoint signatures are not verified yet (phase 15), so partial tiles are fetched only for tests; `tail` uses full tiles.
 - TileClient has no retries or backoff yet (phase 16a).
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
-- bench has no sources or JMH plugin yet (phase 8).
+- Gate 2 is open: `make bench-quick` stopped twice on 2026-12-25 because the Windows host was at 24 to 30% CPU. Until `make results` has run and its files are committed, `make results-check` fails, in CI too: do not push before.
+- Phase 11: the freeze (tag frozen-v1) must also cover `baselines/phishing-catcher/`; the rule in CLAUDE.md names only core/src/main, config/ and data/watchlist/.
+- When app starts to use `:phishing-catcher`, the Docker image becomes GPL-3.0 as a whole; docs/licences.md lists what that change must do.
+- The evaluator must lowercase names and add 10 points for Let's Encrypt certificates before ranking with `PhishingCatcherScorer`, as the original's callback does.
+- 268 of the benchmark's 1,000 names belong to listed domains and end at the Tranco check, for every engine alike.
 - web/ pins TypeScript 6.0.3 (typescript-eslint does not support 7.x yet); see DECISIONS.md.
 - `docker compose up --build` is slow on a cold cache (image pulls plus Gradle build, several minutes).
 - IP-address certificates have no DNS name; `names` prints `NO_NAMES` for them.
