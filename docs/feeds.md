@@ -32,15 +32,28 @@ Anything published from restricted sources is a total (counts, rates), never a h
 
 ## Summary
 
-| source | timestamp field | resolution | first run (2026-12-25) | requests |
-|--------|-----------------|------------|------------------------|----------|
-| PhishStats | `date`, UTC | 90 min | API answered an anonymous test request | at most one poll of 5 pages per 90 min |
-| phishunt | `first_seen`, ISO 8601 | 1 h | reachable, 747 entries | every run |
-| OpenPhish community | none | 12 h | reachable, 297 entries | every run |
-| PhishTank | `submission_time`, ISO 8601 | 1 h | reachable, 40,099 entries | at most once an hour |
-| Safe Browsing v4 | none (not a listing source) | - | no key in the repository | every run |
+| source | timestamp field | stored to | publisher updates | requests |
+|--------|-----------------|-----------|-------------------|----------|
+| PhishStats | `date`, UTC | second | every 90 min | at most one poll of 5 pages per 90 min |
+| phishunt | `first_seen`, ISO 8601 | second | hourly (its API page); `Last-Modified` has moved sooner | every run |
+| OpenPhish community | none | - | every 12 h | every run |
+| PhishTank | `submission_time`, ISO 8601 | second | hourly | at most once an hour |
+| Safe Browsing v4 | none (not a listing source) | - | - | every run |
 
-"First run" is the local dry run from the development machine.
+## First run on GitHub (2026-12-25 15:58 UTC, backfill)
+
+| source | answered | entries in feed | rows stored | new hosts a day, 19 to 25 Dec (25 partial) |
+|--------|----------|-----------------|-------------|--------------------------------------------|
+| PhishStats | yes, with the key | 500 (the newest only) | 495 | 104, 130, 25, 24, 24, 25, 9 |
+| phishunt | yes | 747 | 747 | 18, 14, 10, 9, 11, 32, 7 |
+| OpenPhish | yes | 297 | 297 | no dates |
+| PhishTank | yes | 40,099 | 40,097 | 94, 62, 6, 9, 11, 10, 2 |
+| Safe Browsing | not asked: no key | - | - | - |
+
+New registrable domains a day over the three dated sources (FirstCert's normalizer, Guava public
+suffix list): 104, 102, 24, 34, 27, 36, 11; without domains on the Tranco list: 101, 99, 24, 32, 27,
+36, 11. A backfill shows only entries still listed (phishunt, PhishTank), so past days are
+undercounted, and OpenPhish is not in these figures.
 
 ## PhishStats
 

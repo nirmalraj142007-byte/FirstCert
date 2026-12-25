@@ -399,7 +399,8 @@ class PipelineTest {
   private static void assertStoppedSince(long nanoTime) {
     Duration took = Duration.ofNanos(System.nanoTime() - nanoTime);
     assertTrue(took.compareTo(LIMIT) < 0, "took " + took);
-    assertEquals(0, workerThreads(), "worker threads left");
+    // A pool reports termination from its last thread, which may still be on its way out.
+    awaitTrue(() -> workerThreads() == 0);
   }
 
   /** All permits must be back: a run with fewer permits than fetches would still work, slowly. */

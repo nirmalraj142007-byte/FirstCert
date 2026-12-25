@@ -1,6 +1,6 @@
 # State
 
-Current phase: 7 built and committed; not pushed, so the poller workflow has not run yet. Next: first run, then phase 8.
+Current phase: 7 done. Next: phase 8.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -14,7 +14,7 @@ Current phase: 7 built and committed; not pushed, so the poller workflow has not
 - 5b: `firstcert.app.api` (`ApiServer`, `HealthHandler`, `AlertsHandler`, `StaticFiles`): `/healthz`, `/readyz`, `GET /api/alerts`, the built web app; `AlertQueries`; CLI `api`, `replay --reuse`; `FC_WEB_DIR`. web/: typed API client and `/alerts` page, `/` redirects there. Compose services postgres, replay-fixtures, api (selfcheck removed). Image for amd64 and arm64, pushed by CI on main to ghcr.io/nirmalraj142007-byte/firstcert. Integration test `ApiServerIT` (R56, R59, R69, R70, R71).
 - 6: AWS deployment: `infra/firstcert.yaml` and `scripts/aws-{secrets,up,pause,down,check,run}.sh`. One `t4g.small` in the default VPC runs PostgreSQL 17 and the API in Docker, image pulled by digest at boot, secrets in SSM SecureStrings, port 22 closed, self-stop 180 minutes after a boot, stack policy against replacing the instance. Verified on 2026-12-25: first boot, a 30-minute tail, stop and start, and `aws-up` on a running box (R19, R57, R58, R60, R73).
 
-- 7: `scripts/poll_feeds.py` + `.github/workflows/poller.yml` (cron 7,22,37,52): derived fields of phishunt go to the `data` branch; PhishStats (API), OpenPhish, PhishTank and Safe Browsing go to the private repository `firstcert-feeds`; docs/feeds.md. Baselines `firstcert.core.baseline.NaiveMatcher` (`matchExact`, `matchTypo`) and `AhoCorasickMatcher`, equal to the oracle in `BaselineOracleProperties` (generators now in `MatchCases`). Local checks on 2026-12-25 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, make up/down, poller dry run (R21, R22, R28, R29).
+- 7: `scripts/poll_feeds.py` + `.github/workflows/poller.yml` (cron 7,22,37,52): derived fields of phishunt go to the `data` branch; PhishStats (API), OpenPhish, PhishTank and Safe Browsing go to the private repository `firstcert-feeds`; docs/feeds.md. Baselines `firstcert.core.baseline.NaiveMatcher` (`matchExact`, `matchTypo`) and `AhoCorasickMatcher`, equal to the oracle in `BaselineOracleProperties` (generators now in `MatchCases`). Local checks on 2026-12-25 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, make up/down, poller dry run. First GitHub runs the same day: four feeds answered, the public branch held only phishunt rows, cron.csv and counts, no host or key was in the Actions log, and a second run added no rows (R21, R22, R28, R29).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -54,7 +54,7 @@ Current phase: 7 built and committed; not pushed, so the poller workflow has not
 | 6 | 2026-12-24 | 1.0 | ~0.6 | 5a: PostgreSQL schema, fenced transactional sink, live tail | pass |
 | 6 | 2026-12-24 | - | ~0.4 (est.) | 5b: alerts API, alerts page, compose stack, multi-arch image | pass |
 | 8 | 2026-12-25 | 2.0 | ~1.5 (est.) | 6: end-to-end on AWS | pass |
-| 8 | 2026-12-25 | - | ~1.0 (est.) | 7: feed poller, baseline matchers | first workflow run pending |
+| 8 | 2026-12-25 | 2.0 | ~0.6 (est.) | 7: feed poller, baseline matchers | pass |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -65,8 +65,9 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 | 2026-12-25 | 15:12 UTC | 15:14 UTC | t4g.small (stopped) | PASS |
 
 ## Open issues
-- The poller has not run on GitHub: nothing is pushed until the owner says so (a push turns the schedule on). Then: confirm a commit on `data` and in `firstcert-feeds` (the deploy key's write access is untested), and note reachability from GitHub in docs/feeds.md.
-- Secret `SAFEBROWSING_KEY` was not set on 2026-12-25; until it is, Safe Browsing is skipped (`FEEDS_DEPLOY_KEY` and `PHISHSTATS_KEY` are set). The PhishStats client has run only against a test server and one anonymous page.
+- Add the secret `SAFEBROWSING_KEY` before 2027-01-01; until then Safe Browsing is skipped. Check that the first run after that says `key_ok` (or `ok`).
+- Recount new registrable domains on 2026-12-31 from live polls: the evaluation needs at least 300 in 1-15 January. The backfill of 25 December suggests about 30 a day (about 450), before any filter of the evaluation-set rule.
+- The workflow's `actions/checkout@v4` and `actions/setup-python@v5` target Node 20, which GitHub has deprecated (ci.yml uses `checkout@v4` too).
 - A Safe Browsing check asks about a host's root URL only (full URLs are not stored).
 - GitHub switches schedules off after 60 days without repository activity.
 - Phases 16a and 22-25a must read both places, the public `data` branch and the private repository `firstcert-feeds`, and publish only totals for restricted sources (OpenPhish, PhishStats, PhishTank, Safe Browsing).
