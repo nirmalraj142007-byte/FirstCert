@@ -1,3 +1,4 @@
 scheduled_at,started_at,delay_s,trigger,missed_slots
 2026-12-25T15:52:00Z,2026-12-25T15:58:25Z,385,workflow_dispatch,0
 2026-12-25T15:52:00Z,2026-12-25T16:00:45Z,525,workflow_dispatch,0
+2026-12-25T21:07:00Z,2026-12-25T21:17:31Z,631,schedule,20
