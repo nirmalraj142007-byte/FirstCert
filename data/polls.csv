@@ -1,0 +1,6 @@
+scheduled_at,polled_at,source,status,rows_feed,rows_new,backfill,resolution_s
+2026-12-25T15:52:00Z,2026-12-25T15:58:25Z,phishstats,ok,500,495,true,5400
+2026-12-25T15:52:00Z,2026-12-25T15:58:25Z,phishunt,ok,747,747,true,3600
+2026-12-25T15:52:00Z,2026-12-25T15:58:25Z,openphish,ok,297,297,true,43200
+2026-12-25T15:52:00Z,2026-12-25T15:58:25Z,phishtank,ok,40099,40097,true,3600
+2026-12-25T15:52:00Z,2026-12-25T15:58:25Z,safebrowsing,no_key,0,,false,
