@@ -37,7 +37,9 @@ Version substitutions (reasons also in DECISIONS.md):
 - `core`: pure Java, no network. `ct`: CT log client (depends on core).
 - `app`: pipeline, coordinator, API, evaluator, CLI `firstcert`
   (`firstcert.app.cli.Main`); depends on core and ct.
-- `bench`: JMH (plugin added in phase 8).
+- `bench`: JMH (`bench/src/jmh`); depends on core and ct.
+- `phishing-catcher` (folder `baselines/phishing-catcher/`): port of phishing_catcher, GPL-3.0-only,
+  uses no other module. Never copy from it into the Apache-2.0 modules; docs/licences.md.
 Root package `firstcert` (no domain is claimed). All build logic is in the root
 `build.gradle.kts`.
 
@@ -79,5 +81,7 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
   transaction that stores the alerts, conditioned on lease epoch and previous `done_upto`; on
   `FencedCommitException` drop the unit. Applied migrations are never edited: add a new `V<n>__`.
 - Tests that need PostgreSQL use `TestDb` (Testcontainers, `postgres:17`) and a job of their own.
+- Summaries and charts in `results/` come only from `results/raw` through `scripts/regen.py`
+  (`make results`; CI runs `make results-check`). Commit before `make bench-quick`.
 - CT specs and log choice: docs/logs.md.
 - Commit messages: `phase <n>: <summary> (R..)`.

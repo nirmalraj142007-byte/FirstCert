@@ -3,3 +3,6 @@
 ct/src/test/resources/tiles/** -text
 ct/src/test/resources/fuzz-seeds/** -text
 *.gz binary
+# Copied byte for byte from the original
+baselines/phishing-catcher/LICENSE -text
+baselines/phishing-catcher/suffixes.dat -text

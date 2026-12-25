@@ -1,0 +1,19 @@
+# FirstCert
+
+FirstCert finds lookalike phishing domains in public Certificate Transparency logs.
+
+- `make up`: PostgreSQL, a replay of saved log tiles, and the web page on http://localhost:8080
+- `make build`: build and all tests
+- `make results`: every summary and chart in `results/`, from the raw outputs in `results/raw/`
+- Predictions written down before any measurement: [preregistration.md](preregistration.md)
+
+## Licence
+
+FirstCert is licensed under [Apache-2.0](LICENSE), except for
+[baselines/phishing-catcher/](baselines/phishing-catcher/). That folder is a port of
+[phishing_catcher](https://github.com/x0rz/phishing_catcher), Copyright (c) 2017 @x0rz, and is
+licensed under the [GNU GPL, version 3 only](baselines/phishing-catcher/LICENSE), like the original.
+
+For the Docker image this means: an image that contains the port can only be passed on, as a whole,
+under GPL-3.0, with its complete source. The current image does not contain it yet, because the
+app does not use it yet. Details: [docs/licences.md](docs/licences.md).

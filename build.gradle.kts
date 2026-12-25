@@ -4,6 +4,7 @@ import net.ltgt.gradle.errorprone.errorprone
 plugins {
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.errorprone) apply false
+    alias(libs.plugins.jmh) apply false
 }
 
 subprojects {
@@ -137,4 +138,46 @@ project(":ct") {
     dependencies {
         add("testImplementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("jazzer-junit").get())
     }
+}
+
+// GPL-3.0-only (docs/licences.md). It uses none of the other modules.
+project(":phishing-catcher") {
+    dependencies {
+        add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("jackson-databind").get())
+    }
+    tasks.named<ProcessResources>("processResources") {
+        from(projectDir) {
+            include("rules.json", "suffixes.dat")
+            into("firstcert/phishingcatcher")
+        }
+        from(projectDir) {
+            include("LICENSE")
+            into("META-INF")
+        }
+    }
+}
+
+project(":bench") {
+    apply(plugin = "me.champeau.jmh")
+    val libs = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
+    dependencies {
+        add("jmhImplementation", project(":core"))
+        // Decodes the fixture tiles that the benchmark's names come from.
+        add("jmhImplementation", project(":ct"))
+        add("jmhCompileOnly", libs.findLibrary("jspecify").get())
+    }
+    extensions.configure<me.champeau.jmh.JmhParameters> {
+        jmhVersion = libs.findVersion("jmh").get().requiredVersion
+        // The same fixed heap for every engine.
+        jvmArgs = listOf("-Xms2g", "-Xmx2g")
+        profilers = listOf("gc")
+        resultFormat = "JSON"
+        failOnError = true
+    }
+    // JMH's generated code is not ours to check.
+    tasks.named<JavaCompile>("jmhCompileGeneratedClasses") {
+        options.errorprone.enabled = false
+        options.compilerArgs.removeAll(listOf("-Xlint:all", "-Werror"))
+    }
+    tasks.named("check") { dependsOn("jmhClasses") }
 }

@@ -1,4 +1,4 @@
-.PHONY: build test fuzz-short stress ui-check web-dev up down logs fixtures bench results demo aws-up aws-pause aws-down aws-check aws-secrets
+.PHONY: build test fuzz-short stress ui-check web-dev up down logs fixtures bench bench-quick results results-check demo aws-up aws-pause aws-down aws-check aws-secrets
 
 build:
 	./gradlew build
@@ -40,8 +40,30 @@ fixtures:
 bench:
 	@echo "added in a later phase"
 
-results:
-	@echo "added in a later phase"
+# 10 to 15 minutes; needs a clean commit and an otherwise idle machine.
+bench-quick:
+	python3 scripts/bench_quick.py
+
+# Python 3.12 with the pinned matplotlib, from uv if there is one.
+RESULTS_VENV := build/results-venv
+
+$(RESULTS_VENV)/.installed: scripts/requirements.txt
+	rm -rf $(RESULTS_VENV)
+	if command -v uv >/dev/null; then \
+		uv venv -q --python 3.12 $(RESULTS_VENV) \
+		&& uv pip install -q --python $(RESULTS_VENV)/bin/python -r scripts/requirements.txt; \
+	else \
+		python3.12 -m venv $(RESULTS_VENV) \
+		&& $(RESULTS_VENV)/bin/pip install -q -r scripts/requirements.txt; \
+	fi
+	touch $@
+
+# Every summary and chart, from the raw outputs in results/raw.
+results: $(RESULTS_VENV)/.installed
+	$(RESULTS_VENV)/bin/python scripts/regen.py
+
+results-check: $(RESULTS_VENV)/.installed
+	$(RESULTS_VENV)/bin/python scripts/regen.py --check
 
 demo:
 	@echo "added in a later phase"

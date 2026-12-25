@@ -1,0 +1,23 @@
+{
+ "generated_by": "scripts/pc_diff.py",
+ "original": {
+  "source": "https://github.com/x0rz/phishing_catcher",
+  "commit": "089208e3b8f052d494767c066866e80869add0cf"
+ },
+ "python": "3.8.20",
+ "packages": [
+  "certstream==1.10",
+  "python-levenshtein==0.12.0",
+  "pyyaml==5.1",
+  "setuptools==75.3.4",
+  "six==1.17.0",
+  "termcolor==1.1.0",
+  "tld==0.7.9",
+  "tqdm==4.19.4",
+  "websocket-client==0.48.0"
+ ],
+ "seed": 42,
+ "fixture_names": 500,
+ "phishunt_hosts": 500,
+ "phishunt_data_commit": "028dc15ec350e7e90b655dce91093537fadf97ea"
+}
