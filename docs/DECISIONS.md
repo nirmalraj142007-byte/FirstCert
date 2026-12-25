@@ -126,3 +126,4 @@ date | phase | decision | reason
 2026-12-25 | 8 | Prompt correction 6: the SVG has a fixed hash salt, no date, and text as text; matplotlib and all it needs are pinned in scripts/requirements.txt | results-check compares bytes
 2026-12-25 | 8 | jmh_summary.csv has a git_sha column after the ones the prompt lists; intervals are JMH's 99.9% ones | Every results file carries env, git_sha and run_id
 2026-12-25 | 8 | bench depends on ct as well as core | The names come from certificates in the fixture tiles
+2026-12-25 | 8 | make results-check passes with "no results yet" while results/raw/jmh has no files | Owner decision: the benchmark waits for a quiet laptop with the 10% limit unchanged, and CI must stay green until then

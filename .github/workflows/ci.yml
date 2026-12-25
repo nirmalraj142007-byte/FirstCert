@@ -28,11 +28,11 @@ jobs:
             echo "Possible secret found in a tracked file" >&2
             exit 1
           fi
-      - name: Poller tests
-        run: python3 -m unittest discover -s scripts
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Script tests
+        run: make script-tests
       - name: Results match the raw outputs
         run: make results-check
       - name: Build

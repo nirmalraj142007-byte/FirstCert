@@ -1,0 +1,82 @@
+"""results-check: passes without raw results, otherwise fails unless the summaries match them."""
+
+import contextlib
+import io
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import regen
+
+RUN_ID = "20270101T000000Z-abcdef"
+
+
+def measurement(engine: str, brands: int, ns: float) -> dict:
+    return {
+        "params": {"engine": engine, "brands": str(brands)},
+        "primaryMetric": {
+            "score": ns, "scoreUnit": "ns/op", "scoreConfidence": [ns * 0.9, ns * 1.1],
+        },
+        "secondaryMetrics": {"gc.alloc.rate.norm": {"score": 500.0}},
+    }  # fmt: skip
+
+
+class ResultsCheckTest(unittest.TestCase):
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        self.results = root / "results"
+        self.raw = self.results / "raw" / "jmh"
+        for name, value in (("ROOT", root), ("RAW", self.results / "raw")):
+            patch = mock.patch.object(regen, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def add_raw(self):
+        self.raw.mkdir(parents=True)
+        rows = [measurement(e, b, 100.0 * b) for e in regen.ENGINES for b in (1000, 10000)]
+        (self.raw / f"{RUN_ID}.json").write_text(json.dumps(rows))
+        env = {"run_id": RUN_ID, "env": "local", "git_sha": "0" * 40}
+        (self.raw / f"{RUN_ID}.env.json").write_text(json.dumps(env))
+
+    def check(self) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            regen.check()
+        return out.getvalue().strip()
+
+    def test_passes_without_raw_files(self):
+        self.assertEqual("no results yet", self.check())
+        self.raw.mkdir(parents=True)
+        self.assertEqual("no results yet", self.check())
+
+    def test_fails_when_raw_files_have_no_summary(self):
+        self.add_raw()
+        with self.assertRaisesRegex(SystemExit, "jmh_summary.csv, charts/scaling.svg"):
+            self.check()
+
+    def test_fails_when_a_summary_is_missing_or_different(self):
+        self.add_raw()
+        for name in (regen.SUMMARY, regen.CHART):
+            regen.regenerate(self.results)
+            self.assertIn("up to date", self.check())
+            path = self.results / name
+            path.write_text(path.read_text() + "x")
+            with self.assertRaisesRegex(SystemExit, name):
+                self.check()
+            path.unlink()
+            with self.assertRaisesRegex(SystemExit, name):
+                self.check()
+
+    def test_fails_on_an_env_file_without_its_raw_output(self):
+        self.add_raw()
+        (self.raw / f"{RUN_ID}.json").unlink()
+        with self.assertRaises(SystemExit):
+            self.check()
+
+
+if __name__ == "__main__":
+    unittest.main()

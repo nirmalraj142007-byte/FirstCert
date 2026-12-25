@@ -1,4 +1,4 @@
-.PHONY: build test fuzz-short stress ui-check web-dev up down logs fixtures bench bench-quick results results-check demo aws-up aws-pause aws-down aws-check aws-secrets
+.PHONY: build test fuzz-short stress ui-check web-dev up down logs fixtures bench bench-quick results results-check script-tests demo aws-up aws-pause aws-down aws-check aws-secrets
 
 build:
 	./gradlew build
@@ -64,6 +64,10 @@ results: $(RESULTS_VENV)/.installed
 
 results-check: $(RESULTS_VENV)/.installed
 	$(RESULTS_VENV)/bin/python scripts/regen.py --check
+
+# Tests of the poller and of results-check.
+script-tests: $(RESULTS_VENV)/.installed
+	$(RESULTS_VENV)/bin/python -m unittest discover -s scripts
 
 demo:
 	@echo "added in a later phase"

@@ -13,11 +13,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("svg")
-import matplotlib.pyplot as plt  # noqa: E402
-
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "results" / "raw"
 SUMMARY = "jmh_summary.csv"
@@ -72,6 +67,11 @@ def write_summary(rows: list, path: Path) -> None:
 
 def write_chart(rows: list, path: Path) -> None:
     """The newest run only; run ids start with the time."""
+    import matplotlib  # here, so that a check without results does not need it
+
+    matplotlib.use("svg")
+    import matplotlib.pyplot as plt
+
     run_id = max(r["run_id"] for r in rows)
     rows = [r for r in rows if r["run_id"] == run_id]
     plt.rcParams.update(
@@ -124,6 +124,10 @@ def regenerate(out: Path) -> None:
 
 
 def check() -> None:
+    raw = RAW / "jmh"
+    if not raw.is_dir() or not any(raw.iterdir()):
+        print("no results yet")
+        return
     with tempfile.TemporaryDirectory() as tmp:
         regenerate(Path(tmp))
         different = [

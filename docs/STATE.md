@@ -21,7 +21,7 @@ Current phase: 8, code done; `make bench-quick` and the results files are still 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
 - `python3 scripts/poll_feeds.py --dry-run`: all feeds into `build/poll-dry-run/{public,private}`; keys from `PHISHSTATS_KEY`, `SAFEBROWSING_KEY`
-- `python3 -m unittest discover -s scripts`: poller tests (also in CI)
+- `make script-tests`: tests of the poller and of results-check (also in CI)
 - `make ui-check`: `web/` npm ci, typecheck, lint, test, build (also runs in CI)
 - `make web-dev`: Vite dev server; proxies /api, /healthz, /readyz to localhost:8080
 - `make up` / `make down` / `make logs`: Docker Compose; `make up` builds, waits for postgres, replays the fixtures in the foreground (once per database), then starts the api on http://localhost:8080 and waits until it is healthy (copy `.env.example` to `.env` first; `.env` is gitignored)
@@ -42,7 +42,7 @@ Current phase: 8, code done; `make bench-quick` and the results files are still 
 - CLI logs (JSON) go to stderr; command output goes to stdout
 - `python3 scripts/pc_diff.py`: regenerates `baselines/phishing-catcher/` (tables and expected scores) from the pinned original; needs git and uv
 - `make bench-quick`: 10 to 15 minutes; needs a clean commit and an idle machine (Windows host included), otherwise it stops; writes `results/raw/jmh/<run_id>.json` and `.env.json`. `python3 scripts/bench_quick.py --allow-load` records the load instead of stopping
-- `make results` / `make results-check`: `results/jmh_summary.csv` and `results/charts/scaling.svg` from the raw outputs / fails if the committed ones differ (also in CI)
+- `make results` / `make results-check`: `results/jmh_summary.csv` and `results/charts/scaling.svg` from the raw outputs / fails if the committed ones are missing or differ, passes with "no results yet" without raw files (also in CI)
 - `fixtures bench demo`: placeholders, print "added in a later phase"
 - AWS (profile `firstcert`, us-east-1; `aws login --profile firstcert` when expired): `make aws-secrets` (once), `make aws-up` (create, update or start; `AUTO_SHUTDOWN_MINUTES` overrides 180), `make aws-pause` (stop; the database stays), `make aws-down` (delete the stack and the database; bucket and secrets stay), `make aws-check` (appends to "AWS sessions")
 - `scripts/aws-run.sh "tail --follow --minutes 30 --sink jdbc"`: one firstcert command on the control box; prints its output and the end of its log
@@ -85,10 +85,16 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - Checkpoint signatures are not verified yet (phase 15), so partial tiles are fetched only for tests; `tail` uses full tiles.
 - TileClient has no retries or backoff yet (phase 16a).
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
-- Gate 2 is open: `make bench-quick` stopped twice on 2026-12-25 because the Windows host was at 24 to 30% CPU. Until `make results` has run and its files are committed, `make results-check` fails, in CI too: do not push before.
+- **Gate 2 is open.** `make bench-quick` stopped twice on 2026-12-25 because the Windows host was at 24 to 30% CPU; the 10% limit stays. To close it, on a quiet laptop (Chrome closed, OneDrive paused, McAfee and Windows Search idle), from a clean commit:
+  1. `git status --short` (must print nothing)
+  2. `make bench-quick` (10 to 15 minutes; ask the owner first; it stops by itself if the laptop is busy)
+  3. `make results`
+  4. `make results-check`
+  5. set gate 2 to pass in the table above and in "Current phase", then `git add results docs/STATE.md && git commit` and `git push`
+  Until then `make results-check` prints "no results yet" and passes; once raw files exist it fails on any missing or different summary.
 - Phase 11: the freeze (tag frozen-v1) must also cover `baselines/phishing-catcher/`; the rule in CLAUDE.md names only core/src/main, config/ and data/watchlist/.
 - When app starts to use `:phishing-catcher`, the Docker image becomes GPL-3.0 as a whole; docs/licences.md lists what that change must do.
-- The evaluator must lowercase names and add 10 points for Let's Encrypt certificates before ranking with `PhishingCatcherScorer`, as the original's callback does.
+- Phase 19a and the evaluator: the original adds 10 points for Let's Encrypt certificates outside the scoring function; our comparison must do the same. Names must also be lowercased first, as its callback does.
 - 268 of the benchmark's 1,000 names belong to listed domains and end at the Tranco check, for every engine alike.
 - web/ pins TypeScript 6.0.3 (typescript-eslint does not support 7.x yet); see DECISIONS.md.
 - `docker compose up --build` is slow on a cold cache (image pulls plus Gradle build, several minutes).
