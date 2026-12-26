@@ -1,0 +1,4 @@
+host,url_sha256,first_seen,polled_at,scheduled_at,ct_only,company,source_version
+accounts-google.site,d7bcecccbbe4155aa3de2d064d70095d131623454a4a125886d3dae2ca1c426a,2026-12-26T05:27:22Z,2026-12-26T07:48:05Z,2026-12-26T07:37:00Z,false,google,"Sat, 26 Dec 2026 07:48:06 GMT"
+o.outlook-0ffice365.com,b2f56370525eb026ad049f8f82713dc3377864cb5588b819c498165035fa8913,2026-12-26T05:27:25Z,2026-12-26T07:48:05Z,2026-12-26T07:37:00Z,false,microsoft,"Sat, 26 Dec 2026 07:48:06 GMT"
+estudioballester.com,ebf0e287e1acae0b63ab57138ec3e12afb7f7308c7435ff3eea057a294525420,2026-12-26T05:27:25Z,2026-12-26T07:48:05Z,2026-12-26T07:37:00Z,false,,"Sat, 26 Dec 2026 07:48:06 GMT"
