@@ -1,6 +1,6 @@
 # State
 
-Current phase: 8, code done; `make bench-quick` and the results files are still open (gate 2). Next: phase 9.
+Current phase: 8 done (gate 2 passed). Next: phase 9.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -16,7 +16,7 @@ Current phase: 8, code done; `make bench-quick` and the results files are still 
 
 - 7: `scripts/poll_feeds.py` + `.github/workflows/poller.yml` (cron 7,22,37,52): derived fields of phishunt go to the `data` branch; PhishStats (API), OpenPhish, PhishTank and Safe Browsing go to the private repository `firstcert-feeds`; docs/feeds.md. Baselines `firstcert.core.baseline.NaiveMatcher` (`matchExact`, `matchTypo`) and `AhoCorasickMatcher`, equal to the oracle in `BaselineOracleProperties` (generators now in `MatchCases`). Local checks on 2026-12-25 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, make up/down, poller dry run. First GitHub runs the same day: four feeds answered, the public branch held only phishunt rows, cron.csv and counts, no host or key was in the Actions log, and a second run added no rows (R21, R22, R28, R29).
 
-- 8 (benchmark run open): Gradle project `:phishing-catcher` in `baselines/phishing-catcher/` (GPL-3.0-only): `PhishingCatcherScorer`, `PinnedTld`, `rules.json`, `suffixes.dat`; `PcDiffTest` equals the original on 1,000 domains and 60 edge cases, written by `scripts/pc_diff.py`. bench: `ContainmentBench` (custom, ahocorasick, naive at 1,000, 10,000 and 200,000 brands; 1,000 fixture names, seed 42; every fork first requires equal matches). `scripts/bench_quick.py`, `scripts/regen.py`, CI step `make results-check`. README.md and docs/licences.md. Local checks on 2026-12-25 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, make up/down (R23, R40, R54, R68).
+- 8: Gradle project `:phishing-catcher` in `baselines/phishing-catcher/` (GPL-3.0-only): `PhishingCatcherScorer`, `PinnedTld`, `rules.json`, `suffixes.dat`; `PcDiffTest` equals the original on 1,000 domains and 60 edge cases, written by `scripts/pc_diff.py`. bench: `ContainmentBench` (custom, ahocorasick, naive at 1,000, 10,000 and 200,000 brands; 1,000 fixture names, seed 42; every fork first requires equal matches). `scripts/bench_quick.py`, `scripts/regen.py`, CI step `make results-check`. README.md and docs/licences.md. Local checks on 2026-12-25 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, make up/down (R23, R40, R54, R68).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -60,7 +60,7 @@ Current phase: 8, code done; `make bench-quick` and the results files are still 
 | 6 | 2026-12-24 | - | ~0.4 (est.) | 5b: alerts API, alerts page, compose stack, multi-arch image | pass |
 | 8 | 2026-12-25 | 2.0 | ~1.5 (est.) | 6: end-to-end on AWS | pass |
 | 8 | 2026-12-25 | 2.0 | ~0.6 (est.) | 7: feed poller, baseline matchers | pass |
-| 8 | 2026-12-25 | - | - | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | open: benchmark not run |
+| 8 | 2026-12-25 / 2026-12-26 | 2.0 | ~1.3 (est.) | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | pass |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -85,13 +85,8 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - Checkpoint signatures are not verified yet (phase 15), so partial tiles are fetched only for tests; `tail` uses full tiles.
 - TileClient has no retries or backoff yet (phase 16a).
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
-- **Gate 2 is open.** `make bench-quick` stopped twice on 2026-12-25 because the Windows host was at 24 to 30% CPU; the 10% limit stays. To close it, on a quiet laptop (Chrome closed, OneDrive paused, McAfee and Windows Search idle), from a clean commit:
-  1. `git status --short` (must print nothing)
-  2. `make bench-quick` (10 to 15 minutes; ask the owner first; it stops by itself if the laptop is busy)
-  3. `make results`
-  4. `make results-check`
-  5. set gate 2 to pass in the table above and in "Current phase", then `git add results docs/STATE.md && git commit` and `git push`
-  Until then `make results-check` prints "no results yet" and passes; once raw files exist it fails on any missing or different summary.
+- Benchmark run 20261226T171340Z-7aad84 (local, `results/jmh_summary.csv`): for exact matching the Aho-Corasick library is faster than `BrandIndex` at every size (682 against 1,277 ns per name at 200,000 brands). Naive search does 318 names/s at 200,000 brands, more than the predicted 200 at most.
+- Pre-registered but not measured yet: the index with the typo path, the approximate path, and index memory at 200,000 brands. The run above covers exact matching only.
 - Phase 11: the freeze (tag frozen-v1) must also cover `baselines/phishing-catcher/`; the rule in CLAUDE.md names only core/src/main, config/ and data/watchlist/.
 - When app starts to use `:phishing-catcher`, the Docker image becomes GPL-3.0 as a whole; docs/licences.md lists what that change must do.
 - Phase 19a and the evaluator: the original adds 10 points for Let's Encrypt certificates outside the scoring function; our comparison must do the same. Names must also be lowercased first, as its callback does.
