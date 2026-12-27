@@ -31,8 +31,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -72,6 +74,9 @@ class PipelineTest {
   private static Set<List<Object>> oracleAlerts() {
     BruteForceOracle oracle = new BruteForceOracle(PipelineFixtures.INDEX::isTrancoDomain);
     Normalizer normalizer = new Normalizer();
+    Set<MatchType> types = Set.of(MatchType.EXACT, MatchType.TYPO);
+    // A precertificate and its certificate have the same names.
+    Map<NormalizedName, List<Match>> matches = new HashMap<>();
     Set<List<Object>> alerts = new HashSet<>();
     for (long t = PipelineFixtures.FROM; t < PipelineFixtures.TO; t++) {
       for (LogEntry e : tile(PipelineFixtures.TILE_FILES, t)) {
@@ -81,7 +86,8 @@ class PipelineTest {
         for (String s : raw) {
           if (normalizer.normalize(s) instanceof Normalized(NormalizedName n)) {
             for (Match m :
-                oracle.match(n, PipelineFixtures.INDEX.watchlist(), Set.of(MatchType.EXACT))) {
+                matches.computeIfAbsent(
+                    n, x -> oracle.match(x, PipelineFixtures.INDEX.watchlist(), types))) {
               alerts.add(List.of(e.index(), n.ascii(), m));
             }
           }

@@ -7,6 +7,7 @@ import firstcert.core.watchlist.Watchlist;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,7 +34,7 @@ final class IndexCommand {
     Runtime rt = Runtime.getRuntime();
     System.gc();
     long heap = rt.totalMemory() - rt.freeMemory();
-    // Never log the hash base or the fingerprint key.
+    // Never log the hash base or the SipHash keys.
     LOG.info(
         "index built: brands={} watchlist_load_ms={} index_build_ms={} heap_after_mib={}",
         w.brands().size(),
@@ -46,6 +47,13 @@ final class IndexCommand {
     out.println("file\t" + file);
     out.println("brands\t" + w.brands().size());
     out.println("index build ms\t" + ms(t2 - t1));
+    BrandIndex.Stats s = index.stats();
+    out.println("distinct delete-keys\t" + s.deleteKeys());
+    out.println("delete-key postings\t" + s.deletePostings());
+    out.println("delete-key table capacity\t" + s.tableCapacity());
+    out.println(String.format(Locale.ROOT, "delete-key load factor\t%.3f", s.loadFactor()));
+    out.println("delete-key index bytes\t" + s.deleteKeyBytes());
+    out.println("index bytes\t" + s.totalBytes());
   }
 
   private static double ms(long nanos) {

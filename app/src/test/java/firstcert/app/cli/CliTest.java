@@ -61,11 +61,15 @@ class CliTest {
                     dir.toString()),
                 out));
     assertTrue(built.contains("brands\t10000"), built);
+    assertTrue(built.contains("distinct delete-keys\t"), built);
+    assertTrue(built.contains("delete-key table capacity\t"), built);
+    assertTrue(built.contains("delete-key load factor\t0."), built);
     String index = dir.resolve("watchlist-v0.fcix").toString();
     assertTrue(
         match("login-paypal-secure.com", index)
             .startsWith("EXACT\tpaypal\tlogin-paypal-secure\t6-12\t"));
-    assertTrue(match("xn--pypal-4ve.com", index).startsWith("EXACT\tpaypal\tpaypal\t0-6\t"));
+    assertTrue(match("xn--pypal-4ve.com", index).startsWith("EXACT\tpaypal\tpaypal\t0-6\td=0\t"));
+    assertTrue(match("paypa1.com", index).contains("TYPO\tpaypal\tpaypa1\t0-6\td=1\t"));
     assertEquals("NO_MATCH\tpaypal.com\tis on the Tranco list\n", match("paypal.com", index));
     assertEquals("REJECTED\tINVALID_SYNTAX\n", match("a b.com", index));
     assertThrows(Args.UsageException.class, () -> match("--index", index));

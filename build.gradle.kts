@@ -168,6 +168,8 @@ project(":bench") {
     }
     extensions.configure<me.champeau.jmh.JmhParameters> {
         jmhVersion = libs.findVersion("jmh").get().requiredVersion
+        // What make bench-quick runs and scripts/regen.py reads; TypoBench is started by hand.
+        includes = listOf("ContainmentBench")
         // The same fixed heap for every engine.
         jvmArgs = listOf("-Xms2g", "-Xmx2g")
         profilers = listOf("gc")

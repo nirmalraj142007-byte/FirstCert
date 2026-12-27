@@ -29,10 +29,11 @@ import net.jqwik.api.statistics.StatisticsReport;
  * The index against {@link BruteForceOracle} on random watchlists.
  *
  * <p>I1: every oracle match is among the index candidates. I2: the verified matches of the index
- * are exactly the oracle's.
+ * are exactly the oracle's. {@link DeleteKeyIndexProperties} has I1 for typos, and more of them.
  */
 class BrandIndexOracleProperties {
   private static final Set<MatchType> EXACT = Set.of(MatchType.EXACT);
+  private static final Set<MatchType> ALL = Set.of(MatchType.EXACT, MatchType.TYPO);
   private static final Normalizer NORMALIZER = new Normalizer();
 
   @Property
@@ -44,15 +45,22 @@ class BrandIndexOracleProperties {
     Watchlist w = TestWatchlists.of(c.brands());
     // Like BrandIndex.build, but with secrets that a failing try can be repeated with.
     BrandIndex index =
-        new BrandIndex(w, ContainmentIndex.build(w, base | 1), TrancoFilter.build(list, key, ~key));
+        new BrandIndex(
+            w,
+            ContainmentIndex.build(w, base | 1),
+            DeleteKeyIndex.build(w, ~key, key),
+            TrancoFilter.build(list, key, ~key));
 
     // The oracle gets the plain set, so that the fingerprint lookup is checked too.
-    List<Match> expected = new BruteForceOracle(listed::contains).match(n, w, EXACT);
+    BruteForceOracle oracle = new BruteForceOracle(listed::contains);
+    List<Match> all = oracle.match(n, w, ALL);
+    List<Match> expected = oracle.match(n, w, EXACT);
     List<Match> actual = index.match(n);
 
     assertCandidatesInclude(index, n, expected);
-    assertEquals(new HashSet<>(expected), new HashSet<>(actual), "I2");
-    assertEquals(expected.size(), actual.size(), "duplicate matches");
+    assertEquals(new HashSet<>(all), new HashSet<>(actual), "I2");
+    assertEquals(all.size(), actual.size(), "duplicate matches");
+    assertEquals(new HashSet<>(expected), new HashSet<>(index.matchExact(n)), "matchExact");
     assertEquals(0, index.probeCapOverflows(), "the names must stay below the probe cap");
 
     boolean lookalike = !n.ascii().equals(n.skeleton());

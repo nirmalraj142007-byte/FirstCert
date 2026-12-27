@@ -1,10 +1,7 @@
 package firstcert.core.match;
 
-import firstcert.core.watchlist.Brand;
 import firstcert.core.watchlist.Watchlist;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.List;
 import java.util.function.LongConsumer;
 
 /**
@@ -62,24 +59,15 @@ public final class ContainmentIndex {
    * @param base an odd number, chosen at random for each build and kept secret
    */
   public static ContainmentIndex build(Watchlist w, long base) {
-    List<Brand> brands = w.brands();
-    int n = brands.size();
-    int[] offset = new int[n];
-    int[] length = new int[n];
-    int total = 0;
-    for (int i = 0; i < n; i++) {
-      offset[i] = total;
-      length[i] = brands.get(i).label().length();
-      total += length[i];
-    }
-    byte[] bytes = new byte[total];
-    for (int i = 0; i < n; i++) {
-      byte[] label = brands.get(i).label().getBytes(StandardCharsets.US_ASCII);
-      System.arraycopy(label, 0, bytes, offset[i], label.length);
-    }
-    int[] distinct = Arrays.stream(length).distinct().sorted().toArray();
-    long[] table = new long[nextPowerOfTwo(Math.max(1, 2 * n))];
-    ContainmentIndex index = new ContainmentIndex(bytes, offset, length, distinct, table, base);
+    return build(BrandBytes.of(w), base);
+  }
+
+  static ContainmentIndex build(BrandBytes brands, long base) {
+    int n = brands.length.length;
+    int[] distinct = Arrays.stream(brands.length).distinct().sorted().toArray();
+    long[] table = new long[BrandBytes.nextPowerOfTwo(2 * n)];
+    ContainmentIndex index =
+        new ContainmentIndex(brands.bytes, brands.offset, brands.length, distinct, table, base);
     for (int i = 0; i < n; i++) {
       index.insert(i);
     }
@@ -217,9 +205,5 @@ public final class ContainmentIndex {
     h = (h ^ (h >>> 33)) * 0xff51afd7ed558ccdL;
     h = (h ^ (h >>> 33)) * 0xc4ceb9fe1a85ec53L;
     return h ^ (h >>> 33);
-  }
-
-  private static int nextPowerOfTwo(int n) {
-    return n <= 1 ? 1 : Integer.highestOneBit(n - 1) << 1;
   }
 }

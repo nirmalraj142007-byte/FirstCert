@@ -3,10 +3,14 @@ package firstcert.core.match;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import firstcert.core.match.IndexCorruptException.Reason;
+import firstcert.core.normalize.Normalized;
+import firstcert.core.normalize.NormalizedName;
+import firstcert.core.normalize.Normalizer;
 import firstcert.core.watchlist.Watchlist;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,6 +41,20 @@ class IndexFileTest {
     // The key read back is the one the fingerprints were made with.
     assertTrue(after.isTrancoDomain("paypal.com"));
     assertFalse(after.isTrancoDomain("login-paypal-secure.com"));
+    // Likewise the key of the delete-keys.
+    NormalizedName typo =
+        assertInstanceOf(Normalized.class, new Normalizer().normalize("paypa1.com")).name();
+    assertTrue(after.match(typo).stream().anyMatch(m -> m.type() == MatchType.TYPO));
+    assertEquals(before.match(typo), after.match(typo));
+  }
+
+  @Test
+  void olderVersionsAreRejected() throws IOException {
+    for (byte version : new byte[] {1, 2}) {
+      byte[] old = smallFile();
+      old[7] = version;
+      assertEquals(Reason.BAD_VERSION, reasonFor(old), "version " + version);
+    }
   }
 
   @Test
@@ -53,7 +71,7 @@ class IndexFileTest {
     IndexFile.write(small, file);
     IndexFile.write(small, file); // replaces
     byte[] bytes = Files.readAllBytes(file);
-    assertArrayEquals(new byte[] {'F', 'C', 'I', 'X', 0, 0, 0, 2}, Arrays.copyOf(bytes, 8));
+    assertArrayEquals(new byte[] {'F', 'C', 'I', 'X', 0, 0, 0, 3}, Arrays.copyOf(bytes, 8));
     assertArrayEquals(small.watchlist().sha256(), Arrays.copyOfRange(bytes, 8, 40));
     try (Stream<Path> files = Files.list(file.resolveSibling(""))) {
       assertEquals(List.of(file), files.toList());
@@ -105,6 +123,12 @@ class IndexFileTest {
     assertEquals(a.tranco().k0, b.tranco().k0);
     assertEquals(a.tranco().k1, b.tranco().k1);
     assertArrayEquals(a.tranco().fingerprints, b.tranco().fingerprints);
+    assertArrayEquals(a.deleteKeys().table, b.deleteKeys().table);
+    assertArrayEquals(a.deleteKeys().postingStart, b.deleteKeys().postingStart);
+    assertArrayEquals(a.deleteKeys().postings, b.deleteKeys().postings);
+    assertEquals(a.deleteKeys().k0, b.deleteKeys().k0);
+    assertEquals(a.deleteKeys().k1, b.deleteKeys().k1);
+    assertEquals(a.stats(), b.stats());
     Watchlist v = a.watchlist();
     Watchlist w = b.watchlist();
     assertEquals(v.brands(), w.brands());

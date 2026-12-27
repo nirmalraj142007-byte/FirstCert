@@ -21,26 +21,28 @@ import java.util.zip.CRC32C;
  * The index on disk. All numbers are big-endian:
  *
  * <pre>
- * "FCIX" | int version = 2 | 32-byte watchlist SHA-256 | long hash base
+ * "FCIX" | int version = 3 | 32-byte watchlist SHA-256 | long hash base
  * sections, each: int byte count | bytes
  *   brand bytes, brand offsets, brand lengths, distinct lengths, table,
  *   brand Tranco ranks, brand tiers, Tranco list id, Tranco file SHA-256,
  *   SipHash key (two longs),
- *   Tranco fingerprints, end marker "XICF"
+ *   Tranco fingerprints,
+ *   delete-key table, posting starts, postings, delete-key SipHash key (two longs),
+ *   end marker "XICF"
  * int CRC32C of everything before it
  * </pre>
  *
- * <p>The file is private: it holds the hash base and the SipHash key. It is created readable by its
- * owner only.
+ * <p>The file is private: it holds the hash base and the two SipHash keys. It is created readable
+ * by its owner only.
  */
 public final class IndexFile {
   private static final int MAGIC = 0x46434958; // "FCIX"
   private static final int END = 0x58494346; // "XICF"
-  private static final int VERSION = 2;
+  private static final int VERSION = 3;
   private static final int SHA_BYTES = 32;
   private static final int HEADER = 4 + 4 + SHA_BYTES + 8;
   private static final int TRAILER = 4;
-  private static final int SECTIONS = 12;
+  private static final int SECTIONS = 16;
 
   private IndexFile() {}
 
@@ -87,6 +89,7 @@ public final class IndexFile {
   private static ByteBuffer encode(BrandIndex index) {
     Watchlist w = index.watchlist();
     ContainmentIndex c = index.containment();
+    DeleteKeyIndex d = index.deleteKeys();
     List<ByteBuffer> sections =
         List.of(
             ByteBuffer.wrap(c.brandBytes),
@@ -100,6 +103,10 @@ public final class IndexFile {
             ByteBuffer.wrap(HexFormat.of().parseHex(w.trancoFileSha256())),
             bytes(new long[] {index.tranco().k0, index.tranco().k1}),
             bytes(index.tranco().fingerprints),
+            bytes(d.table),
+            bytes(d.postingStart),
+            bytes(d.postings),
+            bytes(new long[] {d.k0, d.k1}),
             ByteBuffer.allocate(4).putInt(0, END));
     long size = HEADER + TRAILER;
     for (ByteBuffer s : sections) {
@@ -123,7 +130,9 @@ public final class IndexFile {
     }
     int version = in.getInt();
     if (version != VERSION) {
-      throw new IndexCorruptException(Reason.BAD_VERSION, p + " has version " + version);
+      throw new IndexCorruptException(
+          Reason.BAD_VERSION,
+          p + " has version " + version + ", not " + VERSION + "; build it again");
     }
     int crcAt = in.limit() - TRAILER;
     if (crcAt < HEADER || crc(in, crcAt) != in.getInt(crcAt)) {
@@ -147,6 +156,10 @@ public final class IndexFile {
     String fileSha256 = HexFormat.of().formatHex(array(section(in)));
     long[] key = longs(section(in));
     long[] fingerprints = longs(section(in));
+    long[] deleteTable = longs(section(in));
+    int[] postingStart = ints(section(in));
+    int[] postings = ints(section(in));
+    long[] deleteKey = longs(section(in));
 
     List<Brand> brands = new ArrayList<>(brandOffset.length);
     for (int i = 0; i < brandOffset.length; i++) {
@@ -157,6 +170,13 @@ public final class IndexFile {
     return new BrandIndex(
         new Watchlist(brands, listId, fileSha256),
         new ContainmentIndex(brandBytes, brandOffset, brandLength, distinctLengths, table, base),
+        new DeleteKeyIndex(
+            new BrandBytes(brandBytes, brandOffset, brandLength),
+            deleteTable,
+            postingStart,
+            postings,
+            deleteKey[0],
+            deleteKey[1]),
         new TrancoFilter(key[0], key[1], fingerprints));
   }
 

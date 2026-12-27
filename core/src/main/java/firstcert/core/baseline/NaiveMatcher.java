@@ -14,6 +14,9 @@ import java.util.function.Predicate;
  * one after the other, so the time per name grows with the number of brands. Thread-safe.
  */
 public final class NaiveMatcher {
+  private static final int MIN_TOKEN = 5;
+  private static final int MAX_TOKEN = 26;
+
   private final Watchlist watchlist;
   private final Predicate<String> trancoDomain;
 
@@ -48,9 +51,10 @@ public final class NaiveMatcher {
   }
 
   /**
-   * Brands within k edits of a token of the registrable label, without being equal to it: k is 1
-   * for brands shorter than 10 characters and 2 for longer ones. The tokens are the whole label
-   * and, if it has hyphens, the parts between them. Nothing for a domain on the Tranco list.
+   * Brands within k edits of a token of the registrable label that do not occur inside the token: k
+   * is 1 for brands shorter than 10 characters and 2 for longer ones. The tokens are the whole
+   * label and, if it has hyphens, the parts between them, each only with 5 to 26 characters.
+   * Nothing for a domain on the Tranco list.
    */
   public List<Match> matchTypo(NormalizedName n) {
     if (trancoDomain.test(n.registrable())) {
@@ -76,24 +80,29 @@ public final class NaiveMatcher {
   }
 
   private void matchToken(String label, int labelIndex, int start, int end, List<Match> matches) {
+    if (end - start < MIN_TOKEN || end - start > MAX_TOKEN) {
+      return;
+    }
     String token = label.substring(start, end);
     for (Brand b : watchlist.brands()) {
       int k = b.label().length() < 10 ? 1 : 2;
       int distance = distance(token, b.label(), k);
-      if (distance >= 1 && distance <= k) {
+      if (distance <= k && !token.contains(b.label())) {
         matches.add(new Match(b.id(), labelIndex, start, end, MatchType.TYPO, distance));
       }
     }
   }
 
   /**
-   * The Levenshtein distance of two strings if it is at most {@code k}, otherwise {@code k + 1}.
-   * Stops at the first row of the table whose smallest value is above {@code k}.
+   * The optimal string alignment distance of two strings (a swap of two adjacent characters is one
+   * edit) if it is at most {@code k}, otherwise {@code k + 1}. Stops at the first row of the table
+   * whose smallest value is above {@code k}.
    */
   static int distance(String a, String b, int k) {
     if (Math.abs(a.length() - b.length()) > k) {
       return k + 1;
     }
+    int[] beforePrevious = new int[b.length() + 1];
     int[] previous = new int[b.length() + 1];
     int[] current = new int[b.length() + 1];
     for (int j = 0; j <= b.length(); j++) {
@@ -105,14 +114,21 @@ public final class NaiveMatcher {
       for (int j = 1; j <= b.length(); j++) {
         int substitution = previous[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1);
         current[j] = Math.min(substitution, Math.min(previous[j], current[j - 1]) + 1);
+        if (i > 1
+            && j > 1
+            && a.charAt(i - 1) == b.charAt(j - 2)
+            && a.charAt(i - 2) == b.charAt(j - 1)) {
+          current[j] = Math.min(current[j], beforePrevious[j - 2] + 1);
+        }
         smallest = Math.min(smallest, current[j]);
       }
       if (smallest > k) {
         return k + 1;
       }
-      int[] swap = previous;
+      int[] oldest = beforePrevious;
+      beforePrevious = previous;
       previous = current;
-      current = swap;
+      current = oldest;
     }
     return Math.min(previous[b.length()], k + 1);
   }

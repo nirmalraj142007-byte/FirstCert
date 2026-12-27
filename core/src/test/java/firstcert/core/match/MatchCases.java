@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Combinators;
@@ -32,6 +33,110 @@ public final class MatchCases {
 
   /** The brands, a certificate name, and whether its domain is on the Tranco list. */
   public record Case(List<String> brands, String name, boolean listed) {}
+
+  /** One typing error; positions wrap around, so that it applies to every string. */
+  record Edit(int kind, int position, char character) {
+    static String applyAll(List<Edit> edits, String s) {
+      for (Edit e : edits) {
+        s = e.apply(s);
+      }
+      return s;
+    }
+
+    private String apply(String s) {
+      if (kind == 0) {
+        int at = position % (s.length() + 1);
+        return s.substring(0, at) + character + s.substring(at);
+      }
+      if (s.length() < 2) {
+        return s;
+      }
+      int at = position % s.length();
+      String before = s.substring(0, at);
+      String after = s.substring(at + 1);
+      if (kind == 1) {
+        return before + after;
+      }
+      if (kind == 2 || after.isEmpty()) {
+        return before + character + after;
+      }
+      return before + after.charAt(0) + s.charAt(at) + after.substring(1);
+    }
+  }
+
+  static Arbitrary<Edit> edit(Arbitrary<Character> characters) {
+    return Combinators.combine(
+            Arbitraries.integers().between(0, 3),
+            Arbitraries.integers().between(0, 9_999),
+            characters)
+        .as(Edit::new);
+  }
+
+  /** A brand of the list with some typing errors. */
+  record Misspelt(int brand, List<Edit> edits, Map<Character, Character> letters) {
+    String of(List<String> brands) {
+      return withLetters(Edit.applyAll(edits, brands.get(brand % brands.size())), letters);
+    }
+  }
+
+  /**
+   * Watchlists of 20 to 200 brands, many of them one or two edits apart, with a name whose
+   * registrable label is made of misspelt brands and other text.
+   */
+  public static Arbitrary<Case> typoCases() {
+    // Few letters, so that brands and their errors resemble each other; often a length at which
+    // the number of allowed edits or the token limit changes.
+    Arbitrary<Character> characters =
+        Arbitraries.frequencyOf(
+            Tuple.of(6, Arbitraries.chars().range('a', 'e')),
+            Tuple.of(1, Arbitraries.chars().range('a', 'z')),
+            Tuple.of(1, Arbitraries.of('0', '1', '-')));
+    Arbitrary<Integer> length =
+        Arbitraries.oneOf(
+            Arbitraries.of(MIN_BRAND, 8, 9, 10, 11, 23, MAX_BRAND),
+            Arbitraries.integers().between(MIN_BRAND, MAX_BRAND));
+    Arbitrary<List<String>> words =
+        length
+            .flatMap(n -> characters.list().ofSize(n))
+            .map(cs -> cs.stream().map(String::valueOf).collect(Collectors.joining()))
+            .list()
+            .ofMinSize(20)
+            .ofMaxSize(100)
+            .uniqueElements();
+    Arbitrary<Map<Character, Character>> letters =
+        Arbitraries.of(List.of(Map.of(), Map.of(), Map.of(), CYRILLIC, ACCENTED));
+    Arbitrary<Misspelt> misspelt =
+        Combinators.combine(
+                Arbitraries.integers().between(0, 9_999),
+                edit(characters).list().ofMaxSize(3),
+                letters)
+            .as(Misspelt::new);
+    Arbitrary<String> other = Arbitraries.of("login", "secure", "my", "24", "account", "");
+    Arbitrary<List<Object>> pieces =
+        Arbitraries.frequencyOf(
+                Tuple.of(3, misspelt.map(m -> (Object) m)), Tuple.of(1, other.map(o -> (Object) o)))
+            .list()
+            .ofMinSize(1)
+            .ofMaxSize(3);
+    Arbitrary<String> separator = Arbitraries.of("-", "-", "-", "");
+    Arbitrary<String> subdomain = Arbitraries.of("", "", "www.", "login.");
+    return Combinators.combine(words, misspelt.list().ofMaxSize(100), pieces, separator, subdomain)
+        .as((w, similar, p, s, sub) -> {
+          Set<String> brands = new LinkedHashSet<>(w);
+          for (Misspelt m : similar) {
+            String b = Edit.applyAll(m.edits(), w.get(m.brand() % w.size()));
+            if (b.length() >= MIN_BRAND && b.length() <= MAX_BRAND) {
+              brands.add(b);
+            }
+          }
+          List<String> all = List.copyOf(brands);
+          String label =
+              p.stream()
+                  .map(x -> x instanceof Misspelt m ? m.of(all) : x.toString())
+                  .collect(Collectors.joining(s));
+          return new Case(all, sub + hostLabel(label) + ".com", false);
+        });
+  }
 
   /** Watchlists of 50 to 500 brands with a certificate name that often contains several. */
   public static Arbitrary<Case> cases() {
@@ -141,10 +246,14 @@ public final class MatchCases {
             case 5 -> words.get(brand % words.size()).substring(1);
             default -> other;
           };
-      StringBuilder out = new StringBuilder();
-      s.chars().forEach(c -> out.append(letters.getOrDefault((char) c, (char) c)));
-      return out.toString();
+      return withLetters(s, letters);
     }
+  }
+
+  private static String withLetters(String s, Map<Character, Character> letters) {
+    StringBuilder out = new StringBuilder();
+    s.chars().forEach(c -> out.append(letters.getOrDefault((char) c, (char) c)));
+    return out.toString();
   }
 
   private static Arbitrary<Part> part() {

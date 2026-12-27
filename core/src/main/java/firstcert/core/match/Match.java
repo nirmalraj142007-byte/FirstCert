@@ -6,7 +6,7 @@ package firstcert.core.match;
  * @param brandId id of the brand in the watchlist
  * @param labelIndex position of the label in the skeleton, 0 = leftmost
  * @param start first matched character of the label
- * @param end one past the last matched character
+ * @param end one past the last matched character; a TYPO spans the whole token
  * @param type how the brand was found
  * @param distance number of edits, 0 for {@link MatchType#EXACT}
  */

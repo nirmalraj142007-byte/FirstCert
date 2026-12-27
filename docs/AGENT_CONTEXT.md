@@ -43,6 +43,9 @@ Version substitutions (reasons also in DECISIONS.md):
 Root package `firstcert` (no domain is claimed). All build logic is in the root
 `build.gradle.kts`.
 
+- `core/match`: `BrandIndex` = `ContainmentIndex` (EXACT, all labels) + `DeleteKeyIndex` (TYPO, tokens of
+  5-26 characters of the registrable label; k = 1 below 10 brand characters, else 2). A brand inside a token is
+  EXACT, never also a TYPO of it. Oracle, index and `NaiveMatcher` implement this rule separately: change all three.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by
@@ -71,7 +74,7 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
   `env` (aws|local), `git_sha` and `run_id`.
 - Docker/GHCR image names are lowercase: `ghcr.io/nirmalraj142007-byte/firstcert`.
 - Brands are matched on `NormalizedName.skeleton`, the Tranco check on the ASCII
-  registrable domain. The index hash base and the Tranco fingerprint key are random
+  registrable domain. The index hash base, the delete-key SipHash key and the Tranco fingerprint key are random
   per build and secret: they exist only in memory and in the private `*.fcix` file;
   never log, print, serve or commit them.
 - CLI: command output on stdout, JSON logs on stderr. `:app:run` runs in the repo root.

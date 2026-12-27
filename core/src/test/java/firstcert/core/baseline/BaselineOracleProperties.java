@@ -52,9 +52,24 @@ class BaselineOracleProperties {
         .coverage(s -> s.check(true).percentage(p -> p > 10));
   }
 
+  @Property
+  void naiveTyposEqualTheOracle(@ForAll("typoCases") Case c) {
+    NormalizedName n = name(c.name());
+    Watchlist w = TestWatchlists.of(c.brands());
+    List<Match> expected = new BruteForceOracle(d -> false).match(n, w, Set.of(MatchType.TYPO));
+    List<Match> naive = new NaiveMatcher(w, d -> false).matchTypo(n);
+    assertEquals(new HashSet<>(expected), new HashSet<>(naive));
+    assertEquals(expected.size(), naive.size(), "duplicates");
+  }
+
   @Provide
   Arbitrary<Case> cases() {
     return MatchCases.cases();
+  }
+
+  @Provide
+  Arbitrary<Case> typoCases() {
+    return MatchCases.typoCases();
   }
 
   private static NormalizedName name(String raw) {

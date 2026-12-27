@@ -70,7 +70,7 @@ class JdbcSinkIT {
         TestDb.query(
             "SELECT state, done_upto, owner, lease_epoch FROM work_units WHERE job_id = ?", job));
 
-    // The span, applied to what the name looks like, gives the brand.
+    // The span, applied to what the name looks like, gives the brand, or the misspelt token.
     assertEquals(
         distinct,
         TestDb.number(
@@ -78,9 +78,10 @@ class JdbcSinkIT {
             SELECT count(*) FROM alerts a JOIN jobs j USING (job_id)
             JOIN brands b ON b.watchlist_sha = j.watchlist_sha AND b.brand_id = a.brand_id
             WHERE a.job_id = ? AND a.epoch = 0 AND a.committed_by = 'local' AND a.detector = 0
-              AND a.ct_day = (a.ct_time AT TIME ZONE 'UTC')::date AND a.match_type = 1
-              AND substr(coalesce(a.skeleton, a.name), a.span_start + 1,
-                         a.span_end - a.span_start) = b.label
+              AND a.ct_day = (a.ct_time AT TIME ZONE 'UTC')::date
+              AND a.match_type = CASE
+                WHEN substr(coalesce(a.skeleton, a.name), a.span_start + 1,
+                            a.span_end - a.span_start) = b.label THEN 1 ELSE 2 END
             """,
             job));
   }
@@ -257,6 +258,40 @@ class JdbcSinkIT {
           List.of("paypal-a.example.com 0 6"),
           TestDb.query("SELECT name, span_start, span_end FROM alerts WHERE job_id = ?", j));
     }
+  }
+
+  /** Even when the better kind of match is in a later label or name. */
+  @Test
+  void anExactMatchWinsOverATypoAndTheSmallerDistanceOverTheLarger() {
+    AlertCandidate far = typo("a-far.example.com", 0, 2);
+    AlertCandidate near = typo("b-near.example.com", 1, 1);
+    AlertCandidate exact = alert("z.y.x-paypal.example.com", 1, 2, 2);
+    for (List<AlertCandidate> alerts :
+        List.of(
+            List.of(far, near, exact),
+            List.of(exact, near, far),
+            List.of(near, far),
+            List.of(far, near))) {
+      long j = TestDb.newJob();
+      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO))
+          .commit(START, START + 1024, alerts, List.of());
+      assertEquals(
+          List.of(alerts.contains(exact) ? exact.name() + " 1" : near.name() + " 2"),
+          TestDb.query("SELECT name, match_type FROM alerts WHERE job_id = ?", j));
+    }
+  }
+
+  private static AlertCandidate typo(String name, int label, int distance) {
+    AlertCandidate a = alert(name, 1);
+    return new AlertCandidate(
+        a.log(),
+        a.entryIndex(),
+        a.leafHash(),
+        a.ctTimeMillis(),
+        a.name(),
+        a.skeleton(),
+        a.registrable(),
+        new Match(3, label, 0, 5, MatchType.TYPO, distance));
   }
 
   @Test

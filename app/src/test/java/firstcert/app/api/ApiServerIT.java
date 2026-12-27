@@ -8,6 +8,7 @@ import static firstcert.app.pipeline.PipelineFixtures.TO;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -28,11 +29,13 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -154,6 +157,7 @@ class ApiServerIT {
             "SELECT count(*) FROM alerts WHERE job_id = ? AND ct_day = ?::date", job, day);
     assertEquals(Math.min(200, stored), items.size());
     long previous = 0;
+    Set<String> types = new HashSet<>();
     for (JsonNode a : items) {
       List<String> fields = new ArrayList<>();
       a.fieldNames().forEachRemaining(fields::add);
@@ -177,15 +181,20 @@ class ApiServerIT {
       previous = a.get("id").asLong();
       assertTrue(a.get("score").isNull());
       assertEquals("sycamore2027h1", a.get("log").asText());
-      assertEquals("EXACT", a.get("match_type").asText());
+      String type = a.get("match_type").asText();
+      types.add(type);
       assertEquals(64, a.get("leaf_hash").asText().length());
       assertTrue(a.get("ct_time").asText().startsWith(day + "T"), a.get("ct_time").asText());
       String shown =
           a.get("skeleton").isNull() ? a.get("name").asText() : a.get("skeleton").asText();
-      assertEquals(
-          a.get("brand").asText(),
-          shown.substring(a.get("span").get(0).asInt(), a.get("span").get(1).asInt()));
+      String span = shown.substring(a.get("span").get(0).asInt(), a.get("span").get(1).asInt());
+      if (type.equals("EXACT")) {
+        assertEquals(a.get("brand").asText(), span);
+      } else {
+        assertNotEquals(a.get("brand").asText(), span);
+      }
     }
+    assertEquals(Set.of("EXACT", "TYPO"), types);
   }
 
   @Test

@@ -9,6 +9,7 @@ import firstcert.core.match.TestWatchlists;
 import firstcert.core.normalize.Normalized;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.normalize.Normalizer;
+import firstcert.core.oracle.BruteForceOracle;
 import firstcert.core.watchlist.Watchlist;
 import java.util.List;
 import net.jqwik.api.ForAll;
@@ -54,6 +55,12 @@ class BaselineMatcherTest {
   }
 
   @Test
+  void aBrandInsideTheTokenIsNoTypoAndASwapIsOneEdit() {
+    assertEquals(List.of(), naive.matchTypo(name("paypall.net")));
+    assertEquals(List.of(typo(0, 0, 0, 6, 1)), naive.matchTypo(name("payapl.net")));
+  }
+
+  @Test
   void anEmptyWatchlistMatchesNothing() {
     Watchlist none = TestWatchlists.of(List.of());
     assertEquals(
@@ -66,22 +73,6 @@ class BaselineMatcherTest {
       @ForAll @CharRange(from = 'a', to = 'c') @StringLength(max = 14) String a,
       @ForAll @CharRange(from = 'a', to = 'c') @StringLength(max = 14) String b,
       @ForAll @IntRange(min = 0, max = 3) int k) {
-    assertEquals(Math.min(levenshtein(a, b), k + 1), NaiveMatcher.distance(a, b, k));
-  }
-
-  /** The full table, as in a textbook. */
-  private static int levenshtein(String a, String b) {
-    int[][] d = new int[a.length() + 1][b.length() + 1];
-    for (int i = 0; i <= a.length(); i++) {
-      for (int j = 0; j <= b.length(); j++) {
-        d[i][j] =
-            i == 0 || j == 0
-                ? i + j
-                : Math.min(
-                    d[i - 1][j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1),
-                    Math.min(d[i - 1][j], d[i][j - 1]) + 1);
-      }
-    }
-    return d[a.length()][b.length()];
+    assertEquals(Math.min(BruteForceOracle.distance(a, b), k + 1), NaiveMatcher.distance(a, b, k));
   }
 }

@@ -52,14 +52,65 @@ class BruteForceOracleTest {
   }
 
   @Test
-  void onlyExactIsImplemented() {
+  void approxIsNotImplemented() {
     NormalizedName n = name("paypal.com");
     assertEquals(List.of(), oracle.match(n, BRANDS, Set.of()));
-    for (MatchType type : List.of(MatchType.TYPO, MatchType.APPROX)) {
-      assertThrows(
-          UnsupportedOperationException.class,
-          () -> oracle.match(n, BRANDS, Set.of(MatchType.EXACT, type)));
-    }
+    assertThrows(
+        UnsupportedOperationException.class,
+        () -> oracle.match(n, BRANDS, Set.of(MatchType.EXACT, MatchType.APPROX)));
+  }
+
+  @Test
+  void theDistanceCountsEditsAndSwaps() {
+    assertEquals(0, BruteForceOracle.distance("paypal", "paypal"));
+    assertEquals(1, BruteForceOracle.distance("paypa1", "paypal"));
+    assertEquals(1, BruteForceOracle.distance("paypl", "paypal"));
+    assertEquals(1, BruteForceOracle.distance("payppal", "paypal"));
+    assertEquals(1, BruteForceOracle.distance("googel", "google"));
+    assertEquals(2, BruteForceOracle.distance("welsfarg", "wellsfargo"));
+    assertEquals(3, BruteForceOracle.distance("kitten", "sitting"));
+    // The swapped pair may not be edited again; otherwise this would be 2.
+    assertEquals(3, BruteForceOracle.distance("ca", "abc"));
+    assertEquals(4, BruteForceOracle.distance("", "abcd"));
+  }
+
+  @Test
+  void typosOfTheRegistrableLabelAndItsParts() {
+    Watchlist w =
+        new Watchlist(
+            List.of(new Brand(0, "paypal", 1, 100), new Brand(1, "wellsfargo", 2, 100)),
+            "TEST",
+            "0".repeat(64));
+    assertEquals(List.of(typo(0, 1, 0, 6, 1)), typos("paypa1.paypa1.net", w));
+    assertEquals(List.of(typo(0, 0, 0, 7, 1)), typos("pay-pal.net", w));
+    assertEquals(
+        List.of(typo(1, 0, 3, 11, 2), typo(0, 0, 12, 17, 1)), typos("my-welsfarg-paypl.net", w));
+    // Two edits in a short brand, the brand itself, and a token that contains it.
+    assertEquals(List.of(), typos("pyapa1.net", w));
+    assertEquals(List.of(), typos("paypal.net", w));
+    assertEquals(List.of(), typos("paypall.net", w));
+    assertEquals(List.of(), typos("paypa1.paypal.com", w));
+  }
+
+  @Test
+  void tokensHaveFiveToTwentySixCharacters() {
+    String longest = "abcdefghijklmnopqrstuvwx";
+    Watchlist w =
+        new Watchlist(
+            List.of(new Brand(0, "apple", 1, 100), new Brand(1, longest, 2, 100)),
+            "TEST",
+            "0".repeat(64));
+    assertEquals(List.of(), typos("appl.net", w));
+    assertEquals(List.of(typo(0, 0, 0, 5, 1)), typos("app1e.net", w));
+    assertEquals(List.of(typo(1, 0, 0, 26, 2)), typos("a1bcdefghijklmnopqrstuvw1x.net", w));
+  }
+
+  private List<Match> typos(String raw, Watchlist w) {
+    return oracle.match(name(raw), w, Set.of(MatchType.TYPO));
+  }
+
+  private static Match typo(int brand, int label, int start, int end, int distance) {
+    return new Match(brand, label, start, end, MatchType.TYPO, distance);
   }
 
   private List<Match> match(String raw) {

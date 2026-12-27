@@ -1,6 +1,6 @@
 # State
 
-Current phase: 8 done (gate 2 passed). Next: phase 9.
+Current phase: 9 done. Next: phase 10.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -18,6 +18,8 @@ Current phase: 8 done (gate 2 passed). Next: phase 9.
 
 - 8: Gradle project `:phishing-catcher` in `baselines/phishing-catcher/` (GPL-3.0-only): `PhishingCatcherScorer`, `PinnedTld`, `rules.json`, `suffixes.dat`; `PcDiffTest` equals the original on 1,000 domains and 60 edge cases, written by `scripts/pc_diff.py`. bench: `ContainmentBench` (custom, ahocorasick, naive at 1,000, 10,000 and 200,000 brands; 1,000 fixture names, seed 42; every fork first requires equal matches). `scripts/bench_quick.py`, `scripts/regen.py`, CI step `make results-check`. README.md and docs/licences.md. Local checks on 2026-12-25 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, make up/down (R23, R40, R54, R68).
 
+- 9: typo matching. `firstcert.core.match`: `BandedDamerauLevenshtein` (optimal string alignment, banded), `DeleteKeyIndex` (symmetric deletes, SipHash-2-4 with its own random key, open addressing, CSR postings), `ProbeBudget`; `BrandIndex.match` gives EXACT and TYPO, `matchExact` only EXACT, `stats()` the sizes; `IndexFile` is FCIX v3. `BruteForceOracle` has TYPO, `NaiveMatcher.matchTypo` follows the same rules. Property tests: `BandedDlProperties`, `DeleteKeyIndexProperties`, `BaselineOracleProperties`. The five fixture tiles now give 228 certificate-brand pairs, 151 of them EXACT. JMH: `TypoBench` (R6, R53).
+
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
 - `python3 scripts/poll_feeds.py --dry-run`: all feeds into `build/poll-dry-run/{public,private}`; keys from `PHISHSTATS_KEY`, `SAFEBROWSING_KEY`
@@ -33,8 +35,8 @@ Current phase: 8 done (gate 2 passed). Next: phase 9.
 - `./gradlew :app:run --args="logs growth --minutes 60"`: checkpoint of every candidate each 60 s; writes `results/raw/log_growth/<run_id>.csv` and `<run_id>.summary.json`
 - `scripts/fetch_tranco.sh 2026-12-09`: downloads that day's Tranco list to `data/tranco/<ID>.csv.gz`, prints ID and SHA-256
 - `./gradlew :app:run --args="watchlist build --tranco-id 382KL"`: rebuilds `data/watchlist/watchlist-v0.json` (options `--limit`, `--out`)
-- `./gradlew :app:run --args="index build --watchlist data/watchlist/watchlist-v0.json --out <dir>"`: writes `<dir>/watchlist-v0.fcix`; needs `data/tranco/<ID>.csv.gz` of that watchlist. The file is private (it holds the hash base and the fingerprint key): never commit, log or serve it
-- `./gradlew -q :app:run --args="match login-paypal-secure.com"`: brands in a name (type, brand, label, span, median lookup time); `--index <file.fcix>` uses an index file, otherwise the index is built in memory
+- `./gradlew :app:run --args="index build --watchlist data/watchlist/watchlist-v0.json --out <dir>"`: writes `<dir>/watchlist-v0.fcix` and prints the number of delete-keys, the table's capacity and load factor, and the index size; needs `data/tranco/<ID>.csv.gz` of that watchlist. The file is private (it holds the hash base and the fingerprint key): never commit, log or serve it
+- `./gradlew -q :app:run --args="match login-paypal-secure.com"`: brands in a name (type, brand, label, span, edit distance, median lookup time); `--index <file.fcix>` uses an index file, otherwise the index is built in memory
 - `./gradlew -q :app:run --args="replay --source fixtures --sink stdout"`: runs the pipeline over the saved tiles; one JSON alert per line on stdout, totals in the log on stderr. For the real log: `--source http --log <name> --from-tile <a> --to-tile <b>` (b exclusive). Options `--threads`, `--index <file.fcix>`
 - `--sink jdbc` on the same command stores the range as a new 'replay' job and prints the job id. It needs `make up` and `FC_DB_PASSWORD` in the environment; the schema is migrated first
 - `./gradlew -q :app:run --args="tail --follow --minutes 2 --sink jdbc"`: follows a log (default sycamore2027h1, `--log <name>`) as a new 'live' job; prints job, units, entries, tree size at start and end, last saved entry, `lag` (entries in full tiles not saved, against a checkpoint read at the end) and `max_lag`; every poll logs its lag. Same database settings
@@ -42,6 +44,7 @@ Current phase: 8 done (gate 2 passed). Next: phase 9.
 - CLI logs (JSON) go to stderr; command output goes to stdout
 - `python3 scripts/pc_diff.py`: regenerates `baselines/phishing-catcher/` (tables and expected scores) from the pinned original; needs git and uv
 - `make bench-quick`: 10 to 15 minutes; needs a clean commit and an idle machine (Windows host included), otherwise it stops; writes `results/raw/jmh/<run_id>.json` and `.env.json`. `python3 scripts/bench_quick.py --allow-load` records the load instead of stopping
+- `./gradlew :bench:jmhJar`, then in `bench/`: `java -Xms2g -Xmx2g -jar build/libs/bench-0.1.0-jmh.jar TypoBench -p brands=200000 -f 2` (options as in JMH): time per name of exact and of exact + typo
 - `make results` / `make results-check`: `results/jmh_summary.csv` and `results/charts/scaling.svg` from the raw outputs / fails if the committed ones are missing or differ, passes with "no results yet" without raw files (also in CI)
 - `fixtures bench demo`: placeholders, print "added in a later phase"
 - AWS (profile `firstcert`, us-east-1; `aws login --profile firstcert` when expired): `make aws-secrets` (once), `make aws-up` (create, update or start; `AUTO_SHUTDOWN_MINUTES` overrides 180), `make aws-pause` (stop; the database stays), `make aws-down` (delete the stack and the database; bucket and secrets stay), `make aws-check` (appends to "AWS sessions")
@@ -61,6 +64,7 @@ Current phase: 8 done (gate 2 passed). Next: phase 9.
 | 8 | 2026-12-25 | 2.0 | ~1.5 (est.) | 6: end-to-end on AWS | pass |
 | 8 | 2026-12-25 | 2.0 | ~0.6 (est.) | 7: feed poller, baseline matchers | pass |
 | 8 | 2026-12-25 / 2026-12-26 | 2.0 | ~1.3 (est.) | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | pass |
+| 9 | 2026-12-27 | - | - | 9: typo matching with symmetric deletes | pass |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -86,7 +90,12 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - TileClient has no retries or backoff yet (phase 16a).
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
 - Benchmark run 20261226T171340Z-7aad84 (local, `results/jmh_summary.csv`): for exact matching the Aho-Corasick library is faster than `BrandIndex` at every size (682 against 1,277 ns per name at 200,000 brands). Naive search does 318 names/s at 200,000 brands, more than the predicted 200 at most.
-- Pre-registered but not measured yet: the index with the typo path, the approximate path, and index memory at 200,000 brands. The run above covers exact matching only.
+- Pre-registered but not measured as a result yet: the index with the typo path, the approximate path, and index memory at 200,000 brands. The run above covers exact matching only.
+- Typo path, local one-off numbers (2026-12-27, not results): exact + typo takes 17.4 +/- 2.1 us per name at 200,000 brands on one thread (JMH, 2 forks of 15 iterations), about 57,500 names/s against the predicted 50,000 at least. That is an average over the benchmark's 1,000 names, of which 268 end at the Tranco check; without those it is about 24 us, or 42,000 names/s. At 10,000 brands: 9.1 +/- 2.2 us. A search allocates about 14.6 kB per name, nearly all of it in Guava's SipHash.
+- Index memory at 200,000 brands (phase 10): 8,754,831 distinct delete-keys, 8,865,348 postings, capacity 2^25 at load 0.261. The delete-key arrays take 339 MB and the whole index 355 MB, against the predicted 200 MB at most; the heap after the build was 366 MiB. The table alone is 268 MB: twice the keys is 17.5 million, just above 2^24 (16.8 million), so the power-of-two capacity doubles. The AWS containers have 512 MB with a heap of 60% (about 307 MB), so this index does not fit there. watchlist-v0 (10,000 brands): 331,212 keys, 11 MB, whole index 19.5 MB.
+- Known limits of TYPO: only the registrable label is searched, only tokens of 5 to 26 characters, so a 4-letter typo of a 5-letter brand is not found.
+- TYPO adds noise: on the fixture tiles it adds 77 certificate-brand pairs to 151 EXACT ones. The distance is not stored in `alerts`, so a scorer that needs it must add a column or compute it again.
+- `replay --reuse` (and so `make up`) finds an earlier job by range and watchlist only: a database filled before phase 9 keeps showing the EXACT-only alerts until its volume is removed.
 - Phase 11: the freeze (tag frozen-v1) must also cover `baselines/phishing-catcher/`; the rule in CLAUDE.md names only core/src/main, config/ and data/watchlist/.
 - When app starts to use `:phishing-catcher`, the Docker image becomes GPL-3.0 as a whole; docs/licences.md lists what that change must do.
 - Phase 19a and the evaluator: the original adds 10 points for Let's Encrypt certificates outside the scoring function; our comparison must do the same. Names must also be lowercased first, as its callback does.
@@ -97,7 +106,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - A first Docker build (empty Gradle cache mount) downloads Gradle from GitHub; on 2026-12-23 one address of that host was unreachable from the dev machine and such a download can time out. Retry.
 - NormalizerProperties reads fixtures/slice (if it appears) as one name per line.
 - Building an index (or `match` without `--index`) needs `data/tranco/<ID>.csv.gz`; reading a .fcix file does not.
-- Only EXACT containment exists; names like `paypa1` or `paypla` need the TYPO and APPROX matchers. MatchType already lists them.
+- The APPROX matcher does not exist yet; MatchType already lists it.
 - `BrandIndex.probeCapOverflows()` is not exported as a metric yet.
 - EXACT containment is noisy: the fixture alerts include ordinary words that are brands (`origin`, `capital`, `coral`).
 - `Pipeline` handles full tiles only.

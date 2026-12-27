@@ -18,7 +18,8 @@ import java.util.Set;
 
 /**
  * {@code match <name>}: prints the brands found in a name, one per line: type, brand, label, span,
- * microseconds. The time is that of the whole lookup, not of the one match.
+ * edit distance (d=0 for EXACT), microseconds. The time is that of the whole lookup, not of the one
+ * match.
  */
 final class MatchCommand {
   private static final int WARMUP = 5_000;
@@ -57,6 +58,7 @@ final class MatchCommand {
               index.watchlist().brands().get(m.brandId()).label(),
               labels[m.labelIndex()],
               m.start() + "-" + m.end(),
+              "d=" + m.distance(),
               micros + " us"));
     }
   }

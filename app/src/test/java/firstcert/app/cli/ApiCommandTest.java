@@ -25,5 +25,13 @@ class ApiCommandTest {
     BrandIndex read = ApiCommand.index(WATCHLIST, dir);
     assertEquals(longAgo, Files.getLastModifiedTime(file), "the file was written again");
     assertEquals(built.watchlist().brands(), read.watchlist().brands());
+
+    // An index of an older format version, as an update leaves it behind, is replaced.
+    byte[] old = Files.readAllBytes(file);
+    old[7]--;
+    Files.write(file, old);
+    BrandIndex rebuilt = ApiCommand.index(WATCHLIST, dir);
+    assertEquals(built.watchlist().brands(), rebuilt.watchlist().brands());
+    assertEquals(old[7] + 1, Files.readAllBytes(file)[7]);
   }
 }

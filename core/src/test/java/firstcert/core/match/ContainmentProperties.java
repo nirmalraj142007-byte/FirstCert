@@ -30,7 +30,10 @@ class ContainmentProperties {
   /** Without the Tranco exclusion, which TrancoFilterTest covers. */
   private static final BrandIndex V0_INDEX =
       new BrandIndex(
-          V0, ContainmentIndex.build(V0, 0x9E3779B97F4A7C15L), new TrancoFilter(1, 2, new long[0]));
+          V0,
+          ContainmentIndex.build(V0, 0x9E3779B97F4A7C15L),
+          DeleteKeyIndex.build(V0, 3, 4),
+          new TrancoFilter(1, 2, new long[0]));
 
   private final Normalizer normalizer = new Normalizer();
 
@@ -45,7 +48,7 @@ class ContainmentProperties {
       expected.addAll(oracle(V0, labels[i], i));
       assertCandidatesInclude(V0_INDEX.containment(), labels[i], oracle(V0, labels[i], i));
     }
-    List<Match> actual = V0_INDEX.match(n);
+    List<Match> actual = V0_INDEX.matchExact(n);
     assertEquals(new HashSet<>(expected), new HashSet<>(actual), raw);
     assertEquals(expected.size(), actual.size(), "duplicate matches in " + raw);
     Statistics.label("has a match")

@@ -46,12 +46,13 @@ public final class JdbcAlertSink implements AlertSink {
 
   /** Which alert of a certificate and brand is kept; must not depend on thread timing. */
   private static final Comparator<AlertCandidate> PREFERENCE =
-      Comparator.comparingLong(AlertCandidate::entryIndex)
+      Comparator.comparing((AlertCandidate a) -> a.match().type())
+          .thenComparingInt(a -> a.match().distance())
+          .thenComparingLong(AlertCandidate::entryIndex)
           .thenComparingInt(a -> a.match().labelIndex())
           .thenComparingInt(a -> a.match().start())
           .thenComparing(AlertCandidate::name)
-          .thenComparingInt(a -> a.match().end())
-          .thenComparing(a -> a.match().type());
+          .thenComparingInt(a -> a.match().end());
 
   private final Db db;
   private final WorkUnit unit;
@@ -131,8 +132,9 @@ public final class JdbcAlertSink implements AlertSink {
   private record CertificateAndBrand(ByteBuffer leafHash, int brandId) {}
 
   /**
-   * One certificate can match a brand in several names. Keeps the alert with the lowest label
-   * index, then the lowest start, then the first name in alphabetical order.
+   * One certificate can match a brand in several names and ways. Keeps an EXACT match over a TYPO,
+   * then the smallest distance, the lowest label index, the lowest start and the first name in
+   * alphabetical order.
    */
   static Collection<AlertCandidate> onePerCertificateAndBrand(List<AlertCandidate> alerts) {
     Map<CertificateAndBrand, AlertCandidate> kept = new LinkedHashMap<>();

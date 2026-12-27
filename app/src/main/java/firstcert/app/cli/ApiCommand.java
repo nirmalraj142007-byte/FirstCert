@@ -4,6 +4,7 @@ import firstcert.app.api.ApiServer;
 import firstcert.app.config.Config;
 import firstcert.app.db.Db;
 import firstcert.core.match.BrandIndex;
+import firstcert.core.match.IndexCorruptException;
 import firstcert.core.match.IndexFile;
 import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,23 +52,38 @@ final class ApiCommand {
 
   /**
    * The index of the watchlist: read from the index directory, or built and written there if it is
-   * absent or was built from another watchlist.
+   * absent, has another format version or was built from another watchlist.
    */
   static BrandIndex index(Path json, Path dir) {
     String name = String.valueOf(json.getFileName()).replaceFirst("\\.json$", "");
     Path file = dir.resolve(name + ".fcix");
     Watchlist w = Watchlist.load(json);
     if (Files.exists(file)) {
-      BrandIndex stored = IndexFile.read(file);
-      if (Arrays.equals(stored.watchlist().sha256(), w.sha256())) {
-        LOG.info("index read from {}", file);
-        return stored;
+      BrandIndex stored = readIfCurrent(file);
+      if (stored != null) {
+        if (Arrays.equals(stored.watchlist().sha256(), w.sha256())) {
+          LOG.info("index read from {}", file);
+          return stored;
+        }
+        LOG.warn("{} was built from another watchlist, building it again", file);
       }
-      LOG.warn("{} was built from another watchlist, building it again", file);
     }
     BrandIndex index = BrandIndex.build(w, TrancoList.read(w.trancoFile(json)));
     IndexFile.write(index, file);
     LOG.info("index built and written to {}", file);
     return index;
+  }
+
+  /** Null for a file of another format version, which an update of FirstCert leaves behind. */
+  private static @Nullable BrandIndex readIfCurrent(Path file) {
+    try {
+      return IndexFile.read(file);
+    } catch (IndexCorruptException e) {
+      if (e.reason() != IndexCorruptException.Reason.BAD_VERSION) {
+        throw e;
+      }
+      LOG.warn("building the index again: {}", e.getMessage());
+      return null;
+    }
   }
 }

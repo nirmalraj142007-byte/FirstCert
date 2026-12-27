@@ -70,7 +70,7 @@ public class ContainmentBench {
     BrandIndex index = BrandIndex.build(watchlist, TrancoList.read(TRANCO));
     Map<String, Engine> engines =
         Map.of(
-            "custom", index::match,
+            "custom", index::matchExact,
             "ahocorasick", new AhoCorasickMatcher(watchlist, index::isTrancoDomain)::matchExact,
             "naive", new NaiveMatcher(watchlist, index::isTrancoDomain)::matchExact);
     names = FixtureNames.sample().toArray(NormalizedName[]::new);
