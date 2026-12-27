@@ -1,0 +1,5 @@
+host,url_sha256,first_seen,polled_at,scheduled_at,ct_only,company,source_version
+qaisvo8ob606ai.microsoft-storeupdater.com,46008be36dfb4e48038196b5d1a8e15c37f9bb364d6e5fce782e8a9b33a2f997,2026-12-27T03:17:11Z,2026-12-27T08:43:20Z,2026-12-27T08:37:00Z,false,microsoft,"Sun, 27 Dec 2026 08:43:21 GMT"
+accounts.google.aerotechnologies.site,2d092a88fcbad254d722adbd5e3bc347e9776820803c80698f8016a44563bb3f,2026-12-27T05:27:59Z,2026-12-27T08:43:20Z,2026-12-27T08:37:00Z,false,google,"Sun, 27 Dec 2026 08:43:21 GMT"
+google-host-server.com,13b1f094808fdd87afb4a36cd0c5221f6d0e8fb8aa14cdfb3d0edec950b5ffad,2026-12-27T05:28:00Z,2026-12-27T08:43:20Z,2026-12-27T08:37:00Z,false,google,"Sun, 27 Dec 2026 08:43:21 GMT"
+95921-kraken.com,fac542e2040980b49292e6c6df31ec4051ee59f3dcb75cc6858221d33212aafe,2026-12-27T05:28:09Z,2026-12-27T08:43:20Z,2026-12-27T08:37:00Z,false,kraken,"Sun, 27 Dec 2026 08:43:21 GMT"
