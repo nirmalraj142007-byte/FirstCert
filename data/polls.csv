@@ -49,3 +49,8 @@ scheduled_at,polled_at,source,status,rows_feed,rows_new,backfill,resolution_s
 2026-12-27T08:37:00Z,2026-12-27T08:43:20Z,openphish,not_modified,,0,false,43200
 2026-12-27T08:37:00Z,2026-12-27T08:43:20Z,phishtank,http_404,,0,false,3600
 2026-12-27T08:37:00Z,2026-12-27T08:43:20Z,safebrowsing,no_key,0,,false,
+2026-12-27T15:37:00Z,2026-12-27T15:45:26Z,phishstats,ok,200,10,false,5400
+2026-12-27T15:37:00Z,2026-12-27T15:45:26Z,phishunt,ok,751,8,false,3600
+2026-12-27T15:37:00Z,2026-12-27T15:45:26Z,openphish,ok,273,132,false,43200
+2026-12-27T15:37:00Z,2026-12-27T15:45:26Z,phishtank,ok,39858,2,false,3600
+2026-12-27T15:37:00Z,2026-12-27T15:45:26Z,safebrowsing,no_key,0,,false,
