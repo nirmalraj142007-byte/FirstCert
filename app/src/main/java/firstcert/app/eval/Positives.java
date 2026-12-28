@@ -45,11 +45,11 @@ public final class Positives {
     OPENPHISH,
     CERTPL;
 
-    private boolean inPublicStore() {
+    boolean inPublicStore() {
       return this == PHISHUNT || this == CERTPL;
     }
 
-    private List<String> folders() {
+    List<String> folders() {
       String folder = name().toLowerCase(Locale.ROOT);
       return this == PHISHSTATS ? List.of(folder, folder + "_titles") : List.of(folder);
     }
@@ -156,7 +156,7 @@ public final class Positives {
   }
 
   /** The times of OpenPhish's polls whose entries were listed at an unknown earlier time. */
-  private static Set<String> firstPolls(Path polls) throws IOException {
+  static Set<String> firstPolls(Path polls) throws IOException {
     Set<String> times = new HashSet<>();
     for (Map<String, String> row : rows(polls, 7)) {
       if (field(row, "source").equals("openphish") && field(row, "backfill").equals("true")) {
@@ -201,7 +201,7 @@ public final class Positives {
    *
    * @param columns only the first ones are split; no field in them can hold a comma or a quote
    */
-  private static List<Map<String, String>> rows(Path file, int columns) throws IOException {
+  static List<Map<String, String>> rows(Path file, int columns) throws IOException {
     List<String> lines = Files.readAllLines(file);
     List<String> header = List.of(lines.getFirst().split(",", -1));
     List<Map<String, String>> rows = new ArrayList<>();
@@ -216,7 +216,7 @@ public final class Positives {
     return rows;
   }
 
-  private static String field(Map<String, String> row, String column) {
+  static String field(Map<String, String> row, String column) {
     String value = row.get(column);
     if (value == null) {
       // Without the row: it can hold a restricted host.

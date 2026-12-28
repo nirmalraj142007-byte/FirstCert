@@ -4,8 +4,7 @@ import firstcert.app.config.Config;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.results.RunInfo;
 import firstcert.core.match.BrandIndex;
-import firstcert.core.score.Scorer;
-import firstcert.core.score.ScorerConfig;
+import firstcert.core.score.NameScorer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -23,19 +22,18 @@ final class JobSupport {
   private JobSupport() {}
 
   /** What the job row says about the index of {@link MatchCommand#index} and this process. */
-  static Provenance provenance(Args a, BrandIndex index, Scorer scorer, Config config) {
+  static Provenance provenance(Args a, BrandIndex index, NameScorer scorer, Config config) {
     String file = a.get("index");
     return new Provenance(
         index.watchlist(),
         file == null ? null : sha256(Path.of(file)),
-        HexFormat.of().parseHex(scorer.config().sha256()),
+        HexFormat.of().parseHex(scorer.sha256()),
         RunInfo.create(config));
   }
 
   /** The scorer of --scorer, for the watchlist of the index. */
-  static Scorer scorer(Args a, BrandIndex index) {
-    return new Scorer(
-        ScorerConfig.load(Path.of(a.get("scorer", DEFAULT_SCORER))), index.watchlist());
+  static NameScorer scorer(Args a, BrandIndex index) {
+    return NameScorer.load(Path.of(a.get("scorer", DEFAULT_SCORER)), index.watchlist());
   }
 
   static byte[] sha256(Path file) {

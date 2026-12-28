@@ -42,6 +42,7 @@ public final class Main {
         case "replay" -> ReplayCommand.run(rest, System.out);
         case "slice" -> SliceCommand.run(rest, System.out);
         case "tune" -> TuneCommand.run(rest, System.out);
+        case "dataset" -> DatasetCommand.run(rest, System.out);
         case "freeze-message" -> FreezeCommand.run(rest, System.out);
         case "api" -> ApiCommand.run(rest);
         default -> throw new Args.UsageException("unknown command: " + command);
@@ -81,6 +82,11 @@ public final class Main {
       [--sink stdout|jdbc [--reuse]] [--threads <n>] [--index <file.fcix> | --watchlist <json>]
         tune [--slice build/tuning/slice] [--write-config] \
       [--feeds-public <data branch> --feeds-private <firstcert-feeds>]
+        dataset names --slice <dir> --out <file>
+        dataset listings --feeds-public <dir> --feeds-private <dir> --out <dir>
+        dataset features --names <file> --listed <file> --positives <file> --out <file>
+        dataset scores --names <file> --out <file> [--scorer <json>]
+        dataset floor --slice <dir> --scorer <json> [--write-config]
         freeze-message
         api [--watchlist data/watchlist/watchlist-v1.json]\
       """;

@@ -37,6 +37,15 @@ public final class PhishingCatcherScorer {
 
   /** Reads the tables converted from the original, which are part of this module. */
   public PhishingCatcherScorer() {
+    this(Map.of());
+  }
+
+  /**
+   * The original with more keywords.
+   *
+   * @param more words and their points; a word of the original keeps its own
+   */
+  public PhishingCatcherScorer(Map<String, Integer> more) {
     JsonNode rules;
     try (InputStream in = resource("rules.json")) {
       rules = new ObjectMapper().readTree(in);
@@ -47,6 +56,7 @@ public final class PhishingCatcherScorer {
         .path("keywords")
         .properties()
         .forEach(e -> keywords.put(e.getKey(), e.getValue().asInt()));
+    more.forEach(keywords::putIfAbsent);
     rules.path("tlds").forEach(t -> tlds.add(t.asText()));
     rules
         .path("confusables")

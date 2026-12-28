@@ -5,7 +5,7 @@ import firstcert.app.db.Db;
 import firstcert.app.pipeline.LiveTail;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.core.match.BrandIndex;
-import firstcert.core.score.Scorer;
+import firstcert.core.score.NameScorer;
 import firstcert.ct.Checkpoint;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LeafDecoder.DecodedTile;
@@ -62,7 +62,7 @@ final class TailCommand {
     TileClient client = CtSupport.tileClient();
     Config config = Config.fromEnv(System.getenv());
     BrandIndex index = MatchCommand.index(a);
-    Scorer scorer = JobSupport.scorer(a, index);
+    NameScorer scorer = JobSupport.scorer(a, index);
     Pipeline pipeline =
         new Pipeline(
             index, scorer, config.maxFetchPerLog(), Runtime.getRuntime().availableProcessors());

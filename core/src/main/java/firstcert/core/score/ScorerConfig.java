@@ -59,8 +59,8 @@ public record ScorerConfig(
     double scoreFloor,
     Set<String> keywords,
     String sha256) {
-  private static final Pattern KEYWORD = Pattern.compile("[a-z]+");
-  private static final Pattern LABEL_TEXT = Pattern.compile("[a-z0-9_-]+");
+  static final Pattern KEYWORD = Pattern.compile("[a-z]+");
+  static final Pattern LABEL_TEXT = Pattern.compile("[a-z0-9_-]+");
   private static final Pattern BRAND_AND_CLASS = Pattern.compile("[a-z0-9_-]+ [A-Z_]+");
 
   public ScorerConfig {
@@ -170,7 +170,7 @@ public record ScorerConfig(
         .toList();
   }
 
-  private static Map<String, Set<MatchClass>> suppressed(byte[] file) {
+  static Map<String, Set<MatchClass>> suppressed(byte[] file) {
     Map<String, Set<MatchClass>> out = new HashMap<>();
     for (String line : words(file, BRAND_AND_CLASS)) {
       int space = line.indexOf(' ');
@@ -193,7 +193,7 @@ public record ScorerConfig(
     }
   }
 
-  private static Set<String> words(byte[] file, Pattern allowed) {
+  static Set<String> words(byte[] file, Pattern allowed) {
     Set<String> words =
         new String(file, StandardCharsets.UTF_8)
             .lines()
@@ -208,7 +208,7 @@ public record ScorerConfig(
     return words;
   }
 
-  private static String text(JsonNode node, String field) {
+  static String text(JsonNode node, String field) {
     JsonNode v = node.path(field);
     check(v.isTextual(), "missing text field " + field);
     return v.textValue();
@@ -220,13 +220,13 @@ public record ScorerConfig(
     return v.doubleValue();
   }
 
-  private static void check(boolean ok, String message) {
+  static void check(boolean ok, String message) {
     if (!ok) {
       throw new ScorerConfigException(Reason.MALFORMED_CONFIG, message);
     }
   }
 
-  private static JsonNode parse(Path json, byte[] content) {
+  static JsonNode parse(Path json, byte[] content) {
     try {
       return new ObjectMapper().readTree(content);
     } catch (JsonProcessingException e) {
@@ -237,7 +237,7 @@ public record ScorerConfig(
     }
   }
 
-  private static byte[] read(Path file) {
+  static byte[] read(Path file) {
     try {
       return Files.readAllBytes(file);
     } catch (IOException e) {

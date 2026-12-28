@@ -143,6 +143,12 @@ project(":ct") {
 
 // GPL-3.0-only (docs/licences.md). It uses none of the other modules.
 project(":phishing-catcher") {
+    // A program of its own: scripts/compare_detectors.py runs it, no module depends on it.
+    apply(plugin = "application")
+    extensions.configure<JavaApplication> {
+        applicationName = "phishing-catcher"
+        mainClass = "firstcert.phishingcatcher.Main"
+    }
     dependencies {
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("jackson-databind").get())
     }

@@ -2,7 +2,7 @@ package firstcert.app.pipeline;
 
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.core.match.BrandIndex;
-import firstcert.core.score.Scorer;
+import firstcert.core.score.NameScorer;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
@@ -38,7 +38,7 @@ public final class Pipeline {
 
   private static final Logger LOG = LoggerFactory.getLogger(Pipeline.class);
 
-  private final Scorer scorer;
+  private final NameScorer scorer;
   private final CertificateMatcher matcher;
   private final int maxFetchPerLog;
   private final int threads;
@@ -50,7 +50,7 @@ public final class Pipeline {
    * @param maxFetchPerLog tiles of one log that are fetched at the same time
    * @param threads parsing and matching threads, normally one per core
    */
-  public Pipeline(BrandIndex index, Scorer scorer, int maxFetchPerLog, int threads) {
+  public Pipeline(BrandIndex index, NameScorer scorer, int maxFetchPerLog, int threads) {
     if (maxFetchPerLog < 1 || threads < 1) {
       throw new IllegalArgumentException("maxFetchPerLog and threads must be at least 1");
     }
@@ -126,7 +126,7 @@ public final class Pipeline {
 
   /** Alerts with a lower score are not worth storing. */
   double scoreFloor() {
-    return scorer.config().scoreFloor();
+    return scorer.scoreFloor();
   }
 
   /** Waits for the threads, but not forever: a sink or source may ignore the interrupt. */

@@ -12,7 +12,7 @@ import firstcert.app.pipeline.RunStats;
 import firstcert.app.pipeline.StdoutSink;
 import firstcert.app.pipeline.UnitRunner;
 import firstcert.core.match.BrandIndex;
-import firstcert.core.score.Scorer;
+import firstcert.core.score.NameScorer;
 import firstcert.ct.FileTileSource;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LogList;
@@ -78,7 +78,7 @@ final class ReplayCommand {
             : new HttpTileSource(CtSupport.tileClient());
     BrandIndex index = MatchCommand.index(a);
     Config config = Config.fromEnv(System.getenv());
-    Scorer scorer = JobSupport.scorer(a, index);
+    NameScorer scorer = JobSupport.scorer(a, index);
     Pipeline pipeline = new Pipeline(index, scorer, config.maxFetchPerLog(), threads);
     RunStats stats =
         sink.equals("stdout")

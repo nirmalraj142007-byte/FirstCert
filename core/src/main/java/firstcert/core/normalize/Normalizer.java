@@ -100,6 +100,15 @@ public final class Normalizer {
             wildcard));
   }
 
+  /**
+   * Whether the public suffix of a registrable domain is from the private part of the Public Suffix
+   * List, as vercel.app and other shared hosting is.
+   */
+  public static boolean isPrivateSuffix(String registrable) {
+    InternetDomainName domain = InternetDomainName.from(registrable);
+    return domain.isTopPrivateDomain() && !domain.isTopDomainUnderRegistrySuffix();
+  }
+
   private static @Nullable Rejected checkLengths(String name) {
     if (name.length() > MAX_NAME) {
       return new Rejected(RejectReason.TOO_LONG, name.length() + " characters");

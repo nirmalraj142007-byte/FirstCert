@@ -1,6 +1,7 @@
 package firstcert.core.normalize;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -151,5 +152,13 @@ class NormalizerTest {
 
   private RejectReason reason(String raw) {
     return assertInstanceOf(Rejected.class, normalizer.normalize(raw), raw).reason();
+  }
+
+  @Test
+  void sharedHostingIsThePrivatePartOfThePublicSuffixList() {
+    assertTrue(Normalizer.isPrivateSuffix("shop.vercel.app"));
+    assertTrue(Normalizer.isPrivateSuffix("shop.pages.dev"));
+    assertFalse(Normalizer.isPrivateSuffix("shop.app"));
+    assertFalse(Normalizer.isPrivateSuffix("shop.co.uk"));
   }
 }

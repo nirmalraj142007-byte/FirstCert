@@ -2,7 +2,7 @@ package firstcert.app.cli;
 
 import firstcert.app.config.Config;
 import firstcert.core.match.BrandIndex;
-import firstcert.core.score.ScorerConfig;
+import firstcert.core.score.NameScorer;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -32,7 +32,7 @@ final class FreezeCommand {
             + ", index "
             + hex.formatHex(JobSupport.sha256(ApiCommand.indexFile(json, dir)))
             + ", scorer "
-            + ScorerConfig.load(Path.of(JobSupport.DEFAULT_SCORER)).sha256()
+            + NameScorer.load(Path.of(JobSupport.DEFAULT_SCORER), index.watchlist()).sha256()
             + ", "
             + LocalDate.now(ZoneOffset.UTC));
   }

@@ -5,7 +5,7 @@ import firstcert.core.match.Match;
 import firstcert.core.normalize.Normalized;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.normalize.Normalizer;
-import firstcert.core.score.Scorer;
+import firstcert.core.score.NameScorer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -15,10 +15,10 @@ import java.util.function.BiConsumer;
 /** Matches and scores the names of one certificate after the other. Thread-safe. */
 public final class CertificateMatcher {
   private final BrandIndex index;
-  private final Scorer scorer;
+  private final NameScorer scorer;
   private final Normalizer normalizer = new Normalizer();
 
-  public CertificateMatcher(BrandIndex index, Scorer scorer) {
+  public CertificateMatcher(BrandIndex index, NameScorer scorer) {
     this.index = index;
     this.scorer = scorer;
   }

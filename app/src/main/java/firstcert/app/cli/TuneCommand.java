@@ -140,7 +140,7 @@ final class TuneCommand {
   }
 
   /** Every log directory with a complete download. */
-  private static List<Slice> slices(Path dir) throws IOException {
+  static List<Slice> slices(Path dir) throws IOException {
     List<Path> logs;
     try (Stream<Path> entries = Files.list(dir)) {
       logs = entries.filter(Files::isDirectory).sorted().toList();
