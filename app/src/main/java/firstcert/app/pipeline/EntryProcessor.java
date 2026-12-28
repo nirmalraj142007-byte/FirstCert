@@ -6,6 +6,7 @@ import firstcert.core.match.Match;
 import firstcert.core.normalize.Normalized;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.normalize.Normalizer;
+import firstcert.core.score.Scorer;
 import firstcert.ct.CertNames;
 import firstcert.ct.LeafDecoder;
 import firstcert.ct.LogEntry;
@@ -31,6 +32,7 @@ final class EntryProcessor {
   private static final Logger LOG = LoggerFactory.getLogger(EntryProcessor.class);
 
   private final BrandIndex index;
+  private final Scorer scorer;
   private final Normalizer normalizer;
   private final int threadCount;
   private final BlockingQueue<FetchedTile> queue;
@@ -54,6 +56,7 @@ final class EntryProcessor {
    */
   EntryProcessor(
       BrandIndex index,
+      Scorer scorer,
       Normalizer normalizer,
       int threadCount,
       BlockingQueue<FetchedTile> queue,
@@ -61,6 +64,7 @@ final class EntryProcessor {
       Runnable onDone,
       Consumer<PipelineException> onFailure) {
     this.index = index;
+    this.scorer = scorer;
     this.normalizer = normalizer;
     this.threadCount = threadCount;
     this.queue = queue;
@@ -154,7 +158,9 @@ final class EntryProcessor {
         if (!(normalizer.normalize(s) instanceof Normalized(NormalizedName n))) {
           rejectedNames++;
         } else if (seen.add(n.ascii())) {
-          for (Match m : index.match(n)) {
+          List<Match> matches = index.match(n);
+          double[] scores = scorer.scores(n, matches);
+          for (int i = 0; i < scores.length; i++) {
             alerts.add(
                 new AlertCandidate(
                     t.log(),
@@ -164,7 +170,8 @@ final class EntryProcessor {
                     n.ascii(),
                     n.skeleton(),
                     n.registrable(),
-                    m));
+                    matches.get(i),
+                    scores[i]));
           }
         }
       }

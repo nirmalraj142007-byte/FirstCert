@@ -11,6 +11,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -27,7 +28,10 @@ public final class TestDb {
   public static final JobStore STORE = new JobStore(DB);
   public static final Provenance PROVENANCE =
       new Provenance(
-          PipelineFixtures.INDEX.watchlist(), null, new RunInfo("run", "local", "test-sha"));
+          PipelineFixtures.INDEX.watchlist(),
+          null,
+          HexFormat.of().parseHex(PipelineFixtures.SCORER.config().sha256()),
+          new RunInfo("run", "local", "test-sha"));
 
   private TestDb() {}
 

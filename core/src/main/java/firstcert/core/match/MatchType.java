@@ -6,6 +6,6 @@ public enum MatchType {
   EXACT,
   /** A token of the registrable label is one or two typing errors away from the brand. */
   TYPO,
-  /** Within a small edit distance of the brand. */
+  /** A part of a label is one typing error away from a brand that is neither of the above there. */
   APPROX
 }

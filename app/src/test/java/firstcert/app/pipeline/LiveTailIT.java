@@ -49,7 +49,7 @@ class LiveTailIT {
   private Summary tail(TileSource source, long... treeSizes) {
     LiveTail tail =
         new LiveTail(
-            new Pipeline(PipelineFixtures.INDEX, 8, 4),
+            new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 8, 4),
             TestDb.DB,
             source,
             log -> {

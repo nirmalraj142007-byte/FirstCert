@@ -54,6 +54,7 @@ public final class StdoutSink implements AlertSink {
     o.put("start", a.match().start());
     o.put("end", a.match().end());
     o.put("distance", a.match().distance());
+    o.put("score", (float) a.score()); // as precise as in the database
     try {
       return MAPPER.writeValueAsString(o);
     } catch (JsonProcessingException e) {

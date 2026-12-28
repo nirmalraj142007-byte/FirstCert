@@ -12,6 +12,7 @@ import firstcert.app.pipeline.RunStats;
 import firstcert.app.pipeline.StdoutSink;
 import firstcert.app.pipeline.UnitRunner;
 import firstcert.core.match.BrandIndex;
+import firstcert.core.score.Scorer;
 import firstcert.ct.FileTileSource;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LogList;
@@ -31,7 +32,7 @@ import org.slf4j.LoggerFactory;
  * {@code replay}: runs the pipeline over a range of full tiles. The alerts are printed as JSON
  * lines or, with {@code --sink jdbc}, stored as a new job. The totals go to the log on stderr. For
  * {@code --source fixtures}, log and range default to the saved tiles. With {@code --reuse}, a
- * replay job of the same range and watchlist is used instead of a new one.
+ * replay job of the same range, watchlist and scorer configuration is used instead of a new one.
  */
 final class ReplayCommand {
   private static final Logger LOG = LoggerFactory.getLogger(ReplayCommand.class);
@@ -77,7 +78,8 @@ final class ReplayCommand {
             : new HttpTileSource(CtSupport.tileClient());
     BrandIndex index = MatchCommand.index(a);
     Config config = Config.fromEnv(System.getenv());
-    Pipeline pipeline = new Pipeline(index, config.maxFetchPerLog(), threads);
+    Scorer scorer = JobSupport.scorer(a, index);
+    Pipeline pipeline = new Pipeline(index, scorer, config.maxFetchPerLog(), threads);
     RunStats stats =
         sink.equals("stdout")
             ? pipeline.run(source, log, from, to, new StdoutSink(out, index.watchlist()))
@@ -87,7 +89,7 @@ final class ReplayCommand {
                 log,
                 from,
                 to,
-                JobSupport.provenance(a, index, config),
+                JobSupport.provenance(a, index, scorer, config),
                 config,
                 a.flag("reuse"),
                 out);
@@ -121,7 +123,7 @@ final class ReplayCommand {
       long start = Math.multiplyExact(from, (long) TileClient.FULL_WIDTH);
       long end = Math.multiplyExact(to, (long) TileClient.FULL_WIDTH);
       Optional<ReplayJob> earlier =
-          reuse ? store.findReplay(provenance.watchlist(), logId, start, end) : Optional.empty();
+          reuse ? store.findReplay(provenance, logId, start, end) : Optional.empty();
       long job =
           earlier.isPresent() ? earlier.get().jobId() : store.createJob(Kind.REPLAY, provenance);
       out.println("job\t" + job);

@@ -138,6 +138,122 @@ public final class MatchCases {
         });
   }
 
+  /** Longest labels of {@link #approxCases}, so that the names stay below the probe cap. */
+  private static final int MAX_APPROX_LABEL = 36;
+
+  private static final int MAX_APPROX_SUBDOMAIN = 18;
+
+  /**
+   * A brand with an edit between other text. The edit is at the first or last character, or
+   * anywhere.
+   */
+  record Hidden(
+      String before,
+      int brand,
+      int edits,
+      int place,
+      Edit edit,
+      Edit second,
+      String after,
+      Map<Character, Character> letters) {
+    String of(List<String> brands) {
+      String b = brands.get(brand % brands.size());
+      int position =
+          switch (place) {
+            case 0 -> 0;
+            case 1 -> b.length() - 1;
+            default -> edit.position();
+          };
+      if (edits > 0) {
+        b = new Edit(edit.kind(), position, edit.character()).apply(b);
+      }
+      if (edits > 1) {
+        b = second.apply(b);
+      }
+      return withLetters(before + b + after, letters);
+    }
+  }
+
+  /**
+   * Watchlists of 10 to 60 brands of up to three lengths, with a name in whose labels brands with
+   * mostly one edit are surrounded by other text, or are at the start or end of the label.
+   */
+  public static Arbitrary<Case> approxCases() {
+    Arbitrary<Character> characters =
+        Arbitraries.frequencyOf(
+            Tuple.of(8, Arbitraries.chars().range('a', 'f')),
+            Tuple.of(2, Arbitraries.chars().range('a', 'z')),
+            Tuple.of(1, Arbitraries.of('0', '1', '-')));
+    Arbitrary<Integer> length =
+        Arbitraries.oneOf(
+            Arbitraries.of(MIN_BRAND, 6, 7, 9, 10, 23, MAX_BRAND),
+            Arbitraries.integers().between(6, 12));
+    Arbitrary<List<String>> words =
+        length
+            .set()
+            .ofMinSize(1)
+            .ofMaxSize(3)
+            .flatMap(ls ->
+                Arbitraries.of(ls)
+                    .flatMap(n -> characters.list().ofSize(n))
+                    .map(cs -> cs.stream().map(String::valueOf).collect(Collectors.joining()))
+                    .list()
+                    .ofMinSize(10)
+                    .ofMaxSize(30)
+                    .uniqueElements());
+    // Substitutions and swaps only, so that there are no more lengths.
+    Arbitrary<Edit> sameLength =
+        Combinators.combine(
+                Arbitraries.of(2, 3), Arbitraries.integers().between(0, 9_999), characters)
+            .as(Edit::new);
+    Arbitrary<Misspelt> similar =
+        Combinators.combine(Arbitraries.integers().between(0, 9_999), sameLength.list().ofSize(1))
+            .as((b, e) -> new Misspelt(b, e, Map.of()));
+    Arbitrary<String> noise =
+        Arbitraries.oneOf(
+            Arbitraries.just(""),
+            Arbitraries.of("-", "my-", "login", "1", "x"),
+            characters
+                .list()
+                .ofMinSize(1)
+                .ofMaxSize(6)
+                .map(cs -> cs.stream().map(String::valueOf).collect(Collectors.joining())));
+    Arbitrary<Map<Character, Character>> letters =
+        Arbitraries.of(List.of(Map.of(), Map.of(), Map.of(), CYRILLIC, ACCENTED));
+    Arbitrary<Hidden> hidden =
+        Combinators.combine(
+                noise,
+                Arbitraries.integers().between(0, 9_999),
+                Arbitraries.frequency(Tuple.of(1, 0), Tuple.of(8, 1), Tuple.of(1, 2)),
+                Arbitraries.integers().between(0, 3),
+                edit(characters),
+                edit(characters),
+                noise,
+                letters)
+            .as(Hidden::new);
+    return Combinators.combine(
+            words,
+            similar.list().ofMaxSize(30),
+            hidden.list().ofMinSize(1).ofMaxSize(2),
+            hidden.optional(0.4))
+        .as((w, more, registrable, subdomain) -> {
+          Set<String> brands = new LinkedHashSet<>(w);
+          more.forEach(m -> brands.add(m.of(w)));
+          List<String> all = List.copyOf(brands);
+          String label = registrable.stream().map(h -> h.of(all)).collect(Collectors.joining());
+          String name = shortLabel(label, MAX_APPROX_LABEL) + ".com";
+          if (subdomain.isPresent()) {
+            name = shortLabel(subdomain.get().of(all), MAX_APPROX_SUBDOMAIN) + "." + name;
+          }
+          return new Case(all, name, false);
+        });
+  }
+
+  private static String shortLabel(String raw, int most) {
+    return hostLabel(
+        raw.replaceAll("^-+", "").transform(s -> s.substring(0, Math.min(most, s.length()))));
+  }
+
   /** Watchlists of 50 to 500 brands with a certificate name that often contains several. */
   public static Arbitrary<Case> cases() {
     Arbitrary<List<String>> words = word().list().ofMinSize(50).ofMaxSize(300).uniqueElements();

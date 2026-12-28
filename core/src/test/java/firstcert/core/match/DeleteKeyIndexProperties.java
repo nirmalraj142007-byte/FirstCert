@@ -56,10 +56,10 @@ class DeleteKeyIndexProperties {
       assertTrue(
           Arrays.binarySearch(deleteKeys.candidates(token), m.brandId()) >= 0, () -> "I1: " + m);
     }
-    List<Match> actual = index.match(n);
+    List<Match> actual = index.matchExactAndTypo(n);
     assertEquals(new HashSet<>(expected), new HashSet<>(actual), "I2");
     assertEquals(expected.size(), actual.size(), "duplicate matches");
-    assertEquals(0, index.probeCapOverflows(), "the names must stay below the probe cap");
+    assertEquals(0, index.probeOverflows(), "the names must stay below the probe cap");
 
     cover("one edit", typos.stream().anyMatch(m -> m.distance() == 1), 25);
     cover("two edits", typos.stream().anyMatch(m -> m.distance() == 2), 12);

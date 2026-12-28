@@ -1,6 +1,6 @@
 # State
 
-Current phase: 9 done. Next: phase 10.
+Current phase: 10 done. Next: phase 11.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -20,6 +20,8 @@ Current phase: 9 done. Next: phase 10.
 
 - 9: typo matching. `firstcert.core.match`: `BandedDamerauLevenshtein` (optimal string alignment, banded), `DeleteKeyIndex` (symmetric deletes, SipHash-2-4 with its own random key, open addressing at load 0.5, brand ids in the slots, postings only for shared keys), `ProbeBudget`; `BrandIndex.match` gives EXACT and TYPO, `matchExact` only EXACT, `stats()` the sizes; `IndexFile` is FCIX v4. `BruteForceOracle` has TYPO, `NaiveMatcher.matchTypo` follows the same rules. Property tests: `BandedDlProperties`, `DeleteKeyIndexProperties`, `BaselineOracleProperties`. The five fixture tiles now give 228 certificate-brand pairs, 151 of them EXACT. JMH: `TypoBench` (R6, R53).
 
+- 10: approximate containment, tiers, scores. `DeleteKeyIndex.findApprox` (brands of 6 to 24 characters one edit from a part of a label; windows after a hyphen or digit first; probes remembered per label), `BrandIndex.match` gives EXACT, TYPO and APPROX, `matchExactAndTypo` the first two, `probeOverflows()`; `SipHash24`. The oracle has APPROX (`ApproxContainmentProperties`, `ApproxContainmentTest`). `data/watchlist/watchlist-v1.json`: 200,000 brands, tiers 100 / 900 / 9,000 / 190,000. `firstcert.core.score` (`Scorer`, `ScorerConfig`), `config/scorer-v1.json`, `config/keywords.txt`; `alerts.score` is stored, alerts below 0.10 are not; migration `V3__scores.sql` (`jobs.scorer_sha`); `replay --reuse` compares watchlist and scorer hashes. `IndexFile` (still FCIX v4) and `Watchlist` are read and written in pieces (R4, R7, R27, R85).
+
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
 - `python3 scripts/poll_feeds.py --dry-run`: all feeds into `build/poll-dry-run/{public,private}`; keys from `PHISHSTATS_KEY`, `SAFEBROWSING_KEY`
@@ -34,17 +36,17 @@ Current phase: 9 done. Next: phase 10.
 - `./gradlew :app:run --args="names --tile ct/src/test/resources/tiles/sycamore2027h1/tile/data/x007/x600/365 --first-index 1945693440"`: one line per certificate name (index, ascii, registrable, or index, REJECTED, reason)
 - `./gradlew :app:run --args="logs growth --minutes 60"`: checkpoint of every candidate each 60 s; writes `results/raw/log_growth/<run_id>.csv` and `<run_id>.summary.json`
 - `scripts/fetch_tranco.sh 2026-12-09`: downloads that day's Tranco list to `data/tranco/<ID>.csv.gz`, prints ID and SHA-256
-- `./gradlew :app:run --args="watchlist build --tranco-id 382KL"`: rebuilds `data/watchlist/watchlist-v0.json` (options `--limit`, `--out`)
+- `./gradlew :app:run --args="watchlist build --tranco-id 382KL"`: rebuilds `data/watchlist/watchlist-v0.json` (options `--limit`, `--out`; `--tranco-id` defaults to 382KL). `--limit 200000 --out data/watchlist/watchlist-v1.json` rebuilds the large one; the log has build time and tier counts
 - `./gradlew :app:run --args="index build --watchlist data/watchlist/watchlist-v0.json --out <dir>"`: writes `<dir>/watchlist-v0.fcix` and prints the number of delete-keys, the table's capacity and load factor, and the index size by part; needs `data/tranco/<ID>.csv.gz` of that watchlist. The file is private (it holds the hash base and the fingerprint key): never commit, log or serve it
-- `./gradlew -q :app:run --args="match login-paypal-secure.com"`: brands in a name (type, brand, label, span, edit distance, median lookup time); `--index <file.fcix>` uses an index file, otherwise the index is built in memory
-- `./gradlew -q :app:run --args="replay --source fixtures --sink stdout"`: runs the pipeline over the saved tiles; one JSON alert per line on stdout, totals in the log on stderr. For the real log: `--source http --log <name> --from-tile <a> --to-tile <b>` (b exclusive). Options `--threads`, `--index <file.fcix>`
+- `./gradlew -q :app:run --args="match login-paypal-secure.com"`: brands in a name (type, brand, label, span, edit distance, score, median lookup time); `--index <file.fcix>` uses an index file, otherwise the index is built in memory
+- `./gradlew -q :app:run --args="replay --source fixtures --sink stdout"`: runs the pipeline over the saved tiles; one JSON alert per line on stdout, totals in the log on stderr. For the real log: `--source http --log <name> --from-tile <a> --to-tile <b>` (b exclusive). Every match is printed with its score. Options `--threads`, `--index <file.fcix>`, `--watchlist <json>`, `--scorer <json>` (default `config/scorer-v1.json`)
 - `--sink jdbc` on the same command stores the range as a new 'replay' job and prints the job id. It needs `make up` and `FC_DB_PASSWORD` in the environment; the schema is migrated first
 - `./gradlew -q :app:run --args="tail --follow --minutes 2 --sink jdbc"`: follows a log (default sycamore2027h1, `--log <name>`) as a new 'live' job; prints job, units, entries, tree size at start and end, last saved entry, `lag` (entries in full tiles not saved, against a checkpoint read at the end) and `max_lag`; every poll logs its lag. Same database settings
 - `docker compose exec postgres psql -U firstcert -c "SELECT count(*) FROM alerts"`: look into the database
 - CLI logs (JSON) go to stderr; command output goes to stdout
 - `python3 scripts/pc_diff.py`: regenerates `baselines/phishing-catcher/` (tables and expected scores) from the pinned original; needs git and uv
 - `make bench-quick`: 10 to 15 minutes; needs a clean commit and an idle machine (Windows host included), otherwise it stops; writes `results/raw/jmh/<run_id>.json` and `.env.json`. `python3 scripts/bench_quick.py --allow-load` records the load instead of stopping
-- `./gradlew :bench:jmhJar`, then in `bench/`: `java -Xms2g -Xmx2g -jar build/libs/bench-0.1.0-jmh.jar TypoBench -p brands=200000 -f 2` (options as in JMH): time per name of exact and of exact + typo, for all names and for those not on the Tranco list
+- `./gradlew :bench:jmhJar`, then in `bench/`: `java -Xms2g -Xmx2g -jar build/libs/bench-0.1.0-jmh.jar TypoBench -p brands=200000 -f 2` (options as in JMH): time per name of exact, exact + typo and exact + typo + approx, for all names and for those not on the Tranco list
 - `make results` / `make results-check`: `results/jmh_summary.csv` and `results/charts/scaling.svg` from the raw outputs / fails if the committed ones are missing or differ, passes with "no results yet" without raw files (also in CI)
 - `fixtures bench demo`: placeholders, print "added in a later phase"
 - AWS (profile `firstcert`, us-east-1; `aws login --profile firstcert` when expired): `make aws-secrets` (once), `make aws-up` (create, update or start; `AUTO_SHUTDOWN_MINUTES` overrides 180), `make aws-pause` (stop; the database stays), `make aws-down` (delete the stack and the database; bucket and secrets stay), `make aws-check` (appends to "AWS sessions")
@@ -65,6 +67,7 @@ Current phase: 9 done. Next: phase 10.
 | 8 | 2026-12-25 | 2.0 | ~0.6 (est.) | 7: feed poller, baseline matchers | pass |
 | 8 | 2026-12-25 / 2026-12-26 | 2.0 | ~1.3 (est.) | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | pass |
 | 9 | 2026-12-27 / 2026-12-28 | 2.0 | ~0.8 (est.) | 9: typo matching with symmetric deletes | pass |
+| 10 | 2026-12-28 | 2.0 | ~0.4 (est.) | 10: approximate containment, tiers, scoring | pass |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -75,6 +78,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 | 2026-12-25 | 15:12 UTC | 15:14 UTC | t4g.small (stopped) | PASS |
 
 ## Open issues
+- The feed collector's scheduled runs all succeed, but GitHub starts only about 5 a day instead of 96: from 2026-12-25 21:07 to 2026-12-27 23:52 11 scheduled runs, 213 missed slots, gaps of up to 7 hours. The time a host was first listed is therefore known to hours, not to 15 minutes. To decide before 2027-01-01, when the evaluation window opens.
 - Add the secret `SAFEBROWSING_KEY` before 2027-01-01; until then Safe Browsing is skipped. Check that the first run after that says `key_ok` (or `ok`).
 - Recount new registrable domains on 2026-12-31 from live polls: the evaluation needs at least 300 in 1-15 January. The backfill of 25 December suggests about 30 a day (about 450), before any filter of the evaluation-set rule.
 - The workflow's `actions/checkout@v4` and `actions/setup-python@v5` target Node 20, which GitHub has deprecated (ci.yml uses `checkout@v4` too).
@@ -82,7 +86,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - GitHub switches schedules off after 60 days without repository activity.
 - Phases 16a and 22-25a must read both places, the public `data` branch and the private repository `firstcert-feeds`, and publish only totals for restricted sources (OpenPhish, PhishStats, PhishTank, Safe Browsing).
 - The stopped control instance's 20 GB disk costs about $1.60 a month until `make aws-down`.
-- EXACT matching gave 39,883 alerts from 385,792 entries in 30 minutes on the live log; their precision is not measured (nothing is scored before phase 10).
+- EXACT matching alone, without scores, gave 39,883 alerts from 385,792 entries in 30 minutes on the live log. The precision of any alert is not measured yet.
 - Phase 19b: boot script changes don't reach an existing control box; must be solved without losing the database. The script is part of UserData, which cloud-init runs once, so today only `make aws-down` and `make aws-up` change it, and that loses the database.
 - The image the box runs is what CI last pushed to `:main`, which need not be the local checkout.
 - `FC_ADMIN_TOKEN` is set on the box; no code reads it yet.
@@ -90,13 +94,15 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - TileClient has no retries or backoff yet (phase 16a).
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
 - Benchmark run 20261226T171340Z-7aad84 (local, `results/jmh_summary.csv`): for exact matching the Aho-Corasick library is faster than `BrandIndex` at every size (682 against 1,277 ns per name at 200,000 brands). Naive search does 318 names/s at 200,000 brands, more than the predicted 200 at most.
-- Pre-registered but not measured as a result yet: the index with the typo path, the approximate path, and index memory at 200,000 brands. The run above covers exact matching only.
+- Pre-registered but not measured as a result yet: the index with the typo path, the approximate path, and index memory at 200,000 brands. The run above covers exact matching only; the numbers below are local one-offs.
 - Typo path, local one-off numbers (2026-12-28, not results): exact + typo at 200,000 brands on one thread takes 14.3 +/- 1.0 us per name over the benchmark's 1,000 names, about 70,000 names/s against the predicted 50,000 at least. Without the 268 names that end at the Tranco check it is 21.4 +/- 3.3 us, about 47,000 names/s (JMH, 2 forks of 10 iterations). In the same session the larger table of 2026-12-27 took 15.1 +/- 1.4 us over all names.
-- Index memory at 200,000 brands: 157 MB in arrays, predicted at most 200 (355 MB before the table was shrunk, see DECISIONS.md): delete-key table 140.1, postings 1.1, containment 7.7, Tranco fingerprints 8.0. 8,754,831 delete-keys, 80,130 of them shared, capacity 17,509,662, load 0.500. Live heap with the watchlist object: 212 MB. A build takes about 3.4 to 4.2 s. watchlist-v0 (10,000 brands): 13.7 MB.
-- Raise the memory limits of the control box and the worker containers for the 200,000-brand index, within the 2 GB of RAM of a t4g.small. On the control box the API has 512 MB and a one-off run 640 MB, so heaps of about 307 and 384 MiB (60%); worker containers do not exist yet. Smallest heaps that worked (serial GC): 367 MiB to build the index, 564 MiB to build and write it, 460 MiB to read it. Writing and reading hold the file in memory next to the arrays, so streaming the file would lower those two.
+- Index memory at 200,000 brands: 157 MB in arrays, predicted at most 200 (355 MB before the table was shrunk, see DECISIONS.md): delete-key table 140.1, postings 1.1, containment 7.7, Tranco fingerprints 8.0. 8,754,831 delete-keys, 80,130 of them shared, capacity 17,509,662, load 0.500. Live heap after `index build`: 176 MiB. A build takes about 3.0 to 4.2 s (target: at most 5). watchlist-v0 (10,000 brands): 13.7 MB.
+- Approximate path, local one-off numbers (2026-12-28, not results), 200,000 brands, one thread, all 1,714 distinct fixture names: the whole match takes 7.9 us in the median (mean 31, 99th percentile 277); for the 1,251 names not on the Tranco list 20.9 us (mean 43, 99th percentile 287). Without APPROX: 3.4 and 9.6 us. Predicted: at most 40 us in the median. 30 names (1.8%, or 2.4% of the unlisted ones) reach the probe cap; against 10,000 brands the oracle finds 16 more matches in those 30. No name gave a match that the oracle does not have.
+- Alert volume, one-off numbers from the 1,280 entries of the fixture tiles: with watchlist-v1 2,935 stored alerts per 1,000 entries (EXACT 789, TYPO 628, APPROX 1,518); the floor of 0.10 removed 3,598 of 7,355, all but 76 of them APPROX. With a score of at least 0.3 it is 220, at least 0.5 35. With watchlist-v0 505 (EXACT 118, TYPO 60, APPROX 327), and the floor removes nothing. One name gives many alerts when brands resemble each other (instagram, instagramm, instgram, ...): the 30 best alerts are of 15 names.
+- Memory of the 200,000-brand index: smallest heaps that worked (serial GC, 2026-12-28) are 231 MiB to read it (460 before the file was read in pieces; 185 with `-XX:MaxNewSize=16m`, since the serial collector keeps a third of the heap for new objects) and 368 MiB to build and write it (564 before). Still to do before the containers use watchlist-v1: the image contains only watchlist-v0, and the control box builds its index in a one-off run with a heap of about 384 MiB, which leaves almost nothing for the work itself. Either raise that limit within the 2 GB of a t4g.small or ship a built index.
 - Known limits of TYPO: only the registrable label is searched, only tokens of 5 to 26 characters, so a 4-letter typo of a 5-letter brand is not found.
-- TYPO adds noise: on the fixture tiles it adds 77 certificate-brand pairs to 151 EXACT ones. The distance is not stored in `alerts`, so a scorer that needs it must add a column or compute it again.
-- `replay --reuse` (and so `make up`) finds an earlier job by range and watchlist only: a database filled before phase 9 keeps showing the EXACT-only alerts until its volume is removed.
+- The edit distance is not stored in `alerts`; the score includes it.
+- `replay --reuse` (and so `make up`) compares range, watchlist and scorer configuration, not the version of the matching code: after a change of the code alone the old job is shown until its volume is removed.
 - Phase 11: the freeze (tag frozen-v1) must also cover `baselines/phishing-catcher/`; the rule in CLAUDE.md names only core/src/main, config/ and data/watchlist/.
 - When app starts to use `:phishing-catcher`, the Docker image becomes GPL-3.0 as a whole; docs/licences.md lists what that change must do.
 - Phase 19a and the evaluator: the original adds 10 points for Let's Encrypt certificates outside the scoring function; our comparison must do the same. Names must also be lowercased first, as its callback does.
@@ -107,11 +113,11 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - A first Docker build (empty Gradle cache mount) downloads Gradle from GitHub; on 2026-12-23 one address of that host was unreachable from the dev machine and such a download can time out. Retry.
 - NormalizerProperties reads fixtures/slice (if it appears) as one name per line.
 - Building an index (or `match` without `--index`) needs `data/tranco/<ID>.csv.gz`; reading a .fcix file does not.
-- The APPROX matcher does not exist yet; MatchType already lists it.
-- `BrandIndex.probeCapOverflows()` is not exported as a metric yet.
-- EXACT containment is noisy: the fixture alerts include ordinary words that are brands (`origin`, `capital`, `coral`).
+- Known limits of APPROX: one edit only, brands of 6 to 24 characters, and long names may reach the probe cap; subdomain padding can use it up, which hides APPROX matches but no EXACT or TYPO ones in the registrable label.
+- `BrandIndex.probeOverflows()` is not exported as a metric yet.
+- Containment is noisy: the fixture alerts include ordinary words that are brands (`origin`, `capital`, `coral`), and a keyword counts only as a word of its own (`facebooksupport` gets no bonus).
 - `Pipeline` handles full tiles only.
-- `alerts.score` is NULL until a phase scores alerts, `watchlists.rules` and `jobs.instance_types` are NULL too, and nothing writes `checkpoints` yet (they are not verified before phase 15).
+- `alerts.score` and `jobs.scorer_sha` are NULL in jobs from before phase 10; `watchlists.rules` and `jobs.instance_types` are always NULL, and nothing writes `checkpoints` yet (they are not verified before phase 15).
 - A work unit left behind by a failed local run stays 'leased' with its progress; no command continues it yet. A database outage ends a tail (only log outages are retried).
 - `./gradlew build` needs Docker (Testcontainers) since phase 5.
 - The `/alerts` page has unit tests (stubbed fetch) but was not looked at in a real browser in phase 5b.

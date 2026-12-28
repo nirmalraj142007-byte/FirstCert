@@ -1,13 +1,12 @@
 package firstcert.core.match;
 
-import com.google.common.hash.HashFunction;
-import com.google.common.hash.Hashing;
 import firstcert.core.watchlist.Watchlist;
 import java.util.Arrays;
 
 /**
- * Finds the brands within a small edit distance of a token, by symmetric deletes: if a token and a
- * brand are k edits apart, then deleting at most k characters from each can give the same string.
+ * Finds the brands within a small edit distance of a token or of a part of a label, by symmetric
+ * deletes: if two strings are k edits apart, then deleting at most k characters from each can give
+ * the same string.
  *
  * <p>k is 1 for brands shorter than 10 characters and 2 from length 10. Every distinct string that
  * a brand gives by at most k deletions is a delete-key. An open-addressing table maps the
@@ -30,13 +29,17 @@ public final class DeleteKeyIndex {
   /** The shortest brand that may be two edits away. */
   private static final int LONG_BRAND = 10;
 
+  /** Brands of these lengths are searched inside longer labels. */
+  private static final int MIN_APPROX_BRAND = 6;
+
+  private static final int MAX_APPROX_BRAND = 24;
+
   private static final int MAX_KEYS = 1 << 29;
 
   /** Set in a slot whose low 31 bits are a posting list, not a brand. */
   private static final int SHARED = 1 << 31;
 
-  private static final ThreadLocal<Candidates> CANDIDATES =
-      ThreadLocal.withInitial(Candidates::new);
+  private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
 
   final long k0;
   final long k1;
@@ -54,7 +57,9 @@ public final class DeleteKeyIndex {
   final int[] postings;
 
   private final BrandBytes brands;
-  private final HashFunction sipHash;
+
+  /** Whether a brand of 6 to 24 characters has this length; false for all other lengths. */
+  private final boolean[] approxLength = new boolean[MAX_APPROX_BRAND + 3];
 
   DeleteKeyIndex(
       BrandBytes brands, long[] table, int[] postingStart, int[] postings, long k0, long k1) {
@@ -64,7 +69,11 @@ public final class DeleteKeyIndex {
     this.postings = postings;
     this.k0 = k0;
     this.k1 = k1;
-    this.sipHash = Hashing.sipHash24(k0, k1);
+    for (int length : brands.length) {
+      if (length >= MIN_APPROX_BRAND && length <= MAX_APPROX_BRAND) {
+        approxLength[length] = true;
+      }
+    }
   }
 
   /** Builds the index; the two halves of the SipHash key must be random and kept secret. */
@@ -81,10 +90,9 @@ public final class DeleteKeyIndex {
       longest = Math.max(longest, length);
     }
     // The hashes of the distinct keys of brand 0, then of brand 1, and so on.
-    HashFunction sipHash = Hashing.sipHash24(k0, k1);
     long[] hashes = new long[Math.toIntExact(most)];
     int[] end = new int[n];
-    byte[] buffer = new byte[longest];
+    byte[] buffer = new byte[SipHash24.bufferSize(longest)];
     int[] size = {0};
     for (int b = 0; b < n; b++) {
       int from = size[0];
@@ -96,7 +104,7 @@ public final class DeleteKeyIndex {
           maxEdits(length),
           buffer,
           keyLength -> {
-            hashes[size[0]++] = hash(sipHash, buffer, keyLength);
+            hashes[size[0]++] = SipHash24.hash(k0, k1, buffer, keyLength);
             return true;
           });
       size[0] = from + sortDistinct(hashes, from, size[0]);
@@ -169,7 +177,7 @@ public final class DeleteKeyIndex {
    * @param budget pays one probe per lookup; when it runs out, brands may be missing
    */
   void findTypos(byte[] token, int labelIndex, int tokenStart, MatchSink sink, ProbeBudget budget) {
-    Candidates found = collect(token, budget);
+    Scratch found = collect(token, budget);
     for (int i = 0; i < found.size; i++) {
       int brand = found.ids[i];
       int offset = brands.offset[brand];
@@ -185,9 +193,97 @@ public final class DeleteKeyIndex {
     }
   }
 
+  /**
+   * Reports every brand of 6 to 24 characters that is one edit away from a part of the label, once,
+   * as an APPROX match with distance 1, ordered by brand id. The part (a window) is shorter than
+   * the label. Of several windows the one as long as the brand is reported, else one with an added
+   * character, else one with a missing character, and of those the leftmost.
+   *
+   * <p>A brand that occurs unchanged in the label is left out. A brand that is a TYPO in it is not:
+   * the caller drops that. The sink must not search this index itself.
+   *
+   * @param label a whole skeleton label, in ASCII
+   * @param budget pays one probe per distinct string that is looked up. When it runs out, brands
+   *     may be missing; windows at the start of the label and after a hyphen or digit come first
+   */
+  void findApprox(byte[] label, int labelIndex, MatchSink sink, ProbeBudget budget) {
+    Scratch found = collectWindows(label, budget);
+    for (int i = 0; i < found.size; i++) {
+      int brand = found.ids[i];
+      int length = brands.length[brand];
+      if (length < MIN_APPROX_BRAND || length > MAX_APPROX_BRAND) {
+        continue;
+      }
+      long window = bestWindow(label, brands.offset[brand], length);
+      if (window != NO_WINDOW) {
+        int start = (int) (window >>> 32);
+        sink.accept(brand, labelIndex, start, start + (int) window, MatchType.APPROX, 1);
+      }
+    }
+  }
+
+  private static final long NO_WINDOW = -1;
+
+  /** The window of a brand that {@link #findApprox} reports: start (high half) and length. */
+  private long bestWindow(byte[] label, int brandOffset, int length) {
+    int n = label.length;
+    byte[] b = brands.bytes;
+    int brandEnd = brandOffset + length;
+    long same = NO_WINDOW;
+    long longer = NO_WINDOW;
+    long shorter = NO_WINDOW;
+    for (int s = 0; s + length - 1 <= n; s++) {
+      // The first difference decides where the edit must be.
+      int most = Math.min(length, n - s);
+      int p = 0;
+      while (p < most && label[s + p] == b[brandOffset + p]) {
+        p++;
+      }
+      if (p == length) {
+        return NO_WINDOW; // the brand itself
+      }
+      int at = s + p;
+      int rest = brandOffset + p;
+      int end = s + length;
+      if (same == NO_WINDOW && end <= n && length < n) {
+        boolean substituted = Arrays.equals(label, at + 1, end, b, rest + 1, brandEnd);
+        boolean swapped =
+            p + 1 < length
+                && label[at] == b[rest + 1]
+                && label[at + 1] == b[rest]
+                && Arrays.equals(label, at + 2, end, b, rest + 2, brandEnd);
+        if (substituted || swapped) {
+          same = window(s, length);
+        }
+      }
+      if (longer == NO_WINDOW
+          && end + 1 <= n
+          && length + 1 < n
+          && Arrays.equals(label, at + 1, end + 1, b, rest, brandEnd)) {
+        longer = window(s, length + 1);
+      }
+      if (shorter == NO_WINDOW
+          && length - 1 < n
+          && Arrays.equals(label, at, end - 1, b, rest + 1, brandEnd)) {
+        shorter = window(s, length - 1);
+      }
+    }
+    return same != NO_WINDOW ? same : longer != NO_WINDOW ? longer : shorter;
+  }
+
+  private static long window(int start, int length) {
+    return ((long) start << 32) | length;
+  }
+
   /** The brands that share a delete-key with the token, before their distance is checked. */
   int[] candidates(byte[] token) {
-    Candidates found = collect(token, new ProbeBudget(Long.MAX_VALUE));
+    Scratch found = collect(token, new ProbeBudget(Long.MAX_VALUE));
+    return Arrays.copyOf(found.ids, found.size);
+  }
+
+  /** The brands that share a delete-key with a window of the label, before they are compared. */
+  int[] windowCandidates(byte[] label) {
+    Scratch found = collectWindows(label, new ProbeBudget(Long.MAX_VALUE));
     return Arrays.copyOf(found.ids, found.size);
   }
 
@@ -205,8 +301,8 @@ public final class DeleteKeyIndex {
     return postingStart.length - 1;
   }
 
-  private Candidates collect(byte[] token, ProbeBudget budget) {
-    Candidates found = CANDIDATES.get();
+  private Scratch collect(byte[] token, ProbeBudget budget) {
+    Scratch found = SCRATCH.get();
     found.clear(token.length);
     // One deletion is enough for a token under 10 characters. Each edit costs the token at most one
     // deletion, and a character that only the brand has costs it none. Two edits are allowed only
@@ -223,17 +319,95 @@ public final class DeleteKeyIndex {
           if (!budget.take(1)) {
             return false;
           }
-          int value = (int) table[slot(table, hash(sipHash, found.buffer, length))];
-          if (value > 0) {
-            found.add(value - 1);
-          } else if (value < 0) {
-            int list = value & ~SHARED;
-            found.addAll(postings, postingStart[list], postingStart[list + 1]);
-          }
+          addBrands(SipHash24.hash(k0, k1, found.buffer, length), found);
           return true;
         });
     found.sortDistinct();
     return found;
+  }
+
+  /** Looks a key up and adds the brands that give it. */
+  private void addBrands(long hash, Scratch found) {
+    int value = (int) table[slot(table, hash)];
+    if (value > 0) {
+      found.add(value - 1);
+    } else if (value < 0) {
+      int list = value & ~SHARED;
+      found.addAll(postings, postingStart[list], postingStart[list + 1]);
+    }
+  }
+
+  private Scratch collectWindows(byte[] label, ProbeBudget budget) {
+    Scratch found = SCRATCH.get();
+    found.clear(MAX_APPROX_BRAND + 1);
+    found.clearHashes(Math.min(budget.remaining(), mostWindowProbes(label.length)));
+    // Two passes over the starts, so that a long label uses the budget where brands begin.
+    boolean complete = true;
+    for (int pass = 0; pass < 2 && complete; pass++) {
+      for (int s = 0; s < label.length && complete; s++) {
+        boolean first = s == 0 || TokenBounds.isSeparator(label[s - 1]);
+        if (first == (pass == 0)) {
+          complete = hashWindows(label, s, found, budget);
+        }
+      }
+    }
+    if (!complete) {
+      found.hashCount--; // the one that was not paid
+    }
+    // Looking up after hashing lets the processor wait for several cache misses at once.
+    for (int i = 0; i < found.hashCount; i++) {
+      addBrands(found.hashes[i], found);
+    }
+    found.sortDistinct();
+    return found;
+  }
+
+  /** An upper bound of the strings that {@link #hashWindows} makes from all starts. */
+  private static long mostWindowProbes(int labelLength) {
+    long most = 0;
+    for (int w = MIN_APPROX_BRAND - 1; w <= MAX_APPROX_BRAND + 1 && w < labelLength; w++) {
+      most += (labelLength - w + 1L) * (w + 1);
+    }
+    return most;
+  }
+
+  /**
+   * Hashes what a brand one edit away from a window at this start has in common with it. A window
+   * without one character gives a delete-key of a brand of the same length, or a brand one shorter.
+   * The unchanged window gives a delete-key of a brand one longer.
+   *
+   * @return false if the budget ran out
+   */
+  private boolean hashWindows(byte[] label, int start, Scratch found, ProbeBudget budget) {
+    byte[] buffer = found.buffer;
+    // Windows are shorter than the label.
+    int longest = Math.min(MAX_APPROX_BRAND + 1, Math.min(label.length - start, label.length - 1));
+    for (int w = MIN_APPROX_BRAND - 1; w <= longest; w++) {
+      if (approxLength[w + 1]) {
+        System.arraycopy(label, start, buffer, 0, w);
+        if (found.isNew(SipHash24.hash(k0, k1, buffer, w)) && !budget.take(1)) {
+          return false;
+        }
+      }
+      if (!approxLength[w] && !approxLength[w - 1]) {
+        continue;
+      }
+      // Without character i, for all i but the last: that gives the window one shorter, which was
+      // hashed just before if there are brands of length w, and else can only be a brand itself.
+      System.arraycopy(label, start + 1, buffer, 0, w - 1);
+      for (int i = 0; i < w - 1; i++) {
+        if (i > 0) {
+          buffer[i - 1] = label[start + i - 1];
+          if (label[start + i] == label[start + i - 1]) {
+            continue; // the same string again
+          }
+        }
+        if (found.isNew(SipHash24.hash(k0, k1, buffer, w - 1)) && !budget.take(1)) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   private boolean occursIn(byte[] token, int brandOffset, int brandLength) {
@@ -244,10 +418,6 @@ public final class DeleteKeyIndex {
       }
     }
     return false;
-  }
-
-  private static long hash(HashFunction sipHash, byte[] bytes, int length) {
-    return sipHash.hashBytes(bytes, 0, length).asLong();
   }
 
   /** The slot that holds the fingerprint of this hash, or the empty one where it belongs. */
@@ -333,17 +503,56 @@ public final class DeleteKeyIndex {
     return sortDistinct(Arrays.copyOf(hashes, size), 0, size);
   }
 
-  /** The scratch space of one search: brand ids, and the buffer for the token's deletes. */
-  private static final class Candidates {
-    byte[] buffer = new byte[MAX_TOKEN];
+  /** The scratch space of one search: brand ids, and the buffer for the deletes. */
+  private static final class Scratch {
+    byte[] buffer = new byte[SipHash24.bufferSize(MAX_TOKEN)];
     int[] ids = new int[64];
     int size;
 
+    /** The distinct hashes of a window search, in the order they were made. */
+    long[] hashes = new long[256];
+
+    int hashCount;
+
+    /** The same hashes in an open-addressing table, of which the first slots are used. */
+    long[] seen = new long[512];
+
+    int seenMask;
+
     void clear(int tokenLength) {
       size = 0;
-      if (buffer.length < tokenLength) {
-        buffer = new byte[tokenLength];
+      if (buffer.length < SipHash24.bufferSize(tokenLength)) {
+        buffer = new byte[SipHash24.bufferSize(tokenLength)];
       }
+    }
+
+    /**
+     * @param most how many hashes will be kept at most; one more may be offered
+     */
+    void clearHashes(long most) {
+      int slots = BrandBytes.nextPowerOfTwo(Math.toIntExact(2 * (Math.max(0, most) + 1)));
+      if (seen.length < slots) {
+        seen = new long[slots];
+        hashes = new long[slots / 2];
+      } else {
+        Arrays.fill(seen, 0, slots, 0);
+      }
+      seenMask = slots - 1;
+      hashCount = 0;
+    }
+
+    /** Keeps a hash; false if it was there already. */
+    boolean isNew(long hash) {
+      int slot = (int) hash & seenMask;
+      while (seen[slot] != 0) {
+        if (seen[slot] == hash) {
+          return false;
+        }
+        slot = (slot + 1) & seenMask;
+      }
+      seen[slot] = hash; // a hash of 0 stays unknown and is only looked up again
+      hashes[hashCount++] = hash;
+      return true;
     }
 
     void add(int brand) {

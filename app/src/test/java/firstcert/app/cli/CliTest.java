@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class CliTest {
+  private static final String SCORER = "../config/scorer-v1.json";
 
   @Test
   void argsParsesValuesAndSwitches() {
@@ -69,7 +70,8 @@ class CliTest {
     assertTrue(
         match("login-paypal-secure.com", index)
             .startsWith("EXACT\tpaypal\tlogin-paypal-secure\t6-12\t"));
-    assertTrue(match("xn--pypal-4ve.com", index).startsWith("EXACT\tpaypal\tpaypal\t0-6\td=0\t"));
+    assertTrue(
+        match("xn--pypal-4ve.com", index).startsWith("EXACT\tpaypal\tpaypal\t0-6\td=0\tscore="));
     assertTrue(match("paypa1.com", index).contains("TYPO\tpaypal\tpaypa1\t0-6\td=1\t"));
     assertEquals("NO_MATCH\tpaypal.com\tis on the Tranco list\n", match("paypal.com", index));
     assertEquals("REJECTED\tINVALID_SYNTAX\n", match("a b.com", index));
@@ -122,12 +124,13 @@ class CliTest {
     List<String> args = new ArrayList<>(List.of(options));
     args.addAll(List.of("--log-list", "../data/ct/log_list.json"));
     args.addAll(List.of("--watchlist", "../data/watchlist/watchlist-v0.json"));
+    args.addAll(List.of("--scorer", SCORER));
     args.addAll(List.of("--fixtures-dir", "../ct/src/test/resources/tiles"));
     return args;
   }
 
   private static String match(String name, String index) {
-    return run(out -> MatchCommand.run(List.of(name, "--index", index), out));
+    return run(out -> MatchCommand.run(List.of(name, "--index", index, "--scorer", SCORER), out));
   }
 
   private static String run(Consumer<PrintStream> command) {

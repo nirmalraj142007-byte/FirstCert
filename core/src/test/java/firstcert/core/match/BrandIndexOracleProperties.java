@@ -29,11 +29,12 @@ import net.jqwik.api.statistics.StatisticsReport;
  * The index against {@link BruteForceOracle} on random watchlists.
  *
  * <p>I1: every oracle match is among the index candidates. I2: the verified matches of the index
- * are exactly the oracle's. {@link DeleteKeyIndexProperties} has I1 for typos, and more of them.
+ * are exactly the oracle's. {@link DeleteKeyIndexProperties} has I1 for typos, and more of them,
+ * {@link ApproxContainmentProperties} the same for APPROX.
  */
 class BrandIndexOracleProperties {
   private static final Set<MatchType> EXACT = Set.of(MatchType.EXACT);
-  private static final Set<MatchType> ALL = Set.of(MatchType.EXACT, MatchType.TYPO);
+  private static final Set<MatchType> EXACT_AND_TYPO = Set.of(MatchType.EXACT, MatchType.TYPO);
   private static final Normalizer NORMALIZER = new Normalizer();
 
   @Property
@@ -53,15 +54,18 @@ class BrandIndexOracleProperties {
 
     // The oracle gets the plain set, so that the fingerprint lookup is checked too.
     BruteForceOracle oracle = new BruteForceOracle(listed::contains);
-    List<Match> all = oracle.match(n, w, ALL);
+    List<Match> all = oracle.match(n, w, EXACT_AND_TYPO);
     List<Match> expected = oracle.match(n, w, EXACT);
-    List<Match> actual = index.match(n);
+    // Without APPROX, which has names of its own: these are too long for its probes.
+    List<Match> actual = index.matchExactAndTypo(n);
 
     assertCandidatesInclude(index, n, expected);
     assertEquals(new HashSet<>(all), new HashSet<>(actual), "I2");
     assertEquals(all.size(), actual.size(), "duplicate matches");
     assertEquals(new HashSet<>(expected), new HashSet<>(index.matchExact(n)), "matchExact");
-    assertEquals(0, index.probeCapOverflows(), "the names must stay below the probe cap");
+    assertEquals(0, index.probeOverflows(), "the names must stay below the probe cap");
+    List<Match> withApprox = index.match(n);
+    assertEquals(actual, withApprox.subList(0, actual.size()), "APPROX must not cost a match");
 
     boolean lookalike = !n.ascii().equals(n.skeleton());
     Statistics.label("several matches")
@@ -96,7 +100,7 @@ class BrandIndexOracleProperties {
         List.of(hidden, registrable),
         new BruteForceOracle(index::isTrancoDomain).match(n, index.watchlist(), EXACT));
     assertEquals(List.of(registrable), index.match(n));
-    assertEquals(1, index.probeCapOverflows());
+    assertEquals(1, index.probeOverflows());
   }
 
   private static void assertCandidatesInclude(

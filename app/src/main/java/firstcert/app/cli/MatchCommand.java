@@ -18,8 +18,8 @@ import java.util.Set;
 
 /**
  * {@code match <name>}: prints the brands found in a name, one per line: type, brand, label, span,
- * edit distance (d=0 for EXACT), microseconds. The time is that of the whole lookup, not of the one
- * match.
+ * edit distance (d=0 for EXACT), score, microseconds. The time is that of the whole lookup, not of
+ * the one match.
  */
 final class MatchCommand {
   private static final int WARMUP = 5_000;
@@ -50,7 +50,9 @@ final class MatchCommand {
     }
     String micros = String.format(Locale.ROOT, "%.2f", medianNanos(index, name) / 1e3);
     String[] labels = name.skeleton().split("\\.", -1);
-    for (Match m : matches) {
+    double[] scores = JobSupport.scorer(a, index).scores(name, matches);
+    for (int i = 0; i < scores.length; i++) {
+      Match m = matches.get(i);
       out.println(
           String.join(
               "\t",
@@ -59,6 +61,7 @@ final class MatchCommand {
               labels[m.labelIndex()],
               m.start() + "-" + m.end(),
               "d=" + m.distance(),
+              String.format(Locale.ROOT, "score=%.3f", scores[i]),
               micros + " us"));
     }
   }

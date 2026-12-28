@@ -16,8 +16,8 @@ class PipelineStressTest {
 
   @Test
   void outputDoesNotDependOnThreadsOrTiming() {
-    Pipeline one = new Pipeline(PipelineFixtures.INDEX, 8, 1);
-    Pipeline eight = new Pipeline(PipelineFixtures.INDEX, 8, 8);
+    Pipeline one = new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 8, 1);
+    Pipeline eight = new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 8, 8);
     List<String> expected =
         run(one, PipelineFixtures.TILE_FILES, PipelineFixtures.FROM, PipelineFixtures.TO);
     assertFalse(expected.isEmpty());

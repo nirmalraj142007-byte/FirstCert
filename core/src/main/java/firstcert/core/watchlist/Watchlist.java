@@ -1,10 +1,16 @@
 package firstcert.core.watchlist;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.common.hash.Hashing;
+import com.google.common.hash.HashingOutputStream;
+import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -79,7 +85,13 @@ public final class Watchlist {
 
   /** SHA-256 of the JSON file that {@link #save} writes. */
   public byte[] sha256() {
-    return Hashing.sha256().hashBytes(json()).asBytes();
+    try (HashingOutputStream out =
+        new HashingOutputStream(Hashing.sha256(), OutputStream.nullOutputStream())) {
+      writeJson(out);
+      return out.hash().asBytes();
+    } catch (IOException e) {
+      throw new IllegalStateException("a hash cannot fail", e);
+    }
   }
 
   /** Writes the JSON file. The same watchlist always gives the same bytes. */
@@ -89,52 +101,75 @@ public final class Watchlist {
       if (dir != null) {
         Files.createDirectories(dir);
       }
-      Files.write(json, json());
+      try (OutputStream out = Files.newOutputStream(json)) {
+        writeJson(out);
+      }
     } catch (IOException e) {
       throw new UncheckedIOException("cannot write watchlist " + json, e);
     }
   }
 
   // Written by hand: one brand per line keeps diffs readable, and no value needs escaping.
-  private byte[] json() {
-    StringBuilder out = new StringBuilder(64 * brands.size() + 256);
-    out.append("{\n  \"tranco_list_id\": \"").append(trancoListId);
-    out.append("\",\n  \"tranco_file_sha256\": \"").append(trancoFileSha256);
-    out.append("\",\n  \"brands\": [");
+  // Not in one piece: the file of 200,000 brands has 16 MB.
+  private void writeJson(OutputStream file) throws IOException {
+    OutputStream out = new BufferedOutputStream(file, 1 << 16);
+    write(out, "{\n  \"tranco_list_id\": \"" + trancoListId);
+    write(out, "\",\n  \"tranco_file_sha256\": \"" + trancoFileSha256);
+    write(out, "\",\n  \"brands\": [");
     String separator = "\n";
+    StringBuilder line = new StringBuilder();
     for (Brand b : brands) {
-      out.append(separator).append("    {\"id\": ").append(b.id());
-      out.append(", \"label\": \"").append(b.label());
-      out.append("\", \"tranco_rank\": ").append(b.trancoRank());
-      out.append(", \"tier\": ").append(b.tier()).append('}');
+      line.setLength(0);
+      line.append(separator).append("    {\"id\": ").append(b.id());
+      line.append(", \"label\": \"").append(b.label());
+      line.append("\", \"tranco_rank\": ").append(b.trancoRank());
+      line.append(", \"tier\": ").append(b.tier()).append('}');
+      write(out, line.toString());
       separator = ",\n";
     }
-    return out.append("\n  ]\n}\n").toString().getBytes(StandardCharsets.UTF_8);
+    write(out, "\n  ]\n}\n");
+    out.flush();
+  }
+
+  private static void write(OutputStream out, String s) throws IOException {
+    out.write(s.getBytes(StandardCharsets.UTF_8));
   }
 
   /** Loads a JSON file written by {@link #save}. */
   public static Watchlist load(Path json) {
-    JsonNode root = parse(json);
-    JsonNode array = root.path("brands");
-    check(array.isArray(), "no brands array");
+    ObjectMapper mapper = new ObjectMapper();
+    ObjectNode rest = mapper.createObjectNode();
     List<Brand> brands = new ArrayList<>();
-    for (JsonNode b : array) {
-      brands.add(
-          new Brand(
-              integer(b, "id"), text(b, "label"), integer(b, "tranco_rank"), integer(b, "tier")));
-    }
-    return new Watchlist(brands, text(root, "tranco_list_id"), text(root, "tranco_file_sha256"));
-  }
-
-  private static JsonNode parse(Path json) {
-    try {
-      return new ObjectMapper().readTree(Files.readAllBytes(json));
+    boolean array = false;
+    // One brand at a time: the tree of 200,000 brands would need more memory than an index.
+    try (JsonParser in = mapper.createParser(json.toFile())) {
+      if (in.nextToken() == JsonToken.START_OBJECT) {
+        while (in.nextToken() == JsonToken.FIELD_NAME) {
+          String field = in.currentName();
+          if (in.nextToken() != JsonToken.START_ARRAY || !field.equals("brands")) {
+            rest.set(field, mapper.readTree(in));
+            continue;
+          }
+          array = true;
+          while (in.nextToken() != JsonToken.END_ARRAY) {
+            JsonNode b = mapper.readTree(in);
+            brands.add(
+                new Brand(
+                    integer(b, "id"),
+                    text(b, "label"),
+                    integer(b, "tranco_rank"),
+                    integer(b, "tier")));
+          }
+        }
+      }
     } catch (JsonProcessingException e) {
       throw new WatchlistException(
           WatchlistException.Reason.MALFORMED_WATCHLIST, json + ": " + e.getOriginalMessage());
     } catch (IOException e) {
       throw new UncheckedIOException("cannot read watchlist " + json, e);
     }
+    check(array, "no brands array");
+    return new Watchlist(brands, text(rest, "tranco_list_id"), text(rest, "tranco_file_sha256"));
   }
 
   private static String text(JsonNode node, String field) {

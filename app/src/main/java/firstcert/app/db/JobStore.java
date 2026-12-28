@@ -34,9 +34,11 @@ public final class JobStore {
    * What a job ran with.
    *
    * @param indexSha SHA-256 of the index file, or null if the index was built in memory
+   * @param scorerSha SHA-256 of the scorer's configuration and keywords
    */
   @SuppressWarnings("ArrayRecordComponent") // never compared
-  public record Provenance(Watchlist watchlist, byte @Nullable [] indexSha, RunInfo run) {}
+  public record Provenance(
+      Watchlist watchlist, byte @Nullable [] indexSha, byte[] scorerSha, RunInfo run) {}
 
   /** A replay job of one range. */
   public record ReplayJob(long jobId, boolean finished) {}
@@ -105,14 +107,15 @@ public final class JobStore {
       try (PreparedStatement s =
           c.prepareStatement(
               """
-              INSERT INTO jobs (kind, watchlist_sha, index_sha, git_sha, env)
-              VALUES (?, ?, ?, ?, ?) RETURNING job_id
+              INSERT INTO jobs (kind, watchlist_sha, index_sha, scorer_sha, git_sha, env)
+              VALUES (?, ?, ?, ?, ?, ?) RETURNING job_id
               """)) {
         s.setString(1, kind.name().toLowerCase(Locale.ROOT));
         s.setBytes(2, watchlistSha);
         s.setBytes(3, p.indexSha());
-        s.setString(4, p.run().gitSha());
-        s.setString(5, p.run().env());
+        s.setBytes(4, p.scorerSha());
+        s.setString(5, p.run().gitSha());
+        s.setString(6, p.run().env());
         try (ResultSet r = s.executeQuery()) {
           r.next();
           return r.getLong(1);
@@ -154,26 +157,28 @@ public final class JobStore {
   }
 
   /**
-   * The local replay job that covers exactly this range of the log with this watchlist: a finished
-   * one if there is any, else the newest.
+   * The local replay job that covers exactly this range of the log with this watchlist and scorer
+   * configuration: a finished one if there is any, else the newest. The index file and the version
+   * of FirstCert are not compared.
    */
-  public Optional<ReplayJob> findReplay(Watchlist w, short logId, long startIdx, long endIdx) {
-    byte[] watchlistSha = w.sha256();
+  public Optional<ReplayJob> findReplay(Provenance p, short logId, long startIdx, long endIdx) {
+    byte[] watchlistSha = p.watchlist().sha256();
     return db.transaction(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """
               SELECT j.job_id, j.finished_at IS NOT NULL
               FROM jobs j JOIN work_units u ON u.job_id = j.job_id
-              WHERE j.kind = 'replay' AND j.watchlist_sha = ? AND u.owner = ?
-                AND u.log_id = ? AND u.start_idx = ? AND u.end_idx = ?
+              WHERE j.kind = 'replay' AND j.watchlist_sha = ? AND j.scorer_sha = ?
+                AND u.owner = ? AND u.log_id = ? AND u.start_idx = ? AND u.end_idx = ?
               ORDER BY 2 DESC, 1 DESC LIMIT 1
               """)) {
         s.setBytes(1, watchlistSha);
-        s.setString(2, LOCAL_OWNER);
-        s.setShort(3, logId);
-        s.setLong(4, startIdx);
-        s.setLong(5, endIdx);
+        s.setBytes(2, p.scorerSha());
+        s.setString(3, LOCAL_OWNER);
+        s.setShort(4, logId);
+        s.setLong(5, startIdx);
+        s.setLong(6, endIdx);
         try (ResultSet r = s.executeQuery()) {
           return r.next()
               ? Optional.of(new ReplayJob(r.getLong(1), r.getBoolean(2)))

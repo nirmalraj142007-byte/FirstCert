@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import firstcert.app.db.DbException;
 import firstcert.app.db.FencedCommitException;
+import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.db.JobStore.ReplayJob;
 import firstcert.app.db.WorkUnit;
 import firstcert.app.pipeline.PipelineException.Reason;
@@ -20,6 +21,7 @@ import firstcert.core.match.MatchType;
 import firstcert.core.normalize.Normalized;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.normalize.Normalizer;
+import firstcert.core.watchlist.Watchlist;
 import firstcert.ct.FileTileSource;
 import firstcert.ct.MalformedEntryException;
 import firstcert.ct.TileClient;
@@ -45,8 +47,10 @@ import org.junit.jupiter.api.io.TempDir;
 class JdbcSinkIT {
   private static final long START = FROM * 256;
   private static final long END = TO * 256;
+  private static final double FLOOR = 0.1;
 
-  private final Pipeline pipeline = new Pipeline(PipelineFixtures.INDEX, 8, 4);
+  private final Pipeline pipeline =
+      new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 8, 4);
   private final UnitRunner runner = new UnitRunner(pipeline, TestDb.DB);
   private final long job = TestDb.newJob();
 
@@ -59,6 +63,7 @@ class JdbcSinkIT {
     pipeline.run(TILE_FILES, LOG, FROM, TO, all);
     long distinct =
         all.alerts.stream()
+            .filter(a -> a.score() >= FLOOR)
             .map(a -> List.of(ByteBuffer.wrap(a.leafHash()), a.match().brandId()))
             .distinct()
             .count();
@@ -79,30 +84,39 @@ class JdbcSinkIT {
             JOIN brands b ON b.watchlist_sha = j.watchlist_sha AND b.brand_id = a.brand_id
             WHERE a.job_id = ? AND a.epoch = 0 AND a.committed_by = 'local' AND a.detector = 0
               AND a.ct_day = (a.ct_time AT TIME ZONE 'UTC')::date
-              AND a.match_type = CASE
-                WHEN substr(coalesce(a.skeleton, a.name), a.span_start + 1,
-                            a.span_end - a.span_start) = b.label THEN 1 ELSE 2 END
+              AND a.score >= 0.1 AND a.match_type BETWEEN 1 AND 3
+              AND (a.match_type = 1) = (b.label = substr(
+                    coalesce(a.skeleton, a.name), a.span_start + 1, a.span_end - a.span_start))
             """,
             job));
   }
 
   @Test
-  void aFinishedReplayIsFoundAgainByRangeAndWatchlist() {
-    var watchlist = TestDb.PROVENANCE.watchlist();
+  void aFinishedReplayIsFoundAgainByRangeWatchlistAndScorer() {
+    Provenance same = TestDb.PROVENANCE;
     short log = TestDb.STORE.logId(LOG);
     // A range that no other test replays.
     long start = START + 256;
     WorkUnit unit = TestDb.STORE.openUnit(job, log, start, END);
     assertEquals(
-        Optional.of(new ReplayJob(job, false)),
-        TestDb.STORE.findReplay(watchlist, log, start, END));
+        Optional.of(new ReplayJob(job, false)), TestDb.STORE.findReplay(same, log, start, END));
 
     runner.run(TILE_FILES, LOG, unit);
     TestDb.STORE.finishJob(job);
     TestDb.unit(TestDb.newJob(), FROM + 1, TO); // a newer one that did not finish
     assertEquals(
-        Optional.of(new ReplayJob(job, true)), TestDb.STORE.findReplay(watchlist, log, start, END));
-    assertEquals(Optional.empty(), TestDb.STORE.findReplay(watchlist, log, start, END + 256));
+        Optional.of(new ReplayJob(job, true)), TestDb.STORE.findReplay(same, log, start, END));
+    assertEquals(Optional.empty(), TestDb.STORE.findReplay(same, log, start, END + 256));
+
+    Provenance otherScorer = new Provenance(same.watchlist(), null, new byte[32], same.run());
+    assertEquals(Optional.empty(), TestDb.STORE.findReplay(otherScorer, log, start, END));
+    Watchlist w = same.watchlist();
+    Watchlist fewer = new Watchlist(w.brands().subList(0, 9), "TEST", w.trancoFileSha256());
+    Provenance otherWatchlist = new Provenance(fewer, null, same.scorerSha(), same.run());
+    assertEquals(Optional.empty(), TestDb.STORE.findReplay(otherWatchlist, log, start, END));
+    // Jobs from before alerts were scored: this one and the unfinished one.
+    TestDb.execute("UPDATE jobs SET scorer_sha = NULL WHERE job_id >= " + job);
+    assertEquals(Optional.empty(), TestDb.STORE.findReplay(same, log, start, END));
   }
 
   @Test
@@ -134,7 +148,7 @@ class JdbcSinkIT {
 
   @Test
   void theStoredAlertsDoNotDependOnTiming() {
-    new UnitRunner(new Pipeline(PipelineFixtures.INDEX, 1, 1), TestDb.DB)
+    new UnitRunner(new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 1, 1), TestDb.DB)
         .run(TILE_FILES, LOG, TestDb.unit(job, FROM, TO));
     for (int i = 0; i < 5; i++) {
       long other = TestDb.newJob();
@@ -147,7 +161,7 @@ class JdbcSinkIT {
   void aCommitWithAnotherEpochIsFenced() {
     WorkUnit unit = TestDb.unit(job, FROM, TO);
     WorkUnit other = withEpoch(unit, 1);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, other);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, other, FLOOR);
     assertThrows(
         FencedCommitException.class,
         () -> sink.commit(START, START + 1024, List.of(alert("paypal-a.com", 1)), List.of()));
@@ -166,7 +180,7 @@ class JdbcSinkIT {
   @Test
   void aCommitFromOldProgressIsFenced() {
     WorkUnit unit = TestDb.unit(job, FROM, TO);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit, FLOOR);
     sink.commit(START, START + 1024, List.of(alert("paypal-a.com", 1)), List.of());
     assertThrows(
         FencedCommitException.class,
@@ -179,7 +193,7 @@ class JdbcSinkIT {
   @Test
   void aFailedInsertChangesNeitherProgressNorAlerts() {
     WorkUnit unit = TestDb.unit(job, FROM, TO);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit, FLOOR);
     sink.commit(START, START + 1024, List.of(alert("paypal-first.com", 1)), List.of());
     TestDb.execute(
         "ALTER TABLE alerts ADD CONSTRAINT refused CHECK (name <> 'paypal-refused.com')");
@@ -252,7 +266,7 @@ class JdbcSinkIT {
     for (int i = 0; i < 24; i++) {
       Collections.shuffle(alerts);
       long j = TestDb.newJob();
-      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO))
+      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO), FLOOR)
           .commit(START, START + 1024, alerts, List.of());
       assertEquals(
           List.of("paypal-a.example.com 0 6"),
@@ -273,7 +287,7 @@ class JdbcSinkIT {
             List.of(near, far),
             List.of(far, near))) {
       long j = TestDb.newJob();
-      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO))
+      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO), FLOOR)
           .commit(START, START + 1024, alerts, List.of());
       assertEquals(
           List.of(alerts.contains(exact) ? exact.name() + " 1" : near.name() + " 2"),
@@ -291,7 +305,39 @@ class JdbcSinkIT {
         a.name(),
         a.skeleton(),
         a.registrable(),
-        new Match(3, label, 0, 5, MatchType.TYPO, distance));
+        new Match(3, label, 0, 5, MatchType.TYPO, distance),
+        a.score());
+  }
+
+  /** Whatever its kind, and only if it reaches the floor. */
+  @Test
+  void theHighestScoreOfACertificateIsKeptIfItReachesTheFloor() {
+    AlertCandidate exact = withScore(alert("a-paypal.example.com", 1), 0.4);
+    AlertCandidate typo = withScore(typo("b-paypa1.example.com", 0, 1), 0.6);
+    AlertCandidate atTheFloor = withScore(alert("c-paypal.example.com", 2), FLOOR);
+    AlertCandidate below = withScore(alert("d-paypal.example.com", 3), 0.0999);
+    for (List<AlertCandidate> alerts :
+        List.of(List.of(exact, typo, atTheFloor, below), List.of(below, atTheFloor, typo, exact))) {
+      long j = TestDb.newJob();
+      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO), FLOOR)
+          .commit(START, START + 1024, alerts, List.of());
+      assertEquals(
+          List.of("b-paypa1.example.com 0.6", "c-paypal.example.com 0.1"),
+          TestDb.query("SELECT name, score FROM alerts WHERE job_id = ? ORDER BY name", j));
+    }
+  }
+
+  private static AlertCandidate withScore(AlertCandidate a, double score) {
+    return new AlertCandidate(
+        a.log(),
+        a.entryIndex(),
+        a.leafHash(),
+        a.ctTimeMillis(),
+        a.name(),
+        a.skeleton(),
+        a.registrable(),
+        a.match(),
+        score);
   }
 
   @Test
@@ -308,8 +354,8 @@ class JdbcSinkIT {
             .orElseThrow();
     AlertCandidate a =
         new AlertCandidate(
-            LOG.name(), START, new byte[] {1}, 0, n.ascii(), n.skeleton(), n.registrable(), m);
-    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO))
+            LOG.name(), START, new byte[] {1}, 0, n.ascii(), n.skeleton(), n.registrable(), m, 1);
+    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO), FLOOR)
         .commit(START, START + 1024, List.of(a, alert("paypal-a.com", 2)), List.of());
     assertEquals(
         List.of(n.ascii() + " www.my-xn.paypal-login.com paypal", "paypal-a.com null paypal"),
@@ -329,9 +375,10 @@ class JdbcSinkIT {
     for (long millis : new long[] {Long.MIN_VALUE, -1, 0, Long.MAX_VALUE}) {
       Match m = new Match(0, 0, 0, 1, MatchType.EXACT, 0);
       byte[] leaf = {(byte) alerts.size()};
-      alerts.add(new AlertCandidate(LOG.name(), START, leaf, millis, "a.com", "a.com", "a.com", m));
+      alerts.add(
+          new AlertCandidate(LOG.name(), START, leaf, millis, "a.com", "a.com", "a.com", m, 1));
     }
-    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO))
+    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO), FLOOR)
         .commit(START, START + 1024, alerts, List.of());
     assertEquals(
         List.of("null", "null", "1970-01-01", "null"),
@@ -366,7 +413,7 @@ class JdbcSinkIT {
   @Test
   void theDetailOfARejectedEntryIsMadeStorable() {
     String emoji = "\uD83D\uDE00";
-    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO))
+    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO), FLOOR)
         .commit(
             START,
             START + 1024,
@@ -444,7 +491,8 @@ class JdbcSinkIT {
         name,
         name,
         "example.com",
-        new Match(3, label, start, start + 6, MatchType.EXACT, 0));
+        new Match(3, label, start, start + 6, MatchType.EXACT, 0),
+        0.5);
   }
 
   private static Rejected rejected(long index, int count, String detail) {

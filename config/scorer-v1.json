@@ -1,0 +1,16 @@
+{
+  "typeWeights": {
+    "EXACT_IN_LONGER_REGISTRABLE_LABEL": 1.0,
+    "EXACT_IN_SUBDOMAIN": 0.8,
+    "TYPO_D1": 0.9,
+    "TYPO_D2": 0.6,
+    "APPROX": 0.75
+  },
+  "rankOffset": 9,
+  "insideWordFactor": 0.6,
+  "keywordBonus": 0.3,
+  "keywordsFile": "keywords.txt",
+  "hyphenBonus": 0.05,
+  "maxHyphens": 3,
+  "scoreFloor": 0.1
+}

@@ -19,7 +19,7 @@ public final class AlertQueries {
    * One stored alert.
    *
    * @param spanStart offset into {@code skeleton}, or into {@code name} when that is null
-   * @param score null until alerts are scored
+   * @param score null in jobs from before alerts were scored
    */
   @SuppressWarnings("ArrayRecordComponent") // never compared
   public record AlertRow(

@@ -6,15 +6,16 @@ import firstcert.core.normalize.NormalizedName;
 import firstcert.core.watchlist.Brand;
 import firstcert.core.watchlist.Watchlist;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
 /**
  * The reference answer for the brand index: compares every brand with every position of every
- * label, and with every token of the registrable label. Slow on purpose, so that it is obviously
- * correct, and without a limit on the work per name. It shares no search code with the index, nor
- * the edit distance.
+ * label, with every token of the registrable label and with every part of every label. Slow on
+ * purpose, so that it is obviously correct, and without a limit on the work per name. It shares no
+ * search code with the index, nor the edit distance.
  */
 public final class BruteForceOracle {
   private final Predicate<String> trancoDomain;
@@ -38,12 +39,13 @@ public final class BruteForceOracle {
    * the whole label and, if it has hyphens, the parts between them, each only with 5 to 26
    * characters. k is 1 for brands shorter than 10 characters and 2 for the others.
    *
-   * @throws UnsupportedOperationException for APPROX
+   * <p>APPROX, last: in each skeleton label left of the public suffix, every brand of 6 to 24
+   * characters that is exactly one edit from a part of the label shorter than the label, unless the
+   * brand is EXACT or TYPO in that label (whatever {@code types} says). One match per label and
+   * brand: a part as long as the brand is preferred, then one longer, then one shorter, then the
+   * leftmost. Ordered by label and brand.
    */
   public List<Match> match(NormalizedName n, Watchlist w, Set<MatchType> types) {
-    if (types.contains(MatchType.APPROX)) {
-      throw new UnsupportedOperationException("APPROX is not implemented yet");
-    }
     if (trancoDomain.test(n.registrable())) {
       return List.of();
     }
@@ -57,18 +59,57 @@ public final class BruteForceOracle {
         addExact(labels[i], i, w, found);
       }
     }
-    if (types.contains(MatchType.TYPO)) {
+    List<Match> typos = new ArrayList<>();
+    if (types.contains(MatchType.TYPO) || types.contains(MatchType.APPROX)) {
       String label = labels[registrable];
-      addTypos(label, registrable, 0, w, found);
+      addTypos(label, registrable, 0, w, typos);
       if (label.contains("-")) {
         int start = 0;
         for (String part : label.split("-", -1)) {
-          addTypos(part, registrable, start, w, found);
+          addTypos(part, registrable, start, w, typos);
           start += part.length() + 1;
         }
       }
     }
+    if (types.contains(MatchType.TYPO)) {
+      found.addAll(typos);
+    }
+    if (types.contains(MatchType.APPROX)) {
+      for (int i = 0; i <= registrable; i++) {
+        Set<Integer> typoBrands = new HashSet<>();
+        for (Match m : typos) {
+          if (m.labelIndex() == i) {
+            typoBrands.add(m.brandId());
+          }
+        }
+        for (Brand b : w.brands()) {
+          int length = b.label().length();
+          if (length >= 6
+              && length <= 24
+              && !labels[i].contains(b.label())
+              && !typoBrands.contains(b.id())) {
+            addApprox(labels[i], i, b, found);
+          }
+        }
+      }
+    }
     return List.copyOf(found);
+  }
+
+  /** Adds the first part of the label that is one edit from the brand, best length first. */
+  private static void addApprox(String label, int labelIndex, Brand b, List<Match> found) {
+    int brandLength = b.label().length();
+    for (int length : new int[] {brandLength, brandLength + 1, brandLength - 1}) {
+      if (length >= label.length()) {
+        continue;
+      }
+      for (int start = 0; start + length <= label.length(); start++) {
+        if (distance(label.substring(start, start + length), b.label()) == 1) {
+          found.add(new Match(b.id(), labelIndex, start, start + length, MatchType.APPROX, 1));
+          return;
+        }
+      }
+    }
   }
 
   private static void addExact(String label, int labelIndex, Watchlist w, List<Match> found) {

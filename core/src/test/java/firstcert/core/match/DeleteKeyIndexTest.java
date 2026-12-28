@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
+/** The typo search; {@link ApproxContainmentTest} has the approximate one. */
 class DeleteKeyIndexTest {
   private static final int PAYPAL = 0;
   private static final int GOOGLE = 1;
@@ -120,7 +121,7 @@ class DeleteKeyIndexTest {
     // One ae ligature is two skeleton characters, so these labels have 90.
     String padding = String.join(".", Collections.nCopies(3, "\u00e6".repeat(45)));
     assertEquals(List.of(typo(PAYPAL, 3, 0, 6, 1)), wide.match(name(padding + ".paypa1.com")));
-    assertEquals(1, wide.probeCapOverflows());
+    assertEquals(1, wide.probeOverflows());
   }
 
   @Test
@@ -193,7 +194,7 @@ class DeleteKeyIndexTest {
       if (normalizer.normalize("my-" + swapped + "x.top") instanceof Normalized(var n)) {
         Set<Match> expected =
             new HashSet<>(oracle.match(n, v0.watchlist(), Set.of(MatchType.EXACT, MatchType.TYPO)));
-        assertEquals(expected, new HashSet<>(v0.match(n)), n.skeleton());
+        assertEquals(expected, new HashSet<>(v0.matchExactAndTypo(n)), n.skeleton());
         typos += (int) expected.stream().filter(m -> m.type() == MatchType.TYPO).count();
       }
     }
@@ -201,7 +202,7 @@ class DeleteKeyIndexTest {
   }
 
   private List<Match> match(String raw) {
-    return index.match(name(raw));
+    return index.matchExactAndTypo(name(raw));
   }
 
   private NormalizedName name(String raw) {

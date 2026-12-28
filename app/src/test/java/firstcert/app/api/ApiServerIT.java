@@ -3,6 +3,7 @@ package firstcert.app.api;
 import static firstcert.app.pipeline.PipelineFixtures.FROM;
 import static firstcert.app.pipeline.PipelineFixtures.INDEX;
 import static firstcert.app.pipeline.PipelineFixtures.LOG;
+import static firstcert.app.pipeline.PipelineFixtures.SCORER;
 import static firstcert.app.pipeline.PipelineFixtures.TILE_FILES;
 import static firstcert.app.pipeline.PipelineFixtures.TO;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -85,7 +86,7 @@ class ApiServerIT {
 
   private static long replay() {
     long id = TestDb.newJob();
-    new UnitRunner(new Pipeline(INDEX, 8, 4), TestDb.DB)
+    new UnitRunner(new Pipeline(INDEX, SCORER, 8, 4), TestDb.DB)
         .run(TILE_FILES, LOG, TestDb.unit(id, FROM, TO));
     return id;
   }
@@ -156,7 +157,8 @@ class ApiServerIT {
         TestDb.number(
             "SELECT count(*) FROM alerts WHERE job_id = ? AND ct_day = ?::date", job, day);
     assertEquals(Math.min(200, stored), items.size());
-    long previous = 0;
+    double previousScore = Double.MAX_VALUE;
+    long previousId = 0;
     Set<String> types = new HashSet<>();
     for (JsonNode a : items) {
       List<String> fields = new ArrayList<>();
@@ -176,10 +178,13 @@ class ApiServerIT {
               "span",
               "score"),
           fields);
-      // All scores are NULL, so the order is that of the ids.
-      assertTrue(a.get("id").asLong() > previous);
-      previous = a.get("id").asLong();
-      assertTrue(a.get("score").isNull());
+      // The highest score first, then the lowest id.
+      double score = a.get("score").asDouble();
+      long id = a.get("id").asLong();
+      assertTrue(score < previousScore || (score == previousScore && id > previousId));
+      assertTrue(score >= SCORER.config().scoreFloor());
+      previousScore = score;
+      previousId = id;
       assertEquals("sycamore2027h1", a.get("log").asText());
       String type = a.get("match_type").asText();
       types.add(type);
@@ -194,7 +199,7 @@ class ApiServerIT {
         assertNotEquals(a.get("brand").asText(), span);
       }
     }
-    assertEquals(Set.of("EXACT", "TYPO"), types);
+    assertTrue(types.containsAll(Set.of("EXACT", "TYPO")), types.toString());
   }
 
   @Test

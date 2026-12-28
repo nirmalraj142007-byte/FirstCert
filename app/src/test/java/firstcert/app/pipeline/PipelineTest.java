@@ -55,7 +55,8 @@ class PipelineTest {
   private static final long MANY_TILES = 1_000_000_000L;
   private static final Duration LIMIT = Duration.ofSeconds(5);
 
-  private final Pipeline pipeline = new Pipeline(PipelineFixtures.INDEX, FETCHES, WORKERS);
+  private final Pipeline pipeline =
+      new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, FETCHES, WORKERS);
 
   @Test
   void alertsOfTheFixtureTilesEqualTheOracle() {
@@ -68,7 +69,22 @@ class PipelineTest {
     Set<List<Object>> actual = new HashSet<>();
     sink.alerts.forEach(a -> actual.add(List.of(a.entryIndex(), a.name(), a.match())));
     assertEquals(sink.alerts.size(), actual.size(), "duplicate alerts");
+    // APPROX would take the oracle an hour; ApproxContainmentTest compares it on a sample.
+    assertTrue(actual.removeIf(a -> ((Match) a.get(2)).type() == MatchType.APPROX));
     assertEquals(oracleAlerts(), actual);
+  }
+
+  @Test
+  void everyAlertHasTheScoreOfItsMatch() {
+    CollectingSink sink = new CollectingSink();
+    runFixtures(sink);
+    Normalizer normalizer = new Normalizer();
+    for (AlertCandidate a : sink.alerts) {
+      NormalizedName n =
+          assertInstanceOf(Normalized.class, normalizer.normalize(a.name()), a.name()).name();
+      assertEquals(
+          PipelineFixtures.SCORER.scores(n, List.of(a.match()))[0], a.score(), a.toString());
+    }
   }
 
   private static Set<List<Object>> oracleAlerts() {
@@ -176,6 +192,7 @@ class PipelineTest {
   private EntryProcessor processor() {
     return new EntryProcessor(
         PipelineFixtures.INDEX,
+        PipelineFixtures.SCORER,
         new Normalizer(),
         1,
         new ArrayBlockingQueue<>(1),

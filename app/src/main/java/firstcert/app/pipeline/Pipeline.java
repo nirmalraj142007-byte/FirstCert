@@ -3,6 +3,7 @@ package firstcert.app.pipeline;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.normalize.Normalizer;
+import firstcert.core.score.Scorer;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
@@ -39,6 +40,7 @@ public final class Pipeline {
   private static final Logger LOG = LoggerFactory.getLogger(Pipeline.class);
 
   private final BrandIndex index;
+  private final Scorer scorer;
   private final int maxFetchPerLog;
   private final int threads;
   private final Normalizer normalizer = new Normalizer();
@@ -46,14 +48,16 @@ public final class Pipeline {
   private final LongAccumulator maxQueueSize = new LongAccumulator(Math::max, 0);
 
   /**
+   * @param scorer made for the watchlist of the index
    * @param maxFetchPerLog tiles of one log that are fetched at the same time
    * @param threads parsing and matching threads, normally one per core
    */
-  public Pipeline(BrandIndex index, int maxFetchPerLog, int threads) {
+  public Pipeline(BrandIndex index, Scorer scorer, int maxFetchPerLog, int threads) {
     if (maxFetchPerLog < 1 || threads < 1) {
       throw new IllegalArgumentException("maxFetchPerLog and threads must be at least 1");
     }
     this.index = index;
+    this.scorer = scorer;
     this.maxFetchPerLog = maxFetchPerLog;
     this.threads = threads;
   }
@@ -76,6 +80,7 @@ public final class Pipeline {
     EntryProcessor processor =
         new EntryProcessor(
             index,
+            scorer,
             normalizer,
             threads,
             queue,
@@ -121,6 +126,11 @@ public final class Pipeline {
         processor.rejected.sum(),
         processor.alerts.sum(),
         TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+  }
+
+  /** Alerts with a lower score are not worth storing. */
+  double scoreFloor() {
+    return scorer.config().scoreFloor();
   }
 
   /** Waits for the threads, but not forever: a sink or source may ignore the interrupt. */

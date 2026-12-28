@@ -1,6 +1,8 @@
 package firstcert.app.pipeline;
 
 import firstcert.core.match.BrandIndex;
+import firstcert.core.score.Scorer;
+import firstcert.core.score.ScorerConfig;
 import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
 import firstcert.ct.FileTileSource;
@@ -25,6 +27,8 @@ public final class PipelineFixtures {
 
   public static final LogInfo LOG = LogList.byName(logList(), "sycamore2027h1");
   public static final BrandIndex INDEX = index();
+  public static final Scorer SCORER =
+      new Scorer(ScorerConfig.load(Path.of("../config/scorer-v1.json")), INDEX.watchlist());
   public static final TileSource TILE_FILES = new FileTileSource(ROOT);
 
   /** Any number of real tiles: tile n is one of the five saved ones. */
@@ -56,7 +60,8 @@ public final class PipelineFixtures {
         Long.toString(a.ctTimeMillis()),
         a.name(),
         a.registrable(),
-        a.match().toString());
+        a.match().toString(),
+        Double.toString(a.score()));
   }
 
   private static BrandIndex index() {

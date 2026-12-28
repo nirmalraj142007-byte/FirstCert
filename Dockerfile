@@ -32,9 +32,11 @@ RUN --mount=type=tmpfs,target=/var/lib/apt/lists \
 WORKDIR /opt/firstcert
 COPY --from=build /src/app/build/install/firstcert ./
 COPY --from=web /web/dist ./web
-# What replay --source fixtures and api read: the log list, watchlist, Tranco list and saved tiles.
+# What replay --source fixtures and api read: the log list, watchlist, scorer configuration,
+# Tranco list and saved tiles.
 COPY data/ct/log_list.json data/ct/
 COPY data/watchlist/watchlist-v0.json data/watchlist/
+COPY config/ config/
 COPY data/tranco/ data/tranco/
 COPY ct/src/test/resources/tiles/ ct/src/test/resources/tiles/
 ARG GIT_SHA=""

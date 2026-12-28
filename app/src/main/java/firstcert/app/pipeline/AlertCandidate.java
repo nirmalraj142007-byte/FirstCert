@@ -11,6 +11,7 @@ import java.util.Comparator;
  * @param name the name in lowercase punycode, without a wildcard label
  * @param skeleton what the name looks like; the match positions refer to its labels
  * @param registrable the registrable domain of the name
+ * @param score from {@link firstcert.core.score.Scorer}, also if it is below the floor
  */
 @SuppressWarnings("ArrayRecordComponent") // equals() compares the leaf hash by identity
 public record AlertCandidate(
@@ -21,7 +22,8 @@ public record AlertCandidate(
     String name,
     String skeleton,
     String registrable,
-    Match match) {
+    Match match,
+    double score) {
 
   /** A total order of the alerts of one log. */
   public static final Comparator<AlertCandidate> ORDER =

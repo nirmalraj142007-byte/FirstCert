@@ -46,7 +46,7 @@ class StdoutSinkTest {
 
   private static AlertCandidate alert(long entry, String name) {
     return new AlertCandidate(
-        "log", entry, new byte[] {1, (byte) 0xAB}, 99, name, name, name, match());
+        "log", entry, new byte[] {1, (byte) 0xAB}, 99, name, name, name, match(), 0.55);
   }
 
   private static TileResult tile(AlertCandidate... alerts) {
@@ -67,7 +67,7 @@ class StdoutSinkTest {
             + name
             + "','type':'EXACT','brand':'"
             + brand
-            + "','label_index':0,'start':2,'end':8,'distance':0}\n")
+            + "','label_index':0,'start':2,'end':8,'distance':0,'score':0.55}\n")
         .replace('\'', '"');
   }
 }

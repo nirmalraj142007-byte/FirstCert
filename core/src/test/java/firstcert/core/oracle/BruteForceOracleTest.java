@@ -2,7 +2,6 @@ package firstcert.core.oracle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import firstcert.core.match.Match;
 import firstcert.core.match.MatchType;
@@ -52,12 +51,45 @@ class BruteForceOracleTest {
   }
 
   @Test
-  void approxIsNotImplemented() {
-    NormalizedName n = name("paypal.com");
-    assertEquals(List.of(), oracle.match(n, BRANDS, Set.of()));
-    assertThrows(
-        UnsupportedOperationException.class,
-        () -> oracle.match(n, BRANDS, Set.of(MatchType.EXACT, MatchType.APPROX)));
+  void approxIsOneEditInsideALongerLabel() {
+    Watchlist w =
+        new Watchlist(
+            List.of(new Brand(0, "paypal", 1, 100), new Brand(1, "apple", 2, 100)),
+            "TEST",
+            "0".repeat(64));
+    assertEquals(List.of(approx(0, 0, 2, 8)), approx("mypaypa1secure.net", w));
+    assertEquals(List.of(approx(0, 0, 2, 9)), approx("mypay-palsecure.net", w));
+    assertEquals(List.of(approx(0, 0, 2, 7)), approx("mypaypa.net", w));
+    assertEquals(
+        List.of(approx(0, 0, 0, 6), approx(0, 1, 2, 8)), approx("paypa1x.mypyapalx.net", w));
+    // As long as the brand first, then one longer, then one shorter; then the leftmost.
+    assertEquals(List.of(approx(0, 0, 10, 16)), approx("xpay-palxxpaypa1x.net", w));
+    assertEquals(List.of(approx(0, 0, 6, 13)), approx("aypalxpay-palx.net", w));
+    assertEquals(List.of(approx(0, 0, 1, 7)), approx("xpaypa1xxpaypa2x.net", w));
+    // Two edits, a brand of five letters, a listed domain, and nothing asked for.
+    assertEquals(List.of(), approx("mypyapa1secure.net", w));
+    assertEquals(List.of(), approx("myapp1ex.net", w));
+    assertEquals(List.of(), approx("mypaypa1x.paypal.com", w));
+    assertEquals(List.of(), oracle.match(name("mypaypa1secure.net"), w, Set.of()));
+  }
+
+  @Test
+  void aBrandThatIsExactOrATypoInTheLabelIsNotApproxThere() {
+    Watchlist w = new Watchlist(List.of(new Brand(0, "paypal", 1, 100)), "TEST", "0".repeat(64));
+    assertEquals(List.of(), approx("xpaypalsecure.net", w));
+    assertEquals(List.of(), approx("paypal-xpaypa1x.net", w));
+    assertEquals(List.of(), approx("paypa1-secure.net", w));
+    // Typos are searched in the registrable label only.
+    assertEquals(List.of(approx(0, 0, 0, 6)), approx("paypa1-secure.example.net", w));
+    assertEquals(List.of(approx(0, 0, 0, 5)), approx("paypa1.example.net", w));
+  }
+
+  private List<Match> approx(String raw, Watchlist w) {
+    return oracle.match(name(raw), w, Set.of(MatchType.APPROX));
+  }
+
+  private static Match approx(int brand, int label, int start, int end) {
+    return new Match(brand, label, start, end, MatchType.APPROX, 1);
   }
 
   @Test

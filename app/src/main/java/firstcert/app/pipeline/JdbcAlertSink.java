@@ -46,7 +46,9 @@ public final class JdbcAlertSink implements AlertSink {
 
   /** Which alert of a certificate and brand is kept; must not depend on thread timing. */
   private static final Comparator<AlertCandidate> PREFERENCE =
-      Comparator.comparing((AlertCandidate a) -> a.match().type())
+      Comparator.comparingDouble(AlertCandidate::score)
+          .reversed()
+          .thenComparing(a -> a.match().type())
           .thenComparingInt(a -> a.match().distance())
           .thenComparingLong(AlertCandidate::entryIndex)
           .thenComparingInt(a -> a.match().labelIndex())
@@ -56,17 +58,20 @@ public final class JdbcAlertSink implements AlertSink {
 
   private final Db db;
   private final WorkUnit unit;
+  private final double scoreFloor;
   private final TileSequencer tiles;
 
   /**
    * @param unit its {@code doneUpto} is where the run must start
+   * @param scoreFloor alerts with a lower score are not stored
    */
-  public JdbcAlertSink(Db db, WorkUnit unit) {
+  public JdbcAlertSink(Db db, WorkUnit unit, double scoreFloor) {
     if (unit.doneUpto() % TileClient.FULL_WIDTH != 0) {
       throw new IllegalArgumentException("done_upto is inside a tile: " + unit);
     }
     this.db = db;
     this.unit = unit;
+    this.scoreFloor = scoreFloor;
     this.tiles =
         new TileSequencer(
             unit.doneUpto() / TileClient.FULL_WIDTH, WINDOW_TILES, COMMIT_TILES, this::commit);
@@ -123,7 +128,9 @@ public final class JdbcAlertSink implements AlertSink {
           throw new FencedCommitException(unit, oldDoneUpto);
         }
       }
-      insertAlerts(c, onePerCertificateAndBrand(alerts));
+      insertAlerts(
+          c,
+          onePerCertificateAndBrand(alerts.stream().filter(a -> a.score() >= scoreFloor).toList()));
       insertRejected(c, rejected);
       return true;
     });
@@ -132,9 +139,9 @@ public final class JdbcAlertSink implements AlertSink {
   private record CertificateAndBrand(ByteBuffer leafHash, int brandId) {}
 
   /**
-   * One certificate can match a brand in several names and ways. Keeps an EXACT match over a TYPO,
-   * then the smallest distance, the lowest label index, the lowest start and the first name in
-   * alphabetical order.
+   * One certificate can match a brand in several names and ways. Keeps the highest score, then
+   * EXACT over TYPO over APPROX, then the smallest distance, the lowest label index, the lowest
+   * start and the first name in alphabetical order.
    */
   static Collection<AlertCandidate> onePerCertificateAndBrand(List<AlertCandidate> alerts) {
     Map<CertificateAndBrand, AlertCandidate> kept = new LinkedHashMap<>();
@@ -155,8 +162,8 @@ public final class JdbcAlertSink implements AlertSink {
             """
             INSERT INTO alerts (job_id, leaf_hash, log_id, entry_idx, ct_time, ct_day, name,
                                 skeleton, registrable, brand_id, match_type, span_start, span_end,
-                                epoch, committed_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                score, epoch, committed_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT DO NOTHING
             """)) {
       for (AlertCandidate a : alerts) {
@@ -174,8 +181,9 @@ public final class JdbcAlertSink implements AlertSink {
         s.setShort(11, MatchCodes.code(a.match().type()));
         s.setShort(12, (short) a.spanStart());
         s.setShort(13, (short) a.spanEnd());
-        s.setLong(14, unit.epoch());
-        s.setString(15, unit.owner());
+        s.setFloat(14, (float) a.score());
+        s.setLong(15, unit.epoch());
+        s.setString(16, unit.owner());
         s.addBatch();
       }
       s.executeBatch();

@@ -44,8 +44,11 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
 `build.gradle.kts`.
 
 - `core/match`: `BrandIndex` = `ContainmentIndex` (EXACT, all labels) + `DeleteKeyIndex` (TYPO, tokens of
-  5-26 characters of the registrable label; k = 1 below 10 brand characters, else 2). A brand inside a token is
-  EXACT, never also a TYPO of it. Oracle, index and `NaiveMatcher` implement this rule separately: change all three.
+  5-26 characters of the registrable label; k = 1 below 10 brand characters, else 2; APPROX, brands of 6-24
+  characters one edit from a part of any label). A brand inside a token is EXACT, never also a TYPO of it; one that
+  is EXACT or TYPO in a label is never APPROX there. Oracle and index (and `NaiveMatcher`, without APPROX) implement
+  these rules separately: change all of them.
+- `core/score`: `Scorer`; every number is in `config/scorer-v1.json`, the keywords in `config/keywords.txt`.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by

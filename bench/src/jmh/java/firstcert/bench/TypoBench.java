@@ -24,9 +24,10 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
 /**
- * Time of the brand index per certificate name on one thread, for exact matches alone and for exact
- * matches plus typos. {@code all} are the names of {@link ContainmentBench}; {@code unlisted}
- * leaves out those of Tranco domains, which end at the first check. Building is not measured.
+ * Time of the brand index per certificate name on one thread, for exact matches alone, with typos,
+ * and with typos and approximate matches. {@code all} are the names of {@link ContainmentBench};
+ * {@code unlisted} leaves out those of Tranco domains, which end at the first check. Building is
+ * not measured.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -45,7 +46,7 @@ public class TypoBench {
   @Param({"10000", "200000"})
   public int brands;
 
-  @Param({"exact", "exact+typo"})
+  @Param({"exact", "exact+typo", "exact+typo+approx"})
   public String paths = "";
 
   private Function<NormalizedName, List<Match>> measured = n -> List.of();
@@ -69,7 +70,8 @@ public class TypoBench {
     measured =
         switch (paths) {
           case "exact" -> index::matchExact;
-          case "exact+typo" -> index::match;
+          case "exact+typo" -> index::matchExactAndTypo;
+          case "exact+typo+approx" -> index::match;
           default -> throw new IllegalArgumentException("unknown paths " + paths);
         };
     int matches = 0;

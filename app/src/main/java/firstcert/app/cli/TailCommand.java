@@ -5,6 +5,7 @@ import firstcert.app.db.Db;
 import firstcert.app.pipeline.LiveTail;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.core.match.BrandIndex;
+import firstcert.core.score.Scorer;
 import firstcert.ct.Checkpoint;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LeafDecoder.DecodedTile;
@@ -61,8 +62,10 @@ final class TailCommand {
     TileClient client = CtSupport.tileClient();
     Config config = Config.fromEnv(System.getenv());
     BrandIndex index = MatchCommand.index(a);
+    Scorer scorer = JobSupport.scorer(a, index);
     Pipeline pipeline =
-        new Pipeline(index, config.maxFetchPerLog(), Runtime.getRuntime().availableProcessors());
+        new Pipeline(
+            index, scorer, config.maxFetchPerLog(), Runtime.getRuntime().availableProcessors());
     try (Db db = Db.open(config, true)) {
       LiveTail.Summary s =
           new LiveTail(
@@ -71,7 +74,7 @@ final class TailCommand {
                   new HttpTileSource(client),
                   client::fetchCheckpoint,
                   log,
-                  JobSupport.provenance(a, index, config))
+                  JobSupport.provenance(a, index, scorer, config))
               .run(Duration.ofMinutes(minutes));
       out.println("job\t" + s.jobId());
       out.println("units\t" + s.units());

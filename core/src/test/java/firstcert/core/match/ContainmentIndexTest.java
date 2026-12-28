@@ -109,9 +109,9 @@ class ContainmentIndexTest {
             > BrandIndex.MAX_PROBES);
     // The registrable label comes first; the far-left paypal is behind the cap.
     assertEquals(List.of(exact(PAYPAL, 4, 0, 6)), wide.match(longName));
-    assertEquals(1, wide.probeCapOverflows());
+    assertEquals(1, wide.probeOverflows());
     wide.match(name("login-paypal.com"));
-    assertEquals(1, wide.probeCapOverflows());
+    assertEquals(1, wide.probeOverflows());
   }
 
   @Test
