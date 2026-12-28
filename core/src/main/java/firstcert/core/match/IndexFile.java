@@ -21,7 +21,7 @@ import java.util.zip.CRC32C;
  * The index on disk. All numbers are big-endian:
  *
  * <pre>
- * "FCIX" | int version = 3 | 32-byte watchlist SHA-256 | long hash base
+ * "FCIX" | int version = 4 | 32-byte watchlist SHA-256 | long hash base
  * sections, each: int byte count | bytes
  *   brand bytes, brand offsets, brand lengths, distinct lengths, table,
  *   brand Tranco ranks, brand tiers, Tranco list id, Tranco file SHA-256,
@@ -38,7 +38,7 @@ import java.util.zip.CRC32C;
 public final class IndexFile {
   private static final int MAGIC = 0x46434958; // "FCIX"
   private static final int END = 0x58494346; // "XICF"
-  private static final int VERSION = 3;
+  private static final int VERSION = 4;
   private static final int SHA_BYTES = 32;
   private static final int HEADER = 4 + 4 + SHA_BYTES + 8;
   private static final int TRAILER = 4;

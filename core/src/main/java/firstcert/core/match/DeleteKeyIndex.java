@@ -27,12 +27,13 @@ public final class DeleteKeyIndex {
   /** The longest brand (24 characters) with two added ones. */
   static final int MAX_TOKEN = 26;
 
+  /** The shortest brand that may be two edits away. */
   private static final int LONG_BRAND = 10;
 
-  /** The shortest token within two edits of a {@link #LONG_BRAND}. */
-  private static final int LONG_TOKEN = LONG_BRAND - 2;
-
   private static final int MAX_KEYS = 1 << 29;
+
+  /** Set in a slot whose low 31 bits are a posting list, not a brand. */
+  private static final int SHARED = 1 << 31;
 
   private static final ThreadLocal<Candidates> CANDIDATES =
       ThreadLocal.withInitial(Candidates::new);
@@ -40,13 +41,16 @@ public final class DeleteKeyIndex {
   final long k0;
   final long k1;
 
-  /** High 32 bits: fingerprint; low 32 bits: key id + 1. An empty slot is 0. */
+  /**
+   * High 32 bits: fingerprint. Low 32 bits: brand id + 1 if one brand gives the key, as nearly
+   * always, otherwise {@link #SHARED} and the number of a posting list. An empty slot is 0.
+   */
   final long[] table;
 
-  /** The brands of key id i are {@code postings[postingStart[i]]} to before the next start. */
+  /** List i is {@code postings[postingStart[i]]} to before the start of list i + 1. */
   final int[] postingStart;
 
-  /** Brand ids, ascending for each key. */
+  /** Brand ids, ascending in each list. */
   final int[] postings;
 
   private final BrandBytes brands;
@@ -103,30 +107,51 @@ public final class DeleteKeyIndex {
     if (distinct > MAX_KEYS) {
       throw new IllegalArgumentException(distinct + " delete-keys are too many for one table");
     }
-    long[] table = new long[BrandBytes.nextPowerOfTwo(2 * distinct)];
+    long[] table = new long[Math.max(1, 2 * distinct)];
 
-    // Count the brands of each key, then fill them in. Two keys with the same fingerprint in the
-    // same place share one id: a search then sees the brands of both.
-    int[] start = new int[distinct + 1];
-    int keys = 0;
-    for (int i = 0; i < size[0]; i++) {
-      int slot = slot(table, hashes[i]);
-      if (table[slot] == 0) {
-        table[slot] = (hashes[i] & 0xFFFFFFFF00000000L) | ++keys;
-      }
-      start[(int) table[slot]]++;
-    }
-    int[] postingStart = Arrays.copyOf(start, keys + 1);
-    Arrays.parallelPrefix(postingStart, Integer::sum);
-    int[] next = Arrays.copyOf(postingStart, keys);
-    int[] postings = new int[size[0]];
+    // Store the brand of each key, and count the brands of the keys that have several. Then fill in
+    // the lists. Two keys with the same fingerprint in the same place count as one key: a search
+    // then sees the brands of both.
+    int[] count = new int[16];
+    int lists = 0;
     int i = 0;
     for (int b = 0; b < n; b++) {
       for (; i < end[b]; i++) {
-        postings[next[(int) table[slot(table, hashes[i])] - 1]++] = b;
+        int slot = slot(table, hashes[i]);
+        int value = (int) table[slot];
+        if (value == 0) {
+          table[slot] = entry(hashes[i], b + 1);
+        } else if (value > 0) {
+          if (lists == count.length) {
+            count = Arrays.copyOf(count, 2 * lists);
+          }
+          count[lists] = 2; // this brand and the one that was in the slot
+          table[slot] = entry(hashes[i], SHARED | lists++);
+        } else {
+          count[value & ~SHARED]++;
+        }
+      }
+    }
+    int[] postingStart = new int[lists + 1];
+    for (int list = 0; list < lists; list++) {
+      postingStart[list + 1] = postingStart[list] + count[list];
+    }
+    int[] next = Arrays.copyOf(postingStart, lists);
+    int[] postings = new int[postingStart[lists]];
+    i = 0;
+    for (int b = 0; b < n; b++) {
+      for (; i < end[b]; i++) {
+        int value = (int) table[slot(table, hashes[i])];
+        if (value < 0) {
+          postings[next[value & ~SHARED]++] = b;
+        }
       }
     }
     return new DeleteKeyIndex(brands, table, postingStart, postings, k0, k1);
+  }
+
+  private static long entry(long hash, int value) {
+    return (hash & 0xFFFFFFFF00000000L) | Integer.toUnsignedLong(value);
   }
 
   /** Edits allowed for a brand of this length. */
@@ -166,20 +191,28 @@ public final class DeleteKeyIndex {
     return Arrays.copyOf(found.ids, found.size);
   }
 
-  /** Number of distinct delete-keys. */
+  /** Number of distinct delete-keys; reads the whole table. */
   int keys() {
-    return postingStart.length - 1;
+    int keys = 0;
+    for (long entry : table) {
+      keys += entry == 0 ? 0 : 1;
+    }
+    return keys;
   }
 
-  double loadFactor() {
-    return (double) keys() / table.length;
+  /** Number of delete-keys that several brands give. */
+  int sharedKeys() {
+    return postingStart.length - 1;
   }
 
   private Candidates collect(byte[] token, ProbeBudget budget) {
     Candidates found = CANDIDATES.get();
     found.clear(token.length);
-    // A token within k edits of a brand reaches the common string with at most k deletions.
-    int k = token.length >= LONG_TOKEN ? 2 : 1;
+    // One deletion is enough for a token under 10 characters. Each edit costs the token at most one
+    // deletion, and a character that only the brand has costs it none. Two edits are allowed only
+    // for a brand of 10 or more; it is longer than the token, so at least one of the two edits is
+    // such a character.
+    int k = token.length >= LONG_BRAND ? 2 : 1;
     forEachDelete(
         token,
         0,
@@ -190,9 +223,12 @@ public final class DeleteKeyIndex {
           if (!budget.take(1)) {
             return false;
           }
-          int id = (int) table[slot(table, hash(sipHash, found.buffer, length))] - 1;
-          if (id >= 0) {
-            found.addAll(postings, postingStart[id], postingStart[id + 1]);
+          int value = (int) table[slot(table, hash(sipHash, found.buffer, length))];
+          if (value > 0) {
+            found.add(value - 1);
+          } else if (value < 0) {
+            int list = value & ~SHARED;
+            found.addAll(postings, postingStart[list], postingStart[list + 1]);
           }
           return true;
         });
@@ -216,11 +252,12 @@ public final class DeleteKeyIndex {
 
   /** The slot that holds the fingerprint of this hash, or the empty one where it belongs. */
   private static int slot(long[] table, long hash) {
-    int mask = table.length - 1;
-    int slot = (int) hash & mask;
+    // Multiply-high maps the low half of the hash to 0 .. table.length - 1. The high half is the
+    // fingerprint: a place taken from it too would make the fingerprint tell fewer keys apart.
+    int slot = (int) (((hash & 0xFFFFFFFFL) * table.length) >>> 32);
     // Ends at the latest at an empty slot: at least half of the table is empty.
     while (table[slot] != 0 && (table[slot] ^ hash) >>> 32 != 0) {
-      slot = (slot + 1) & mask;
+      slot = slot + 1 == table.length ? 0 : slot + 1;
     }
     return slot;
   }
@@ -307,6 +344,13 @@ public final class DeleteKeyIndex {
       if (buffer.length < tokenLength) {
         buffer = new byte[tokenLength];
       }
+    }
+
+    void add(int brand) {
+      if (size == ids.length) {
+        ids = Arrays.copyOf(ids, 2 * size);
+      }
+      ids[size++] = brand;
     }
 
     void addAll(int[] postings, int from, int to) {

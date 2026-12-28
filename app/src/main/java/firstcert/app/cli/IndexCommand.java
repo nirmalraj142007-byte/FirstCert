@@ -49,10 +49,13 @@ final class IndexCommand {
     out.println("index build ms\t" + ms(t2 - t1));
     BrandIndex.Stats s = index.stats();
     out.println("distinct delete-keys\t" + s.deleteKeys());
-    out.println("delete-key postings\t" + s.deletePostings());
+    out.println("shared delete-keys\t" + s.sharedDeleteKeys());
     out.println("delete-key table capacity\t" + s.tableCapacity());
     out.println(String.format(Locale.ROOT, "delete-key load factor\t%.3f", s.loadFactor()));
-    out.println("delete-key index bytes\t" + s.deleteKeyBytes());
+    out.println("containment bytes\t" + s.containmentBytes());
+    out.println("delete-key table bytes\t" + s.deleteTableBytes());
+    out.println("delete-key posting bytes\t" + s.deletePostingBytes());
+    out.println("tranco bytes\t" + s.trancoBytes());
     out.println("index bytes\t" + s.totalBytes());
   }
 

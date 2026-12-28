@@ -11,7 +11,6 @@ import firstcert.core.normalize.Normalizer;
 import firstcert.core.oracle.BruteForceOracle;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -94,7 +93,7 @@ class DeleteKeyIndexTest {
 
   @Test
   void aSearchStopsWhenTheBudgetIsUsedUp() {
-    byte[] token = "paypa1".getBytes(StandardCharsets.US_ASCII);
+    byte[] token = ascii("paypa1");
     List<Integer> found = new ArrayList<>();
     MatchSink sink = (brand, label, start, end, type, distance) -> found.add(brand);
     // The token itself and six deletions.
@@ -125,29 +124,50 @@ class DeleteKeyIndexTest {
   }
 
   @Test
-  void theTableIsAtMostHalfFullAndEveryKeyHasItsBrands() {
-    for (int n : new int[] {0, 1, 2, 3, 9, 100}) {
+  void theTableIsHalfFullAndNotRoundedUp() {
+    for (int n : new int[] {1, 2, 3, 9, 100}) {
       List<String> labels = new ArrayList<>();
       for (int i = 0; i < n; i++) {
         labels.add("brand" + i);
       }
       DeleteKeyIndex d = DeleteKeyIndex.build(TestWatchlists.of(labels), 1, 2);
-      assertEquals(1, Integer.bitCount(d.table.length));
-      assertTrue(d.loadFactor() <= 0.5, "load factor " + d.loadFactor());
-      assertEquals(d.keys(), Arrays.stream(d.table).filter(s -> s != 0).count());
-      assertEquals(d.postings.length, d.postingStart[d.keys()]);
+      assertEquals(2 * d.keys(), d.table.length);
+      assertEquals(d.sharedKeys() + 1, d.postingStart.length);
+      assertEquals(d.postings.length, d.postingStart[d.sharedKeys()]);
     }
+    DeleteKeyIndex none = DeleteKeyIndex.build(TestWatchlists.of(List.of()), 1, 2);
+    assertEquals(0, none.keys());
+    assertEquals(0, none.candidates(ascii("paypal")).length);
+  }
+
+  @Test
+  void aKeyOfOneBrandIsInTheTableAndOnlySharedKeysHavePostings() {
     // paypal and its six deletions, no two of them alike.
     DeleteKeyIndex one = DeleteKeyIndex.build(TestWatchlists.of(List.of("paypal")), 1, 2);
     assertEquals(7, one.keys());
-    assertEquals(16, one.table.length);
+    assertEquals(0, one.sharedKeys());
+    assertEquals(0, one.postings.length);
+    assertArrayEquals(new int[] {0}, one.candidates(ascii("paypa1")));
     // aaaaaaaaaa, nine and eight letters: equal strings count once.
     assertEquals(3, DeleteKeyIndex.build(TestWatchlists.of(List.of("a".repeat(10))), 1, 2).keys());
-    // Without the last character both brands give "brand".
-    DeleteKeyIndex two = DeleteKeyIndex.build(TestWatchlists.of(List.of("brand1", "brand2")), 1, 2);
-    assertEquals(two.postings.length - 1, two.keys());
-    assertArrayEquals(
-        new int[] {0, 1}, two.candidates("brandx".getBytes(StandardCharsets.US_ASCII)));
+    // Without the last character all three brands give "brand".
+    DeleteKeyIndex three =
+        DeleteKeyIndex.build(TestWatchlists.of(List.of("brand1", "brand2", "brand3")), 1, 2);
+    assertEquals(3 * 6 + 1, three.keys());
+    assertEquals(1, three.sharedKeys());
+    assertArrayEquals(new int[] {0, 1, 2}, three.postings);
+    assertArrayEquals(new int[] {0, 1, 2}, three.candidates(ascii("brandx")));
+    assertArrayEquals(new int[] {1}, three.candidates(ascii("bran2")));
+  }
+
+  /** The lengths around the one from which a token needs two deletions. */
+  @Test
+  void shortTokensOfLongBrandsAreFoundWithOneDeletion() {
+    assertEquals(List.of(typo(WELLSFARGO, 0, 0, 8, 2)), match("wellsfar.com")); // two missing
+    assertEquals(List.of(typo(WELLSFARGO, 0, 0, 9, 2)), match("wellsfagr.com")); // swap, missing
+    assertEquals(List.of(typo(WELLSFARGO, 0, 0, 9, 2)), match("wel1sfarg.com"));
+    assertEquals(List.of(typo(WELLSFARGO, 0, 0, 10, 2)), match("wel1sfarqo.com"));
+    assertEquals(List.of(typo(WELLSFARGO, 0, 0, 10, 2)), match("ewllsfarog.com"));
   }
 
   @Test
@@ -186,6 +206,10 @@ class DeleteKeyIndexTest {
 
   private NormalizedName name(String raw) {
     return assertInstanceOf(Normalized.class, normalizer.normalize(raw), raw).name();
+  }
+
+  private static byte[] ascii(String s) {
+    return s.getBytes(StandardCharsets.US_ASCII);
   }
 
   private static Match exact(int brand, int label, int start, int end) {

@@ -63,7 +63,8 @@ class CliTest {
     assertTrue(built.contains("brands\t10000"), built);
     assertTrue(built.contains("distinct delete-keys\t"), built);
     assertTrue(built.contains("delete-key table capacity\t"), built);
-    assertTrue(built.contains("delete-key load factor\t0."), built);
+    assertTrue(built.contains("delete-key load factor\t0.500"), built);
+    assertTrue(built.contains("tranco bytes\t"), built);
     String index = dir.resolve("watchlist-v0.fcix").toString();
     assertTrue(
         match("login-paypal-secure.com", index)

@@ -45,7 +45,7 @@ class DeleteKeyIndexProperties {
             ContainmentIndex.build(w, k0 | 1),
             deleteKeys,
             TrancoFilter.build(TestWatchlists.list(), k0, k1));
-    assertTrue(deleteKeys.loadFactor() <= 0.5);
+    assertTrue(2 * deleteKeys.keys() <= deleteKeys.table.length);
 
     List<Match> expected =
         new BruteForceOracle(d -> false).match(n, w, Set.of(MatchType.EXACT, MatchType.TYPO));

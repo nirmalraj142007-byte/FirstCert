@@ -50,7 +50,7 @@ class IndexFileTest {
 
   @Test
   void olderVersionsAreRejected() throws IOException {
-    for (byte version : new byte[] {1, 2}) {
+    for (byte version : new byte[] {1, 2, 3}) {
       byte[] old = smallFile();
       old[7] = version;
       assertEquals(Reason.BAD_VERSION, reasonFor(old), "version " + version);
@@ -71,7 +71,7 @@ class IndexFileTest {
     IndexFile.write(small, file);
     IndexFile.write(small, file); // replaces
     byte[] bytes = Files.readAllBytes(file);
-    assertArrayEquals(new byte[] {'F', 'C', 'I', 'X', 0, 0, 0, 3}, Arrays.copyOf(bytes, 8));
+    assertArrayEquals(new byte[] {'F', 'C', 'I', 'X', 0, 0, 0, 4}, Arrays.copyOf(bytes, 8));
     assertArrayEquals(small.watchlist().sha256(), Arrays.copyOfRange(bytes, 8, 40));
     try (Stream<Path> files = Files.list(file.resolveSibling(""))) {
       assertEquals(List.of(file), files.toList());

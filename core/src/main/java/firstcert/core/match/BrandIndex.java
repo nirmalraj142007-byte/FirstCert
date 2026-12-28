@@ -147,39 +147,48 @@ public final class BrandIndex {
   }
 
   /**
-   * Size of the index.
+   * Size of the index. The bytes are those of the arrays; the {@link Watchlist} object is extra.
    *
    * @param deleteKeys number of distinct delete-keys
-   * @param deletePostings number of pairs of a delete-key and a brand that gives it
+   * @param sharedDeleteKeys how many of them several brands give
    * @param tableCapacity slots of the delete-key table
-   * @param loadFactor share of the slots in use
-   * @param deleteKeyBytes bytes of the arrays of the delete-key index
-   * @param totalBytes bytes of all index arrays: containment, delete-keys and Tranco fingerprints,
-   *     without the {@link Watchlist} object
+   * @param containmentBytes brand labels and containment table
+   * @param deleteTableBytes the delete-key table
+   * @param deletePostingBytes the brands of shared delete-keys
+   * @param trancoBytes the Tranco fingerprints
    */
   public record Stats(
       int deleteKeys,
-      int deletePostings,
+      int sharedDeleteKeys,
       int tableCapacity,
-      double loadFactor,
-      long deleteKeyBytes,
-      long totalBytes) {}
+      long containmentBytes,
+      long deleteTableBytes,
+      long deletePostingBytes,
+      long trancoBytes) {
+
+    /** Share of the slots of the delete-key table in use. */
+    public double loadFactor() {
+      return (double) deleteKeys / tableCapacity;
+    }
+
+    public long totalBytes() {
+      return containmentBytes + deleteTableBytes + deletePostingBytes + trancoBytes;
+    }
+  }
 
   public Stats stats() {
     DeleteKeyIndex d = deleteKeys;
     ContainmentIndex c = containment;
-    long deleteKeyBytes = 8L * d.table.length + 4L * d.postingStart.length + 4L * d.postings.length;
-    long containmentBytes =
-        c.brandBytes.length
-            + 4L * (c.brandOffset.length + c.brandLength.length + c.distinctLengths.length)
-            + 8L * c.table.length;
     return new Stats(
         d.keys(),
-        d.postings.length,
+        d.sharedKeys(),
         d.table.length,
-        d.loadFactor(),
-        deleteKeyBytes,
-        containmentBytes + deleteKeyBytes + 8L * tranco.fingerprints.length);
+        c.brandBytes.length
+            + 4L * (c.brandOffset.length + c.brandLength.length + c.distinctLengths.length)
+            + 8L * c.table.length,
+        8L * d.table.length,
+        4L * (d.postingStart.length + d.postings.length),
+        8L * tranco.fingerprints.length);
   }
 
   /** Names whose search stopped at the probe cap, so that a match may have been missed. */

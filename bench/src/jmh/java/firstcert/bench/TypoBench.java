@@ -6,6 +6,7 @@ import firstcert.core.normalize.NormalizedName;
 import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.WatchlistBuilder;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -24,7 +25,8 @@ import org.openjdk.jmh.annotations.Warmup;
 
 /**
  * Time of the brand index per certificate name on one thread, for exact matches alone and for exact
- * matches plus typos. The names are those of {@link ContainmentBench}. Building is not measured.
+ * matches plus typos. {@code all} are the names of {@link ContainmentBench}; {@code unlisted}
+ * leaves out those of Tranco domains, which end at the first check. Building is not measured.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -37,6 +39,9 @@ public class TypoBench {
   // JMH runs in the bench module's directory.
   private static final Path TRANCO = Path.of("..", "data", "tranco", TRANCO_ID + ".csv.gz");
 
+  /** Names of {@link FixtureNames#sample} that are not of a Tranco domain. */
+  private static final int UNLISTED = 732;
+
   @Param({"10000", "200000"})
   public int brands;
 
@@ -45,6 +50,7 @@ public class TypoBench {
 
   private Function<NormalizedName, List<Match>> measured = n -> List.of();
   private NormalizedName[] names = {};
+  private NormalizedName[] unlistedNames = {};
 
   @Setup
   public void setup() {
@@ -53,6 +59,13 @@ public class TypoBench {
             WatchlistBuilder.build(TRANCO, TRANCO_ID, brands, WatchlistBuilder.defaultStopwords()),
             TrancoList.read(TRANCO));
     names = FixtureNames.sample().toArray(NormalizedName[]::new);
+    unlistedNames =
+        Arrays.stream(names)
+            .filter(n -> !index.isTrancoDomain(n.registrable()))
+            .toArray(NormalizedName[]::new);
+    if (unlistedNames.length != UNLISTED) {
+      throw new IllegalStateException("set UNLISTED to " + unlistedNames.length);
+    }
     measured =
         switch (paths) {
           case "exact" -> index::matchExact;
@@ -66,10 +79,20 @@ public class TypoBench {
     System.out.printf("# %d matches in %d names, %s%n", matches, names.length, index.stats());
   }
 
-  /** All names once; the result depends on every match. */
   @Benchmark
   @OperationsPerInvocation(FixtureNames.COUNT)
-  public long match() {
+  public long all() {
+    return match(names);
+  }
+
+  @Benchmark
+  @OperationsPerInvocation(UNLISTED)
+  public long unlisted() {
+    return match(unlistedNames);
+  }
+
+  /** The result depends on every match. */
+  private long match(NormalizedName[] names) {
     long checksum = 0;
     for (NormalizedName n : names) {
       for (Match m : measured.apply(n)) {
