@@ -103,6 +103,17 @@ class CliTest {
   }
 
   @Test
+  void sliceNeverReachesIntoTheEvaluationWindow() {
+    List<String> args =
+        List.of("--log", "sycamore2027h1", "--from", "2026-12-31", "--to", "2027-01-01T00:00:01Z");
+    for (String sub : List.of("measure", "fetch")) {
+      List<String> all = new ArrayList<>(List.of(sub));
+      all.addAll(args);
+      assertThrows(Args.UsageException.class, () -> SliceCommand.run(all, System.out));
+    }
+  }
+
+  @Test
   void tailRefusesBadOptions() {
     for (String bad :
         List.of(

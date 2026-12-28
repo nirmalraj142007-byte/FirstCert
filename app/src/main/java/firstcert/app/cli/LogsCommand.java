@@ -35,7 +35,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
-/** {@code logs candidates} and {@code logs growth}. */
+/** {@code logs candidates}, {@code logs growth} and {@code logs range}. */
 final class LogsCommand {
   private static final Logger LOG = LoggerFactory.getLogger(LogsCommand.class);
   private static final ObjectMapper JSON =
@@ -45,12 +45,13 @@ final class LogsCommand {
 
   static void run(List<String> args, PrintStream out) {
     if (args.isEmpty()) {
-      throw new Args.UsageException("logs needs a subcommand: candidates | growth");
+      throw new Args.UsageException("logs needs a subcommand: candidates | growth | range");
     }
     Args a = Args.parse(args.subList(1, args.size()), Set.of());
     switch (args.get(0)) {
       case "candidates" -> candidates(a, out);
       case "growth" -> growth(a, out);
+      case "range" -> range(a, out);
       default -> throw new Args.UsageException("unknown logs subcommand: " + args.get(0));
     }
   }
@@ -74,6 +75,21 @@ final class LogsCommand {
           l.monitoringPrefix());
     }
     out.printf(Locale.ROOT, "%d tiled logs usable at %s%n", logs.size(), at);
+  }
+
+  private static void range(Args a, PrintStream out) {
+    LogInfo log =
+        LogList.byName(
+            CtSupport.loadLogList(a.get("log-list", CtSupport.DEFAULT_LOG_LIST)),
+            a.required("log"));
+    TileClient client = CtSupport.tileClient();
+    CtSupport.EntryRange r = CtSupport.range(client, CtSupport.patientSource(client), log, a);
+    out.println("log\t" + log.name());
+    out.println("first entry\t" + r.from());
+    out.println("end entry (exclusive)\t" + r.to());
+    out.println("entries\t" + (r.to() - r.from()));
+    out.println("first tile\t" + r.firstTile());
+    out.println("end tile (exclusive)\t" + r.endTile());
   }
 
   /** Per-log running totals for the summary. */

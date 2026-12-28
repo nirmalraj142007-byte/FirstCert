@@ -18,6 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipException;
 
@@ -36,6 +37,7 @@ public final class TileClient {
   private final HttpClient http;
   private final Duration timeout;
   private final String userAgent;
+  private final LongAdder bytesReceived = new LongAdder();
 
   /**
    * @param userAgent e.g. {@code firstcert/0.1.0 (+https://github.com/<owner>/firstcert)}
@@ -44,6 +46,11 @@ public final class TileClient {
     this.http = http;
     this.timeout = timeout;
     this.userAgent = userAgent;
+  }
+
+  /** Bytes of all response bodies so far, as they came over the network (usually gzip). */
+  public long bytesReceived() {
+    return bytesReceived.sum();
   }
 
   /** User-Agent string for a given version. */
@@ -129,13 +136,14 @@ public final class TileClient {
     }
   }
 
-  private static byte[] readBody(HttpResponse<InputStream> response, InputStream body, URI uri)
+  private byte[] readBody(HttpResponse<InputStream> response, InputStream body, URI uri)
       throws IOException {
     long declared = response.headers().firstValueAsLong("Content-Length").orElse(-1);
     if (declared > MAX_BODY_BYTES) {
       throw new CtFetchException(Reason.TOO_LARGE, declared + " bytes declared by " + uri);
     }
     byte[] raw = readCapped(body, uri);
+    bytesReceived.add(raw.length);
     String encoding = response.headers().firstValue("Content-Encoding").orElse("identity").trim();
     if (encoding.equalsIgnoreCase("gzip")) {
       try (InputStream gz = new GZIPInputStream(new ByteArrayInputStream(raw))) {

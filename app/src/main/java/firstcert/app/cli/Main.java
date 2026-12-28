@@ -39,6 +39,7 @@ public final class Main {
         case "index" -> IndexCommand.run(rest, System.out);
         case "match" -> MatchCommand.run(rest, System.out);
         case "replay" -> ReplayCommand.run(rest, System.out);
+        case "slice" -> SliceCommand.run(rest, System.out);
         case "api" -> ApiCommand.run(rest);
         default -> throw new Args.UsageException("unknown command: " + command);
       }
@@ -60,6 +61,9 @@ public final class Main {
         logs candidates [--at 2027-03-19] [--log-list data/ct/log_list.json]
         logs growth [--minutes 60] [--interval-seconds 60] [--at 2027-03-19] [--logs a,b] \
       [--out results/raw/log_growth]
+        logs range --log <name> --from <ISO> --to <ISO, exclusive>
+        slice measure --log <a,b> --from <ISO> --to <ISO> [--tiles 20] [--threads 8]
+        slice fetch --log <a,b> --from <ISO> --to <ISO> [--out build/tuning/slice] [--threads 8]
         tail --once --log <name>
         tail --follow [--log sycamore2027h1] --minutes <m> --sink jdbc \
       [--index <file.fcix> | --watchlist <json>]

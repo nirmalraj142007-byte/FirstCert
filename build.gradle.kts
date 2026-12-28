@@ -92,6 +92,7 @@ project(":ct") {
         add("api", project(":core"))
         add("implementation", libs.findLibrary("jackson-databind").get())
         add("implementation", libs.findLibrary("bcprov").get())
+        add("implementation", libs.findLibrary("slf4j-api").get())
     }
 }
 

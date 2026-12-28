@@ -1,8 +1,12 @@
 package firstcert.app.cli;
 
+import firstcert.ct.HttpTileSource;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
+import firstcert.ct.RetryingTileSource;
 import firstcert.ct.TileClient;
+import firstcert.ct.TileSearch;
+import firstcert.ct.TileSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -32,13 +36,49 @@ final class CtSupport {
 
   /** Accepts a date (midnight UTC) or a full instant. */
   static Instant parseAt(String s) {
+    return parseTime("at", s);
+  }
+
+  /** The value of a required option, a date (midnight UTC) or a full instant. */
+  static Instant time(Args a, String option) {
+    return parseTime(option, a.required(option));
+  }
+
+  private static Instant parseTime(String option, String s) {
     try {
       return s.contains("T")
           ? Instant.parse(s)
           : LocalDate.parse(s).atStartOfDay(ZoneOffset.UTC).toInstant();
     } catch (java.time.format.DateTimeParseException e) {
-      throw new Args.UsageException("--at must be a date or instant, got " + s);
+      throw new Args.UsageException("--" + option + " must be a date or instant, got " + s);
     }
+  }
+
+  /** The entries of a log from one time (inclusive) to another (exclusive). */
+  record EntryRange(long from, long to) {
+    long firstTile() {
+      return from / TileClient.FULL_WIDTH;
+    }
+
+    /** One past the last tile that holds an entry of the range. */
+    long endTile() {
+      return Math.ceilDiv(to, (long) TileClient.FULL_WIDTH);
+    }
+  }
+
+  static EntryRange range(TileClient client, TileSource source, LogInfo log, Args a) {
+    Instant from = time(a, "from");
+    Instant to = time(a, "to");
+    if (!from.isBefore(to)) {
+      throw new Args.UsageException("--from must be before --to");
+    }
+    TileSearch search = new TileSearch(source, log, client.fetchCheckpoint(log).treeSize());
+    return new EntryRange(search.firstAtOrAfter(from), search.firstAtOrAfter(to));
+  }
+
+  /** Tiles over HTTP; a busy or unreachable log is asked again for about half an hour. */
+  static TileSource patientSource(TileClient client) {
+    return new RetryingTileSource(new HttpTileSource(client), 35);
   }
 
   static TileClient tileClient() {

@@ -1,6 +1,6 @@
 # State
 
-Current phase: 10 done. Next: phase 11.
+Current phase: 11, in progress: the tuning rules are fixed (docs/DECISIONS.md), `logs range` and `slice measure|fetch` work; the dev slice is not downloaded yet and waits for the owner's go. Open in phase 11: tuning, docs/eval_rules.md, EvalGuard, `make freeze`, leases migration (V4, because V3 is taken), CERT Polska feed, watchlist-v1 as default.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -34,6 +34,8 @@ Current phase: 10 done. Next: phase 11.
 - `./gradlew :app:run --args="logs candidates --at 2027-03-19"`: tiled logs usable at a date
 - `./gradlew :app:run --args="tail --once --log sycamore2027h1"`: newest full tile, one line per entry (index, timestamp, type)
 - `./gradlew :app:run --args="names --tile ct/src/test/resources/tiles/sycamore2027h1/tile/data/x007/x600/365 --first-index 1945693440"`: one line per certificate name (index, ascii, registrable, or index, REJECTED, reason)
+- `./gradlew -q :app:run --args="logs range --log sycamore2027h1 --from 2026-12-10T00:00:00Z --to 2026-12-10T06:00:00Z"`: entry and tile range of a time range (about a minute)
+- `slice measure --log sycamore2027h1,parcelyard2027h1 --from <ISO> --to <ISO> --tiles 20`: what the download of a range would cost, from a few tiles; `slice fetch` with the same options downloads it into `build/tuning/slice` (not in git), and run again it goes on where it stopped. Sample of 2026-12-28 for the dev slice, 10 tiles per log: 7.5 + 2.8 GB to download, 0.6 GB on disk, about 2.5 to 3.7 hours
 - `./gradlew :app:run --args="logs growth --minutes 60"`: checkpoint of every candidate each 60 s; writes `results/raw/log_growth/<run_id>.csv` and `<run_id>.summary.json`
 - `scripts/fetch_tranco.sh 2026-12-09`: downloads that day's Tranco list to `data/tranco/<ID>.csv.gz`, prints ID and SHA-256
 - `./gradlew :app:run --args="watchlist build --tranco-id 382KL"`: rebuilds `data/watchlist/watchlist-v0.json` (options `--limit`, `--out`; `--tranco-id` defaults to 382KL). `--limit 200000 --out data/watchlist/watchlist-v1.json` rebuilds the large one; the log has build time and tier counts
