@@ -1,6 +1,6 @@
 # State
 
-Current phase: 11, in progress. Done: rules of tuning and evaluation, dev slice download, `tune`, `EvalGuard`, `make freeze` (for the owner), V4 leases, CERT Polska feed, watchlist-v1 as default. The tuning run is done; the freeze waits for the owner.
+Current phase: 11, work done, not frozen. The owner reviews `build/tuning/top200.csv`, decides on the two points under open issues, then runs `make freeze`.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -21,6 +21,8 @@ Current phase: 11, in progress. Done: rules of tuning and evaluation, dev slice 
 - 9: typo matching. `firstcert.core.match`: `BandedDamerauLevenshtein` (optimal string alignment, banded), `DeleteKeyIndex` (symmetric deletes, SipHash-2-4 with its own random key, open addressing at load 0.5, brand ids in the slots, postings only for shared keys), `ProbeBudget`; `BrandIndex.match` gives EXACT and TYPO, `matchExact` only EXACT, `stats()` the sizes; `IndexFile` is FCIX v4. `BruteForceOracle` has TYPO, `NaiveMatcher.matchTypo` follows the same rules. Property tests: `BandedDlProperties`, `DeleteKeyIndexProperties`, `BaselineOracleProperties`. The five fixture tiles now give 228 certificate-brand pairs, 151 of them EXACT. JMH: `TypoBench` (R6, R53).
 
 - 10: approximate containment, tiers, scores. `DeleteKeyIndex.findApprox` (brands of 6 to 24 characters one edit from a part of a label; windows after a hyphen or digit first; probes remembered per label), `BrandIndex.match` gives EXACT, TYPO and APPROX, `matchExactAndTypo` the first two, `probeOverflows()`; `SipHash24`. The oracle has APPROX (`ApproxContainmentProperties`, `ApproxContainmentTest`). `data/watchlist/watchlist-v1.json`: 200,000 brands, tiers 100 / 900 / 9,000 / 190,000. `firstcert.core.score` (`Scorer`, `ScorerConfig`), `config/scorer-v1.json`, `config/keywords.txt`; `alerts.score` is stored, alerts below 0.10 are not; migration `V3__scores.sql` (`jobs.scorer_sha`); `replay --reuse` compares watchlist and scorer hashes. `IndexFile` (still FCIX v4) and `Watchlist` are read and written in pieces (R4, R7, R27, R85).
+
+- 11: tuning and evaluation rules. `docs/eval_rules.md`; `firstcert.app.eval` (`SliceFetcher`, `Tuner`, `EvalGuard`); CLI `slice`, `tune`, `freeze-message`; `make freeze`; V4 leases; watchlist-v1 as default; CERT Polska feed and private PhishStats titles in the poller. Dev slice 2026-12-10 00:00-06:00 UTC: 9,369,947 entries of both logs, 573 files, 542 MB, no failed download. Tuning run 20261228T114347Z-31281f: 17,567 stopword brands, 284 ordinary words, minimum APPROX length 7, floor 0.70, 48,848 rows a day, 3,639 domains in the 6 hours (parcelyard 3,599, sycamore 3,360). A second run with a newly built index gave the same numbers and the same top 200. Local checks on 2026-12-28 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, script-tests, results-check, make up/down: API ready 7.4 s after its container started, 607 MiB in docker stats, cgroup peak 770 MiB of 1 GiB, no OOM kill (R9, R15, R21, R22, R24, R26, R33, R74).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -73,6 +75,7 @@ Current phase: 11, in progress. Done: rules of tuning and evaluation, dev slice 
 | 8 | 2026-12-25 / 2026-12-26 | 2.0 | ~1.3 (est.) | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | pass |
 | 9 | 2026-12-27 / 2026-12-28 | 2.0 | ~0.8 (est.) | 9: typo matching with symmetric deletes | pass |
 | 10 | 2026-12-28 | 2.0 | ~0.4 (est.) | 10: approximate containment, tiers, scoring | pass |
+| 11 | 2026-12-28 | 2.0 | ~2.0 (est.) | 11: tuning, evaluation rules, freeze | checks pass; freeze open (owner) |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
