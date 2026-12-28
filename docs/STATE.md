@@ -1,6 +1,6 @@
 # State
 
-Current phase: 11, work done, not frozen. The owner reviews `build/tuning/top200_domains.csv` and runs `make freeze`.
+Current phase: 11, work done with amendment 3 (scorer v2), not frozen. The owner reviews `results/raw/scorer_test/20261228T162904Z-8c7a15.json` and runs `make freeze`.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -23,6 +23,7 @@ Current phase: 11, work done, not frozen. The owner reviews `build/tuning/top200
 - 10: approximate containment, tiers, scores. `DeleteKeyIndex.findApprox` (brands of 6 to 24 characters one edit from a part of a label; windows after a hyphen or digit first; probes remembered per label), `BrandIndex.match` gives EXACT, TYPO and APPROX, `matchExactAndTypo` the first two, `probeOverflows()`; `SipHash24`. The oracle has APPROX (`ApproxContainmentProperties`, `ApproxContainmentTest`). `data/watchlist/watchlist-v1.json`: 200,000 brands, tiers 100 / 900 / 9,000 / 190,000. `firstcert.core.score` (`Scorer`, `ScorerConfig`), `config/scorer-v1.json`, `config/keywords.txt`; `alerts.score` is stored, alerts below 0.10 are not; migration `V3__scores.sql` (`jobs.scorer_sha`); `replay --reuse` compares watchlist and scorer hashes. `IndexFile` (still FCIX v4) and `Watchlist` are read and written in pieces (R4, R7, R27, R85).
 
 - 11: tuning and evaluation rules. `docs/eval_rules.md`; `firstcert.app.eval` (`SliceFetcher`, `Tuner`, `EvalGuard`); CLI `slice`, `tune`, `freeze-message`; `make freeze`; V4 leases; watchlist-v1 as default; CERT Polska feed and private PhishStats titles in the poller. Dev slice 2026-12-10 00:00-06:00 UTC: 9,369,947 entries of both logs, 573 files, 542 MB, no failed download. Tuning run 20261228T114347Z-31281f: 17,567 stopword brands, 284 ordinary words, minimum APPROX length 7, floor 0.70, 48,848 rows a day, 3,639 domains in the 6 hours (parcelyard 3,599, sycamore 3,360). A second run with a newly built index gave the same numbers and the same top 200. Amendment 2 (stopwords by `MatchClass`, `RankWeight` V0 to V2, `Positives`, `VariantChoice`, `DomainRanking` with the tie-break): run 20261228T122032Z-e73ce2, the one in the configuration: V1, floor 1.00, 34,480 rows a day, 2,544 domains in the 6 hours, 16,151 brands with a suppressed class, 804 ordinary words. Local checks on 2026-12-28 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, script-tests, results-check, make up/down: (again after amendment 2) API ready 5.0 s after its container started, 594 MiB in docker stats, cgroup peak 758 MiB of 1 GiB, no OOM kill (R9, R15, R21, R22, R24, R26, R33, R74).
+- 11, amendment 3: scorer v2, a logistic regression over features of the name. `firstcert.core.score` (`NameScorer`, `WeightScorer`, `WeightConfig`, `FeatureExtractor`, `MatchFeatures`, `NameWords`), `config/scorer-v2.json`, `stopwords-v3.txt`, `service-labels.txt`; CLI `dataset`; `scripts/train_scorer.py`, `phished_brands.py`, `compare_detectors.py`; `ScorerBench`; command line of the phishing_catcher port. Second slice 2026-12-26 00:00-06:00 UTC in `build/tuning/slice-20261226` (8,507,959 entries, 492 MB). Training run 20261228T160746Z-ae7d34, floor 3.65 (49,316 rows a day). The one test, run 20261228T162904Z-8c7a15: V1 catches 23 of 2,036 test domains, v2 473, phishing_catcher 1, pc_top500 (provisional) 7, dnstwist 1; v2 is the default scorer (R24, R26).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -53,6 +54,9 @@ Current phase: 11, work done, not frozen. The owner reviews `build/tuning/top200
 - `./gradlew :bench:jmhJar`, then in `bench/`: `java -Xms2g -Xmx2g -jar build/libs/bench-0.1.0-jmh.jar TypoBench -p brands=200000 -f 2` (options as in JMH): time per name of exact, exact + typo and exact + typo + approx, for all names and for those not on the Tranco list
 - `make results` / `make results-check`: `results/jmh_summary.csv` and `results/charts/scaling.svg` from the raw outputs / fails if the committed ones are missing or differ, passes with "no results yet" without raw files (also in CI)
 - `JAVA_OPTS=-Xmx4g app/build/install/firstcert/bin/firstcert tune [--feeds-public <checkout> --feeds-private <checkout>]`: applies the tuning rules to `build/tuning/slice`, prints the numbers, writes `results/raw/tuning/<run_id>.json`, `build/tuning/top200.csv` and `top200_domains.csv`; `--write-config` also writes `config/`
+- Scorer v2, all files private under `build/scorer-v2/` (B = `app/build/install/firstcert/bin/firstcert`, feeds as for `tune`): `B dataset names --slice build/tuning/slice --out names-1210.tsv`; `B dataset listings --feeds-public <dir> --feeds-private <dir> --out build/scorer-v2`; `B dataset features --names names-1210.tsv --listed listed.txt --positives train.tsv --out features.bin`; `build/results-venv/bin/python scripts/train_scorer.py --features features.bin --positives 3454 --workers 4` (4 minutes, writes `config/scorer-v2.json` and `stopwords-v3.txt`); `B dataset floor --slice build/tuning/slice --scorer config/scorer-v2.json --write-config`
+- `python3 scripts/compare_detectors.py --names <names.tsv> --data build/scorer-v2 --trial`: the five detectors on training domains, no result file. Without `--trial` it was the test of amendment 3 and refuses a second run. `python3 scripts/phished_brands.py`: the top-500 brand list, private
+- `java -Xms2g -Xmx2g -jar build/libs/bench-0.1.0-jmh.jar ScorerBench` in `bench/`: time of V1 and v2. One-off on 2026-12-28, not results: 1.6 and 1.9 us per name for the scores, 47 and 48 us with matching
 - `make freeze`: owner only, once: tags `frozen-v1` and pushes the tag. Keep `build/index/watchlist-v1.fcix` afterwards
 - Index file for the evaluation: `build/index/watchlist-v1.fcix`, SHA-256 `147b177faa1707d2ae9d19b4c51d5fcfc5dfca613ee9336341f7c194f7fff289`, built on 2026-12-28. It holds secret keys: git-ignored (`*.fcix`, `build/`), never to be published, copied to a bucket or put into an image. If it is lost, a rebuild has another hash but must give identical matches (`RebuiltIndexTest`); then note the new hash here and say so in the evaluation.
 - `fixtures bench demo`: placeholders, print "added in a later phase"
@@ -75,7 +79,7 @@ Current phase: 11, work done, not frozen. The owner reviews `build/tuning/top200
 | 8 | 2026-12-25 / 2026-12-26 | 2.0 | ~1.3 (est.) | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | pass |
 | 9 | 2026-12-27 / 2026-12-28 | 2.0 | ~0.8 (est.) | 9: typo matching with symmetric deletes | pass |
 | 10 | 2026-12-28 | 2.0 | ~0.4 (est.) | 10: approximate containment, tiers, scoring | pass |
-| 11 | 2026-12-28 | 2.0 | ~2.7 (est.) | 11: tuning, evaluation rules, freeze | checks pass; freeze open (owner) |
+| 11 | 2026-12-28 | 2.0 | ~3.9 (est.) | 11: tuning, evaluation rules, freeze | checks pass; freeze open (owner) |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -86,10 +90,15 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 | 2026-12-25 | 15:12 UTC | 15:14 UTC | t4g.small (stopped) | PASS |
 
 ## Open issues
-- **Known limits of the tuned scorer (run 20261228T122032Z-e73ce2; amendment 2 was the only extra round, so nothing is changed any more):**
-  1. All three rank weights find 0 of 53 dev-slice positives among the first 125 domains. V1 is the default, not a proven choice. Of the 53, 15 match no brand, 13 have only ignored matches, 24 score below 0.70, 1 reaches the floor of 1.00. The predicted recall of 20 to 40% at K = 500 looks unlikely.
-  2. 121 of the first 125 domains are `facebook...ph` names, and only 3 brands are among the 125. The slice has 1,137 registrable .ph domains with facebook (48,189 .ph domains in all) in 6 hours: more than K for a whole day. If they go on in January, they fill the 500 places alone.
-  3. With floor 1.00 a whole-word match needs a keyword, below the top 31 ranks, and from rank 1,001 on hyphens too. Of the brands looked at, kraken and ledger have EXACT_WORD suppressed and can reach the floor only as a typo with a keyword and at least two (kraken) or three (ledger) hyphens.
+- **Known limits of scorer v2 (test run 20261228T162904Z-8c7a15; no second try on that slice):**
+  1. 301 of its 473 catches are matches of allegro or allegrolokalnie, one campaign that is also in the training data. 172 are others; only 32 are neither that campaign nor on shared hosting. If the campaign ends before January, recall falls.
+  2. None of the first 125 domains of the slice of 26 December is on any feed so far. 63 of them are allegro matches, many harmless (maplegrove, hotel-allegra). The precision at K may be very low.
+  3. On hosting suffixes with a high weight (vercel.app, netlify.app, blogspot.com) almost any brand match is enough.
+  4. Recall in this test is that of listed host names. Only 14 of the 2,036 test domains have a match in the slice of 26 December; the evaluation needs certificates and lead times and can come out lower.
+  5. Brands such as maxis, maxns and mahis all have high weights, probably because one attacked name matches all of them as typos.
+  6. No alert of the fixture tiles reaches the floor of 3.65 (best score 3.00), so the alerts page after `make up` is empty.
+- The provisional top-500 phished-brand list has only 59 brands (docs/DECISIONS.md); look at the mapping before the final list is made. It may be mapped differently only before the evaluation starts.
+- Scorer V1 (amendment 2, run 20261228T122032Z-e73ce2) found 0 of 53 dev-slice positives with every rank weight; it is kept for comparison.
 - The feed collector's scheduled runs all succeed, but GitHub starts only about 5 a day instead of 96: from 2026-12-25 21:07 to 2026-12-27 23:52 11 scheduled runs, 213 missed slots, gaps of up to 7 hours. Owner decision of 2026-12-28: leave it. PhishStats, phishunt and PhishTank carry their own listing times, so rare polls do not make those less exact; an entry of phishunt or PhishTank that comes and goes between two polls is missed. Only OpenPhish has no times (docs/feeds.md).
 - The evaluation rules are docs/eval_rules.md: OpenPhish worst case, ranking by distinct registrable domain, CERT Polska as its own group.
 - The evaluation migration of phase 22 is V5: V3 holds the scores and V4 the leases.

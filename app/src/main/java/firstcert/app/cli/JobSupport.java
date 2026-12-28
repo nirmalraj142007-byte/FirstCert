@@ -17,7 +17,7 @@ import java.util.HexFormat;
 
 /** Shared helpers for the subcommands that write jobs to the database. */
 final class JobSupport {
-  static final String DEFAULT_SCORER = "config/scorer-v1.json";
+  static final String DEFAULT_SCORER = "config/scorer-v2.json";
 
   private JobSupport() {}
 

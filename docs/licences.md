@@ -21,6 +21,9 @@ Not legal advice; this records what was checked and why the code is laid out as 
   So nothing from this folder may be copied into core, ct, app or bench, and it is a Gradle project
   of its own (`:phishing-catcher`) that uses none of them.
 
+- The port has a command line (`:phishing-catcher:installDist`). `scripts/compare_detectors.py` starts it
+  as a separate process and reads its output file; no module links to it.
+
 ## The Docker image
 
 - In this repository the two parts lie side by side, each under its own licence.

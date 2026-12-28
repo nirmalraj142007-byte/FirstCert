@@ -1,0 +1,2286 @@
+{
+  "kind": "scorer_test",
+  "run_id": "20261228T162904Z-8c7a15",
+  "env": "local",
+  "git_sha": "7a723e041e8c4c0c6a325c818c17de1198f4d3ab",
+  "slice_from": "2026-12-26T00:00:00Z",
+  "slice_to": "2026-12-26T06:00:00Z",
+  "slice_domains": 2176845,
+  "cut": 125,
+  "brands_in_the_provisional_list": 59,
+  "test_domains": {
+    "all": 2036,
+    "without shared hosting": 1354,
+    "shared hosting": 682,
+    "OPENPHISH": 391,
+    "PHISHSTATS": 976,
+    "PHISHTANK": 1111,
+    "PHISHUNT": 220,
+    "OPENPHISH without shared hosting": 167,
+    "PHISHSTATS without shared hosting": 708,
+    "PHISHTANK without shared hosting": 798,
+    "PHISHUNT without shared hosting": 149
+  },
+  "detectors": {
+    "V1": {
+      "slice_domains_with_a_score": 1089894,
+      "cut_score": 1.1511449813842773,
+      "slice_domains_with_the_cut_score": 3,
+      "caught": {
+        "all": 23,
+        "without shared hosting": 13,
+        "shared hosting": 10,
+        "OPENPHISH": 4,
+        "PHISHSTATS": 4,
+        "PHISHTANK": 5,
+        "PHISHUNT": 15,
+        "OPENPHISH without shared hosting": 1,
+        "PHISHSTATS without shared hosting": 3,
+        "PHISHTANK without shared hosting": 4,
+        "PHISHUNT without shared hosting": 9
+      }
+    },
+    "v2": {
+      "slice_domains_with_a_score": 69969,
+      "cut_score": 5.142199993133545,
+      "slice_domains_with_the_cut_score": 1,
+      "caught": {
+        "all": 473,
+        "without shared hosting": 333,
+        "shared hosting": 140,
+        "OPENPHISH": 49,
+        "PHISHSTATS": 209,
+        "PHISHTANK": 361,
+        "PHISHUNT": 65,
+        "OPENPHISH without shared hosting": 8,
+        "PHISHSTATS without shared hosting": 154,
+        "PHISHTANK without shared hosting": 295,
+        "PHISHUNT without shared hosting": 16
+      }
+    },
+    "phishing_catcher": {
+      "slice_domains_with_a_score": 101256,
+      "cut_score": 177.0,
+      "slice_domains_with_the_cut_score": 49,
+      "caught": {
+        "all": 1,
+        "without shared hosting": 0,
+        "shared hosting": 1,
+        "OPENPHISH": 0,
+        "PHISHSTATS": 1,
+        "PHISHTANK": 1,
+        "PHISHUNT": 0,
+        "OPENPHISH without shared hosting": 0,
+        "PHISHSTATS without shared hosting": 0,
+        "PHISHTANK without shared hosting": 0,
+        "PHISHUNT without shared hosting": 0
+      }
+    },
+    "phishing_catcher, 10 points more for the test domains only": {
+      "slice_domains_with_a_score": 101256,
+      "cut_score": 177.0,
+      "slice_domains_with_the_cut_score": 49,
+      "caught": {
+        "all": 2,
+        "without shared hosting": 1,
+        "shared hosting": 1,
+        "OPENPHISH": 0,
+        "PHISHSTATS": 1,
+        "PHISHTANK": 1,
+        "PHISHUNT": 1,
+        "OPENPHISH without shared hosting": 0,
+        "PHISHSTATS without shared hosting": 0,
+        "PHISHTANK without shared hosting": 0,
+        "PHISHUNT without shared hosting": 1
+      }
+    },
+    "phishing_catcher, without Tranco domains in the slice": {
+      "slice_domains_with_a_score": 99930,
+      "cut_score": 177.0,
+      "slice_domains_with_the_cut_score": 46,
+      "caught": {
+        "all": 1,
+        "without shared hosting": 0,
+        "shared hosting": 1,
+        "OPENPHISH": 0,
+        "PHISHSTATS": 1,
+        "PHISHTANK": 1,
+        "PHISHUNT": 0,
+        "OPENPHISH without shared hosting": 0,
+        "PHISHSTATS without shared hosting": 0,
+        "PHISHTANK without shared hosting": 0,
+        "PHISHUNT without shared hosting": 0
+      }
+    },
+    "pc_top500": {
+      "slice_domains_with_a_score": 347681,
+      "cut_score": 179.0,
+      "slice_domains_with_the_cut_score": 23,
+      "caught": {
+        "all": 7,
+        "without shared hosting": 1,
+        "shared hosting": 6,
+        "OPENPHISH": 3,
+        "PHISHSTATS": 3,
+        "PHISHTANK": 3,
+        "PHISHUNT": 4,
+        "OPENPHISH without shared hosting": 0,
+        "PHISHSTATS without shared hosting": 0,
+        "PHISHTANK without shared hosting": 1,
+        "PHISHUNT without shared hosting": 0
+      }
+    },
+    "pc_top500, 10 points more for the test domains only": {
+      "slice_domains_with_a_score": 347681,
+      "cut_score": 179.0,
+      "slice_domains_with_the_cut_score": 23,
+      "caught": {
+        "all": 14,
+        "without shared hosting": 5,
+        "shared hosting": 9,
+        "OPENPHISH": 5,
+        "PHISHSTATS": 3,
+        "PHISHTANK": 6,
+        "PHISHUNT": 8,
+        "OPENPHISH without shared hosting": 0,
+        "PHISHSTATS without shared hosting": 0,
+        "PHISHTANK without shared hosting": 4,
+        "PHISHUNT without shared hosting": 1
+      }
+    },
+    "pc_top500, without Tranco domains in the slice": {
+      "slice_domains_with_a_score": 346214,
+      "cut_score": 178.0,
+      "slice_domains_with_the_cut_score": 29,
+      "caught": {
+        "all": 7,
+        "without shared hosting": 1,
+        "shared hosting": 6,
+        "OPENPHISH": 3,
+        "PHISHSTATS": 3,
+        "PHISHTANK": 3,
+        "PHISHUNT": 4,
+        "OPENPHISH without shared hosting": 0,
+        "PHISHSTATS without shared hosting": 0,
+        "PHISHTANK without shared hosting": 1,
+        "PHISHUNT without shared hosting": 0
+      }
+    },
+    "dnstwist": {
+      "slice_domains_with_a_score": 16,
+      "cut_score": null,
+      "slice_domains_with_the_cut_score": null,
+      "caught": {
+        "all": 1,
+        "without shared hosting": 1,
+        "shared hosting": 0,
+        "OPENPHISH": 0,
+        "PHISHSTATS": 0,
+        "PHISHTANK": 0,
+        "PHISHUNT": 1,
+        "OPENPHISH without shared hosting": 0,
+        "PHISHSTATS without shared hosting": 0,
+        "PHISHTANK without shared hosting": 0,
+        "PHISHUNT without shared hosting": 1
+      }
+    },
+    "dnstwist, every suffix": {
+      "slice_domains_with_a_score": 301,
+      "cut_score": 1.0,
+      "slice_domains_with_the_cut_score": 301,
+      "caught": {
+        "all": 8,
+        "without shared hosting": 7,
+        "shared hosting": 1,
+        "OPENPHISH": 4,
+        "PHISHSTATS": 2,
+        "PHISHTANK": 1,
+        "PHISHUNT": 5,
+        "OPENPHISH without shared hosting": 4,
+        "PHISHSTATS without shared hosting": 2,
+        "PHISHTANK without shared hosting": 1,
+        "PHISHUNT without shared hosting": 4
+      }
+    }
+  },
+  "caught_by_V1_and_v2": 8,
+  "chosen": "v2",
+  "first": {
+    "V1": {
+      "brands": [
+        [
+          "facebook",
+          25
+        ],
+        [
+          "cloudflare",
+          14
+        ],
+        [
+          "google",
+          12
+        ],
+        [
+          "office",
+          10
+        ],
+        [
+          "apple",
+          8
+        ],
+        [
+          "microsoft",
+          6
+        ],
+        [
+          "azure",
+          6
+        ],
+        [
+          "gmail",
+          5
+        ],
+        [
+          "instagram",
+          4
+        ],
+        [
+          "amazon",
+          3
+        ],
+        [
+          "android",
+          3
+        ],
+        [
+          "cpanel",
+          3
+        ],
+        [
+          "windows",
+          2
+        ],
+        [
+          "microsoftonline",
+          2
+        ],
+        [
+          "canva",
+          2
+        ],
+        [
+          "icloud",
+          2
+        ],
+        [
+          "adobe",
+          2
+        ],
+        [
+          "sharepoint",
+          1
+        ],
+        [
+          "whatsapp",
+          1
+        ],
+        [
+          "spotify",
+          1
+        ],
+        [
+          "shopify",
+          1
+        ],
+        [
+          "discord",
+          1
+        ],
+        [
+          "brave",
+          1
+        ],
+        [
+          "cdn77",
+          1
+        ],
+        [
+          "youtube",
+          1
+        ],
+        [
+          "europa",
+          1
+        ],
+        [
+          "claude",
+          1
+        ],
+        [
+          "dropbox",
+          1
+        ],
+        [
+          "charter",
+          1
+        ],
+        [
+          "telegram",
+          1
+        ],
+        [
+          "opera",
+          1
+        ],
+        [
+          "baidu",
+          1
+        ],
+        [
+          "booking",
+          1
+        ]
+      ],
+      "suffixes": [
+        [
+          "workers.dev",
+          26
+        ],
+        [
+          "com",
+          20
+        ],
+        [
+          "ph",
+          19
+        ],
+        [
+          "pages.dev",
+          18
+        ],
+        [
+          "com.ph",
+          6
+        ],
+        [
+          "cpanel.site",
+          4
+        ],
+        [
+          "altervista.org",
+          3
+        ],
+        [
+          "ir",
+          2
+        ],
+        [
+          "ca",
+          2
+        ],
+        [
+          "net.ph",
+          1
+        ],
+        [
+          "business",
+          1
+        ],
+        [
+          "ink",
+          1
+        ],
+        [
+          "ru",
+          1
+        ],
+        [
+          "vip",
+          1
+        ],
+        [
+          "org",
+          1
+        ],
+        [
+          "net",
+          1
+        ],
+        [
+          "win",
+          1
+        ],
+        [
+          "live",
+          1
+        ],
+        [
+          "cyou",
+          1
+        ],
+        [
+          "herokuapp.com",
+          1
+        ],
+        [
+          "cn",
+          1
+        ],
+        [
+          "co.uk",
+          1
+        ],
+        [
+          "ddnss.de",
+          1
+        ],
+        [
+          "work",
+          1
+        ],
+        [
+          "com.br",
+          1
+        ],
+        [
+          "pl",
+          1
+        ],
+        [
+          "info",
+          1
+        ],
+        [
+          "ac",
+          1
+        ],
+        [
+          "sbs",
+          1
+        ],
+        [
+          "it",
+          1
+        ],
+        [
+          "online",
+          1
+        ],
+        [
+          "vn",
+          1
+        ],
+        [
+          "com.tr",
+          1
+        ],
+        [
+          "cz",
+          1
+        ]
+      ],
+      "domains": [
+        {
+          "domain": "google-search-accounts-secure.ph",
+          "score": 1.45,
+          "name": "cravath.google-search-accounts-secure.ph",
+          "brand": "google"
+        },
+        {
+          "domain": "password-protect-files-google-drive.pages.dev",
+          "score": 1.45,
+          "name": "password-protect-files-google-drive.pages.dev",
+          "brand": "google"
+        },
+        {
+          "domain": "account-google-loginepizycom.workers.dev",
+          "score": 1.45,
+          "name": "autumn-frost-cc15.account-google-loginepizycom.workers.dev",
+          "brand": "google"
+        },
+        {
+          "domain": "google-service-co-servers-cloud.workers.dev",
+          "score": 1.45,
+          "name": "google-service-co-servers-cloud.workers.dev",
+          "brand": "google"
+        },
+        {
+          "domain": "private-paper-office-cloudflare.workers.dev",
+          "score": 1.4199,
+          "name": "private-paper-office-cloudflare.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "sitespect-cloudflare-dev-account.workers.dev",
+          "score": 1.4199,
+          "name": "autumn-bush-be7a.sitespect-cloudflare-dev-account.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "an-account-in-cloudflare.workers.dev",
+          "score": 1.4199,
+          "name": "an-account-in-cloudflare.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "dataconnectors-co-cloudflare-account.workers.dev",
+          "score": 1.4199,
+          "name": "dataconnectors-co-cloudflare-account.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "cloudflareauth.com",
+          "score": 1.4199,
+          "name": "1-1-test-o2o-eyeball.cloudflareauth.com",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "vila-design-cloudflare-account.workers.dev",
+          "score": 1.4199,
+          "name": "vila-design-cloudflare-account.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "hermetic-networks-cloudflare-account.workers.dev",
+          "score": 1.4199,
+          "name": "hermetic-networks-cloudflare-account.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "root-cloudflare.workers.dev",
+          "score": 1.4199,
+          "name": "skl-login-time-blocker.root-cloudflare.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "busybee-cloudflare-super-account2304.workers.dev",
+          "score": 1.4199,
+          "name": "busybee-cloudflare-super-account2304.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "google-adwords-support.com",
+          "score": 1.4,
+          "name": "www.google-adwords-support.com",
+          "brand": "google"
+        },
+        {
+          "domain": "facebook-security-verify-access-step60.ph",
+          "score": 1.3898,
+          "name": "paulweiss.facebook-security-verify-access-step60.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "6official-facebook-access-bonus-claim-verify-account.ph",
+          "score": 1.3898,
+          "name": "www.cravath.6official-facebook-access-bonus-claim-verify-account.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "com3210facebook-pay-confirm-access-authorize-confirm.ph",
+          "score": 1.3898,
+          "name": "www.fruitranger.com3210facebook-pay-confirm-access-authorize-confirm.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebook-email-notification-verify-warn.ph",
+          "score": 1.3898,
+          "name": "cravath.facebook-email-notification-verify-warn.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "3210facebook-password-update-verify-secure-change.ph",
+          "score": 1.3898,
+          "name": "arnoldporter.3210facebook-password-update-verify-secure-change.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebook-game-cheat-plugins-help.ph",
+          "score": 1.3898,
+          "name": "www.facebook-game-cheat-plugins-help.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebook-security-verify-access-step9.ph",
+          "score": 1.3898,
+          "name": "cravath.facebook-security-verify-access-step9.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebook-address-verify-solutionswift.ph",
+          "score": 1.3898,
+          "name": "cravath.facebook-address-verify-solutionswift.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebook-login-page-secure-support-auth.ph",
+          "score": 1.3898,
+          "name": "cravath.facebook-login-page-secure-support-auth.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebook--status-account-directory.ph",
+          "score": 1.3898,
+          "name": "www.facebook--status-account-directory.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebook-address-verify-simple-secure.ph",
+          "score": 1.3898,
+          "name": "www.facebook-address-verify-simple-secure.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebooklogin-hospitality-xyz-beta.ph",
+          "score": 1.3898,
+          "name": "facebooklogin-hospitality-xyz-beta.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "quy-cloudflare-account.workers.dev",
+          "score": 1.3699,
+          "name": "quy-cloudflare-account.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "neons-cloudflare-account5706.workers.dev",
+          "score": 1.3699,
+          "name": "neons-cloudflare-account5706.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "microsoft365-sharepoint-workspace--view-secure-document.pages.dev",
+          "score": 1.3546,
+          "name": "microsoft365-sharepoint-workspace--view-secure-document.pages.dev",
+          "brand": "microsoft"
+        },
+        {
+          "domain": "facebookloginsoftware-zone-dev.com.ph",
+          "score": 1.3398,
+          "name": "www.facebookloginsoftware-zone-dev.com.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebook-secure-account.net.ph",
+          "score": 1.3398,
+          "name": "www.facebook-secure-account.net.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "333bet-login-facebook.com",
+          "score": 1.3398,
+          "name": "333bet-login-facebook.com",
+          "brand": "facebook"
+        },
+        {
+          "domain": "instagram-verifiedbadge-form-update.ph",
+          "score": 1.3386,
+          "name": "www.instagram-verifiedbadge-form-update.ph",
+          "brand": "instagram"
+        },
+        {
+          "domain": "amazon-your-account-danger.ph",
+          "score": 1.3053,
+          "name": "www.cravath.amazon-your-account-danger.ph",
+          "brand": "amazon"
+        },
+        {
+          "domain": "advertising-service-compliance-office.pages.dev",
+          "score": 1.3038,
+          "name": "advertising-service-compliance-office.pages.dev",
+          "brand": "office"
+        },
+        {
+          "domain": "outlook-office-sharepoint04-3lh.pages.dev",
+          "score": 1.3009,
+          "name": "outlook-office-sharepoint04-3lh.pages.dev",
+          "brand": "sharepoint"
+        },
+        {
+          "domain": "googleservices761.pages.dev",
+          "score": 1.3,
+          "name": "googleservices761.pages.dev",
+          "brand": "google"
+        },
+        {
+          "domain": "googleservices.business",
+          "score": 1.3,
+          "name": "www.googleservices.business",
+          "brand": "google"
+        },
+        {
+          "domain": "googleservicepro.com",
+          "score": 1.3,
+          "name": "email.reply.googleservicepro.com",
+          "brand": "google"
+        },
+        {
+          "domain": "help-apple-safety.ink",
+          "score": 1.2921,
+          "name": "help-apple-safety.ink",
+          "brand": "apple"
+        },
+        {
+          "domain": "support-apple-findmy.com",
+          "score": 1.2921,
+          "name": "support-apple-findmy.com",
+          "brand": "apple"
+        },
+        {
+          "domain": "apple-service-centr.ru",
+          "score": 1.2921,
+          "name": "apple-service-centr.ru",
+          "brand": "apple"
+        },
+        {
+          "domain": "account-apple-safety.vip",
+          "score": 1.2921,
+          "name": "account-apple-safety.vip",
+          "brand": "apple"
+        },
+        {
+          "domain": "facebook-accts.workers.dev",
+          "score": 1.2898,
+          "name": "secure.facebook-accts.workers.dev",
+          "brand": "facebook"
+        },
+        {
+          "domain": "whatsapp-income-secure-accesscom.ph",
+          "score": 1.2857,
+          "name": "cravath.whatsapp-income-secure-accesscom.ph",
+          "brand": "whatsapp"
+        },
+        {
+          "domain": "windows-update.org",
+          "score": 1.2792,
+          "name": "be-37-1.ibr01.tpe1.windows-update.org",
+          "brand": "windows"
+        },
+        {
+          "domain": "cc-dev-azure.com",
+          "score": 1.277,
+          "name": "auth.cc-dev-azure.com",
+          "brand": "azure"
+        },
+        {
+          "domain": "authcloudflare.pages.dev",
+          "score": 1.2699,
+          "name": "authcloudflare.pages.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "spotify-certified-gift-line-verify-redeem.ph",
+          "score": 1.2614,
+          "name": "cravath.spotify-certified-gift-line-verify-redeem.ph",
+          "brand": "spotify"
+        },
+        {
+          "domain": "microsoft-office.net",
+          "score": 1.2546,
+          "name": "microsoft-office.net",
+          "brand": "microsoft"
+        },
+        {
+          "domain": "gooqle-service.com",
+          "score": 1.25,
+          "name": "gooqle-service.com",
+          "brand": "google"
+        },
+        {
+          "domain": "helper-cloud-functions.workers.dev",
+          "score": 1.25,
+          "name": "google-ads-auth.helper-cloud-functions.workers.dev",
+          "brand": "google"
+        },
+        {
+          "domain": "kai-trade-bot.win",
+          "score": 1.25,
+          "name": "google-auth.kai-trade-bot.win",
+          "brand": "google"
+        },
+        {
+          "domain": "supportapple-findmy.com",
+          "score": 1.2421,
+          "name": "supportapple-findmy.com",
+          "brand": "apple"
+        },
+        {
+          "domain": "apple-loginimap.live",
+          "score": 1.2421,
+          "name": "webmail.apple-loginimap.live",
+          "brand": "apple"
+        },
+        {
+          "domain": "apple-mart.ir",
+          "score": 1.2421,
+          "name": "webmail.apple-mart.ir",
+          "brand": "apple"
+        },
+        {
+          "domain": "facebooklogingeargeargaragedeals.ph",
+          "score": 1.2398,
+          "name": "www.facebooklogingeargeargaragedeals.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebookloginaccountsafeprotect.com.ph",
+          "score": 1.2398,
+          "name": "www.facebookloginaccountsafeprotect.com.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebooklogindomains.com.ph",
+          "score": 1.2398,
+          "name": "www.facebooklogindomains.com.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebookloginaccountsetup.com.ph",
+          "score": 1.2398,
+          "name": "facebookloginaccountsetup.com.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebookhelpdeskcolombia.ph",
+          "score": 1.2398,
+          "name": "www.facebookhelpdeskcolombia.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebookloginaccountrequester.com.ph",
+          "score": 1.2398,
+          "name": "www.facebookloginaccountrequester.com.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebookaccountupdate.pages.dev",
+          "score": 1.2398,
+          "name": "facebookaccountupdate.pages.dev",
+          "brand": "facebook"
+        },
+        {
+          "domain": "facebookloginengineersssssssssssssssyxsssssssssssssss.com.ph",
+          "score": 1.2398,
+          "name": "www.facebookloginengineersssssssssssssssyxsssssssssssssss.com.ph",
+          "brand": "facebook"
+        },
+        {
+          "domain": "password-protected-folder-android-phone.pages.dev",
+          "score": 1.2373,
+          "name": "password-protected-folder-android-phone.pages.dev",
+          "brand": "android"
+        },
+        {
+          "domain": "android-update-stuck-enp.cyou",
+          "score": 1.2373,
+          "name": "dify.android-update-stuck-enp.cyou",
+          "brand": "android"
+        },
+        {
+          "domain": "best-secure-notes-apps-for-iphone-android.pages.dev",
+          "score": 1.2373,
+          "name": "best-secure-notes-apps-for-iphone-android.pages.dev",
+          "brand": "android"
+        },
+        {
+          "domain": "pp-bt-shopify-payment-dev-c7a6991aa53d.herokuapp.com",
+          "score": 1.2324,
+          "name": "pp-bt-shopify-payment-dev-c7a6991aa53d.herokuapp.com",
+          "brand": "shopify"
+        },
+        {
+          "domain": "discord-oasis.com",
+          "score": 1.2285,
+          "name": "simon-says-service.discord-oasis.com",
+          "brand": "discord"
+        },
+        {
+          "domain": "xyelebi.workers.dev",
+          "score": 1.2259,
+          "name": "cloudflare-billing-team-e2e.xyelebi.workers.dev",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "amaz0n-24x7-customer-help.pages.dev",
+          "score": 1.2198,
+          "name": "amaz0n-24x7-customer-help.pages.dev",
+          "brand": "amazon"
+        },
+        {
+          "domain": "microsoftonline-p-int.com",
+          "score": 1.2194,
+          "name": "login.microsoftonline-p-int.com",
+          "brand": "microsoftonline"
+        },
+        {
+          "domain": "brave-wallet-test-lab.pages.dev",
+          "score": 1.2099,
+          "name": "brave-wallet-test-lab.pages.dev",
+          "brand": "brave"
+        },
+        {
+          "domain": "canva-internal-staging.com",
+          "score": 1.2085,
+          "name": "bottle-rocket-payment-loops.platform.canva-internal-staging.com",
+          "brand": "canva"
+        },
+        {
+          "domain": "canva-internal.cn",
+          "score": 1.2085,
+          "name": "aws-account-service.canva-internal.cn",
+          "brand": "canva"
+        },
+        {
+          "domain": "med-office.ir",
+          "score": 1.2038,
+          "name": "webmail.med-office.ir",
+          "brand": "office"
+        },
+        {
+          "domain": "ticket-office.co.uk",
+          "score": 1.2038,
+          "name": "update.ticket-office.co.uk",
+          "brand": "office"
+        },
+        {
+          "domain": "officeservices-online.ca",
+          "score": 1.2038,
+          "name": "officeservices-online.ca",
+          "brand": "office"
+        },
+        {
+          "domain": "md-officesupport.com",
+          "score": 1.2038,
+          "name": "md-officesupport.com",
+          "brand": "office"
+        },
+        {
+          "domain": "officeservice-realestate.com",
+          "score": 1.2038,
+          "name": "ftp.officeservice-realestate.com",
+          "brand": "office"
+        },
+        {
+          "domain": "sundhedanmark.com",
+          "score": 1.2018,
+          "name": "facebook-help-page-admin-refund.phwww.sundhedanmark.com",
+          "brand": "facebook"
+        },
+        {
+          "domain": "cdn77-auth-7c2a.ddnss.de",
+          "score": 1.2018,
+          "name": "cdn77-auth-7c2a.ddnss.de",
+          "brand": "cdn77"
+        },
+        {
+          "domain": "account-support-help.work",
+          "score": 1.2,
+          "name": "google.account-support-help.work",
+          "brand": "google"
+        },
+        {
+          "domain": "youtubepayments.com.br",
+          "score": 1.2,
+          "name": "youtubepayments.com.br",
+          "brand": "youtube"
+        },
+        {
+          "domain": "medi-europa-help.com",
+          "score": 1.1967,
+          "name": "www.medi-europa-help.com",
+          "brand": "europa"
+        },
+        {
+          "domain": "appleservice.pl",
+          "score": 1.1921,
+          "name": "appleservice.pl",
+          "brand": "apple"
+        },
+        {
+          "domain": "claude-code-setup-service.pages.dev",
+          "score": 1.1909,
+          "name": "claude-code-setup-service.pages.dev",
+          "brand": "claude"
+        },
+        {
+          "domain": "instagramlogin99.altervista.org",
+          "score": 1.1886,
+          "name": "instagramlogin99.altervista.org",
+          "brand": "instagram"
+        },
+        {
+          "domain": "instagramlogin89.altervista.org",
+          "score": 1.1886,
+          "name": "instagramlogin89.altervista.org",
+          "brand": "instagram"
+        },
+        {
+          "domain": "accountinstagram.altervista.org",
+          "score": 1.1886,
+          "name": "accountinstagram.altervista.org",
+          "brand": "instagram"
+        },
+        {
+          "domain": "dropbox-document-confirm.info",
+          "score": 1.1883,
+          "name": "hcwdg.dropbox-document-confirm.info",
+          "brand": "dropbox"
+        },
+        {
+          "domain": "christina-parsons-charter-comm-com-s-account.workers.dev",
+          "score": 1.1834,
+          "name": "christina-parsons-charter-comm-com-s-account.workers.dev",
+          "brand": "charter"
+        },
+        {
+          "domain": "open-windows.ca",
+          "score": 1.1792,
+          "name": "webmail.server.open-windows.ca",
+          "brand": "windows"
+        },
+        {
+          "domain": "telegram-wallet-c7e.pages.dev",
+          "score": 1.178,
+          "name": "telegram-wallet-c7e.pages.dev",
+          "brand": "telegram"
+        },
+        {
+          "domain": "lllibby-webb6868.workers.dev",
+          "score": 1.1737,
+          "name": "microsoftpassword009-updatepassword00-ja09square-term-484a.lllibby-webb6868.workers.dev",
+          "brand": "microsoft"
+        },
+        {
+          "domain": "tube.ac",
+          "score": 1.1737,
+          "name": "microsoft-office-home-and-student.en.tube.ac",
+          "brand": "microsoft"
+        },
+        {
+          "domain": "s-hiestand.workers.dev",
+          "score": 1.1737,
+          "name": "microsoftpassword-update0009-hfhfhf-draspy-rice-57e5.s-hiestand.workers.dev",
+          "brand": "microsoft"
+        },
+        {
+          "domain": "pedrogonzalezmxamrocom.workers.dev",
+          "score": 1.1737,
+          "name": "microsoftpassword-update0090-updatemicros0-calm-silence-ce7f.pedrogonzalezmxamrocom.workers.dev",
+          "brand": "microsoft"
+        },
+        {
+          "domain": "icloud-service.sbs",
+          "score": 1.1737,
+          "name": "icloud-service.sbs",
+          "brand": "icloud"
+        },
+        {
+          "domain": "acceso-icloud.com",
+          "score": 1.1737,
+          "name": "webmail.acceso-icloud.com",
+          "brand": "icloud"
+        },
+        {
+          "domain": "adobesecure-dfo.pages.dev",
+          "score": 1.1729,
+          "name": "adobesecure-dfo.pages.dev",
+          "brand": "adobe"
+        },
+        {
+          "domain": "adobe-space.workers.dev",
+          "score": 1.1729,
+          "name": "secure.adobe-space.workers.dev",
+          "brand": "adobe"
+        },
+        {
+          "domain": "cloudflaer.com",
+          "score": 1.1729,
+          "name": "signin.cloudflaer.com",
+          "brand": "cloudflare"
+        },
+        {
+          "domain": "alikatici12-gmail-com-s-account.workers.dev",
+          "score": 1.1701,
+          "name": "alikatici12-gmail-com-s-account.workers.dev",
+          "brand": "gmail"
+        },
+        {
+          "domain": "singaravel-inba-gmail-com-s-account.workers.dev",
+          "score": 1.1701,
+          "name": "singaravel-inba-gmail-com-s-account.workers.dev",
+          "brand": "gmail"
+        },
+        {
+          "domain": "waresha025-gmail-com-s-account.workers.dev",
+          "score": 1.1701,
+          "name": "waresha025-gmail-com-s-account.workers.dev",
+          "brand": "gmail"
+        },
+        {
+          "domain": "infoteksolucoes01-gmail-com-s-account.workers.dev",
+          "score": 1.1701,
+          "name": "infoteksolucoes01-gmail-com-s-account.workers.dev",
+          "brand": "gmail"
+        },
+        {
+          "domain": "ali0mozaffari-gmail-com-s-account.workers.dev",
+          "score": 1.1701,
+          "name": "ali0mozaffari-gmail-com-s-account.workers.dev",
+          "brand": "gmail"
+        },
+        {
+          "domain": "microsoftonline-int.com",
+          "score": 1.1694,
+          "name": "login.microsoftonline-int.com",
+          "brand": "microsoftonline"
+        },
+        {
+          "domain": "gruppo-opera.it",
+          "score": 1.1608,
+          "name": "webmail.gruppo-opera.it",
+          "brand": "opera"
+        },
+        {
+          "domain": "example-baidu.com",
+          "score": 1.1576,
+          "name": "webmail.example-baidu.com",
+          "brand": "baidu"
+        },
+        {
+          "domain": "cpanel-webmail-tklpqc.pages.dev",
+          "score": 1.1569,
+          "name": "cpanel-webmail-tklpqc.pages.dev",
+          "brand": "cpanel"
+        },
+        {
+          "domain": "cpanel-webmail-khpftx.pages.dev",
+          "score": 1.1569,
+          "name": "cpanel-webmail-khpftx.pages.dev",
+          "brand": "cpanel"
+        },
+        {
+          "domain": "cpanel-webmail-yfdwsx.pages.dev",
+          "score": 1.1569,
+          "name": "cpanel-webmail-yfdwsx.pages.dev",
+          "brand": "cpanel"
+        },
+        {
+          "domain": "amazonaccountmangement.online",
+          "score": 1.1553,
+          "name": "www.amazonaccountmangement.online",
+          "brand": "amazon"
+        },
+        {
+          "domain": "360office.vn",
+          "score": 1.1538,
+          "name": "webmail.360office.vn",
+          "brand": "office"
+        },
+        {
+          "domain": "loginoffice.com.tr",
+          "score": 1.1538,
+          "name": "loginoffice.com.tr",
+          "brand": "office"
+        },
+        {
+          "domain": "officeloginmicrsoftloginaccess.workers.dev",
+          "score": 1.1538,
+          "name": "officeloginaccess.officeloginmicrsoftloginaccess.workers.dev",
+          "brand": "office"
+        },
+        {
+          "domain": "officesupport.cz",
+          "score": 1.1538,
+          "name": "officesupport.cz",
+          "brand": "office"
+        },
+        {
+          "domain": "k2-itsystems.com",
+          "score": 1.1516,
+          "name": "calc-service-legacy.azure.k2-itsystems.com",
+          "brand": "azure"
+        },
+        {
+          "domain": "40-160-21-52.cpanel.site",
+          "score": 1.1516,
+          "name": "webmail.gregarious-azure-zebra.40-160-21-52.cpanel.site",
+          "brand": "azure"
+        },
+        {
+          "domain": "83-168-99-220.cpanel.site",
+          "score": 1.1516,
+          "name": "webmail.careful-azure-mule.83-168-99-220.cpanel.site",
+          "brand": "azure"
+        },
+        {
+          "domain": "15-235-228-187.cpanel.site",
+          "score": 1.1516,
+          "name": "webmail.forgiving-azure-jaguar.15-235-228-187.cpanel.site",
+          "brand": "azure"
+        },
+        {
+          "domain": "147-93-170-17.cpanel.site",
+          "score": 1.1516,
+          "name": "webmail.reflective-azure-chipmunk.147-93-170-17.cpanel.site",
+          "brand": "azure"
+        },
+        {
+          "domain": "support-booking-search.pages.dev",
+          "score": 1.1511,
+          "name": "support-booking-search.pages.dev",
+          "brand": "booking"
+        }
+      ]
+    },
+    "v2": {
+      "brands": [
+        [
+          "allegro",
+          63
+        ],
+        [
+          "google",
+          11
+        ],
+        [
+          "connection",
+          5
+        ],
+        [
+          "alias",
+          4
+        ],
+        [
+          "instagram",
+          4
+        ],
+        [
+          "support",
+          4
+        ],
+        [
+          "netflix",
+          2
+        ],
+        [
+          "tp-link",
+          2
+        ],
+        [
+          "claim",
+          2
+        ],
+        [
+          "prime",
+          2
+        ],
+        [
+          "maxio",
+          1
+        ],
+        [
+          "microsoft",
+          1
+        ],
+        [
+          "maxis",
+          1
+        ],
+        [
+          "icloud",
+          1
+        ],
+        [
+          "thorne",
+          1
+        ],
+        [
+          "facebook",
+          1
+        ],
+        [
+          "matis",
+          1
+        ],
+        [
+          "access",
+          1
+        ],
+        [
+          "moneygram",
+          1
+        ],
+        [
+          "jin10",
+          1
+        ],
+        [
+          "apple",
+          1
+        ],
+        [
+          "mavis",
+          1
+        ],
+        [
+          "ledger",
+          1
+        ],
+        [
+          "binance",
+          1
+        ],
+        [
+          "bradesco",
+          1
+        ],
+        [
+          "macromedia",
+          1
+        ],
+        [
+          "agentrouter",
+          1
+        ],
+        [
+          "andover",
+          1
+        ],
+        [
+          "batch",
+          1
+        ],
+        [
+          "corporate",
+          1
+        ],
+        [
+          "server",
+          1
+        ],
+        [
+          "amazon",
+          1
+        ],
+        [
+          "schwab",
+          1
+        ],
+        [
+          "karaoke",
+          1
+        ],
+        [
+          "suaporte",
+          1
+        ],
+        [
+          "juridice",
+          1
+        ]
+      ],
+      "suffixes": [
+        [
+          "com",
+          20
+        ],
+        [
+          "sbs",
+          14
+        ],
+        [
+          "cfd",
+          11
+        ],
+        [
+          "shop",
+          8
+        ],
+        [
+          "vercel.app",
+          8
+        ],
+        [
+          "chatgpt.site",
+          7
+        ],
+        [
+          "click",
+          6
+        ],
+        [
+          "top",
+          4
+        ],
+        [
+          "de",
+          4
+        ],
+        [
+          "pages.dev",
+          4
+        ],
+        [
+          "app",
+          3
+        ],
+        [
+          "ch",
+          3
+        ],
+        [
+          "digital",
+          3
+        ],
+        [
+          "cyou",
+          3
+        ],
+        [
+          "live",
+          2
+        ],
+        [
+          "fr",
+          2
+        ],
+        [
+          "lat",
+          2
+        ],
+        [
+          "workers.dev",
+          2
+        ],
+        [
+          "eu.cc",
+          1
+        ],
+        [
+          "at",
+          1
+        ],
+        [
+          "com.ph",
+          1
+        ],
+        [
+          "azure-api.net",
+          1
+        ],
+        [
+          "nl",
+          1
+        ],
+        [
+          "org",
+          1
+        ],
+        [
+          "direct.quickconnect.to",
+          1
+        ],
+        [
+          "pl",
+          1
+        ],
+        [
+          "ru",
+          1
+        ],
+        [
+          "cloud",
+          1
+        ],
+        [
+          "online",
+          1
+        ],
+        [
+          "ne",
+          1
+        ],
+        [
+          "info",
+          1
+        ],
+        [
+          "altervista.org",
+          1
+        ],
+        [
+          "ca",
+          1
+        ],
+        [
+          "lovable.app",
+          1
+        ],
+        [
+          "my.id",
+          1
+        ],
+        [
+          "site",
+          1
+        ],
+        [
+          "cc",
+          1
+        ]
+      ],
+      "domains": [
+        {
+          "domain": "valuegrow.sbs",
+          "score": 9.6535,
+          "name": "valuegrow.sbs",
+          "brand": "allegro"
+        },
+        {
+          "domain": "scalegrowthbase.click",
+          "score": 8.9919,
+          "name": "scalegrowthbase.click",
+          "brand": "allegro"
+        },
+        {
+          "domain": "bannner-18.cfd",
+          "score": 8.3826,
+          "name": "zudmaxio.urbeiglw.funcionarios.bannner-18.cfd",
+          "brand": "maxio"
+        },
+        {
+          "domain": "pl11118.top",
+          "score": 8.3367,
+          "name": "allegro.coppel.pl11118.top",
+          "brand": "allegro"
+        },
+        {
+          "domain": "on-microsoft-teams.sbs",
+          "score": 8.3364,
+          "name": "on-microsoft-teams.sbs",
+          "brand": "microsoft"
+        },
+        {
+          "domain": "optimaxiss.sbs",
+          "score": 7.6579,
+          "name": "optimaxiss.sbs",
+          "brand": "maxis"
+        },
+        {
+          "domain": "icloud-service.sbs",
+          "score": 7.6375,
+          "name": "icloud-service.sbs",
+          "brand": "icloud"
+        },
+        {
+          "domain": "arielmaplegrovehmd.shop",
+          "score": 7.4664,
+          "name": "arielmaplegrovehmd.shop",
+          "brand": "allegro"
+        },
+        {
+          "domain": "lucasmaplegrovexzd.shop",
+          "score": 7.4664,
+          "name": "lucasmaplegrovexzd.shop",
+          "brand": "allegro"
+        },
+        {
+          "domain": "5362391229-google-pixel-10-pro-xl-512gb.sbs",
+          "score": 7.3898,
+          "name": "5362391229-google-pixel-10-pro-xl-512gb.sbs",
+          "brand": "google"
+        },
+        {
+          "domain": "googleje.cfd",
+          "score": 7.3521,
+          "name": "www.googleje.cfd",
+          "brand": "google"
+        },
+        {
+          "domain": "googlest.sbs",
+          "score": 7.2883,
+          "name": "stfb333.googlest.sbs",
+          "brand": "google"
+        },
+        {
+          "domain": "google7p.cfd",
+          "score": 7.2766,
+          "name": "7pfb154.google7p.cfd",
+          "brand": "google"
+        },
+        {
+          "domain": "allenroth.shop",
+          "score": 7.2741,
+          "name": "www.staging.www.sitemap.allenroth.shop",
+          "brand": "allegro"
+        },
+        {
+          "domain": "google7p.sbs",
+          "score": 7.2128,
+          "name": "7pfb116.google7p.sbs",
+          "brand": "google"
+        },
+        {
+          "domain": "e07a-1798248014-alias.vercel.app",
+          "score": 7.0656,
+          "name": "e07a-1798248014-alias.vercel.app",
+          "brand": "alias"
+        },
+        {
+          "domain": "e07b-1798248014-alias.vercel.app",
+          "score": 7.0656,
+          "name": "e07b-1798248014-alias.vercel.app",
+          "brand": "alias"
+        },
+        {
+          "domain": "cxt06b-1798249704-alias.vercel.app",
+          "score": 6.9922,
+          "name": "cxt06b-1798249704-alias.vercel.app",
+          "brand": "alias"
+        },
+        {
+          "domain": "cxt06a-1798249704-alias.vercel.app",
+          "score": 6.9922,
+          "name": "cxt06a-1798249704-alias.vercel.app",
+          "brand": "alias"
+        },
+        {
+          "domain": "hawthorne-demo-01a0d5ac.vercel.app",
+          "score": 6.9035,
+          "name": "hawthorne-demo-01a0d5ac.vercel.app",
+          "brand": "thorne"
+        },
+        {
+          "domain": "publicvpn.eu.cc",
+          "score": 6.6432,
+          "name": "cache.netflix.com.id.publicvpn.eu.cc",
+          "brand": "netflix"
+        },
+        {
+          "domain": "to-link.click",
+          "score": 6.5729,
+          "name": "to-link.click",
+          "brand": "tp-link"
+        },
+        {
+          "domain": "nexflixo.sbs",
+          "score": 6.567,
+          "name": "nexflixo.sbs",
+          "brand": "netflix"
+        },
+        {
+          "domain": "allegro-con-vivace20.chatgpt.site",
+          "score": 6.4351,
+          "name": "allegro-con-vivace20.chatgpt.site",
+          "brand": "allegro"
+        },
+        {
+          "domain": "controlcar.app",
+          "score": 6.4319,
+          "name": "tattersallagroinsumos.controlcar.app",
+          "brand": "allegro"
+        },
+        {
+          "domain": "hotel-allegro.at",
+          "score": 6.4179,
+          "name": "statistics.hotel-allegro.at",
+          "brand": "allegro"
+        },
+        {
+          "domain": "allegro-tech.com",
+          "score": 6.3414,
+          "name": "allegro-tech.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "alppeak-allegrolokalni.com.ph",
+          "score": 6.3399,
+          "name": "alppeak-allegrolokalni.com.ph",
+          "brand": "allegro"
+        },
+        {
+          "domain": "regional.azure-api.net",
+          "score": 6.336,
+          "name": "allego-westeurope-01.regional.azure-api.net",
+          "brand": "allegro"
+        },
+        {
+          "domain": "allegri-sculpteur.com",
+          "score": 6.2294,
+          "name": "allegri-sculpteur.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "littlepepe-claim.live",
+          "score": 6.1534,
+          "name": "littlepepe-claim.live",
+          "brand": "claim"
+        },
+        {
+          "domain": "studioautopilot.com",
+          "score": 6.1519,
+          "name": "cpcontacts.allegromusicparker.studioautopilot.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "hotel-allegra.com",
+          "score": 6.1453,
+          "name": "hotel-allegra.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "alma-allegro.nl",
+          "score": 6.1187,
+          "name": "alma-allegro.nl",
+          "brand": "allegro"
+        },
+        {
+          "domain": "allegro-appassionato.org",
+          "score": 6.0804,
+          "name": "www.allegro-appassionato.org",
+          "brand": "allegro"
+        },
+        {
+          "domain": "gi8vn12.com",
+          "score": 6.0678,
+          "name": "allegrolokalne.gi8vn12.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "ellerca.com",
+          "score": 6.0483,
+          "name": "allegro.ellerca.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "smallgrowers-eg.com",
+          "score": 6.0382,
+          "name": "smallgrowers-eg.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "arte-caballero.com",
+          "score": 6.0382,
+          "name": "arte-caballero.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "fc-alegro.com",
+          "score": 6.0371,
+          "name": "fc-alegro.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "nullex.shop",
+          "score": 6.0094,
+          "name": "static.facebook.new.nullex.shop",
+          "brand": "facebook"
+        },
+        {
+          "domain": "allegra-elektra.direct.quickconnect.to",
+          "score": 5.9226,
+          "name": "allegra-elektra.direct.quickconnect.to",
+          "brand": "allegro"
+        },
+        {
+          "domain": "carolina-trallero.chatgpt.site",
+          "score": 5.8996,
+          "name": "carolina-trallero.chatgpt.site",
+          "brand": "allegro"
+        },
+        {
+          "domain": "carlosgallegos-315.chatgpt.site",
+          "score": 5.8444,
+          "name": "carlosgallegos-315.chatgpt.site",
+          "brand": "allegro"
+        },
+        {
+          "domain": "salapi.pl",
+          "score": 5.8256,
+          "name": "www.allegro.salapi.pl",
+          "brand": "allegro"
+        },
+        {
+          "domain": "livio-gallego.ch",
+          "score": 5.8155,
+          "name": "livio-gallego.ch",
+          "brand": "allegro"
+        },
+        {
+          "domain": "renewall-groupe.chatgpt.site",
+          "score": 5.8155,
+          "name": "renewall-groupe.chatgpt.site",
+          "brand": "allegro"
+        },
+        {
+          "domain": "tantra-allegria.fr",
+          "score": 5.8155,
+          "name": "tantra-allegria.fr",
+          "brand": "allegro"
+        },
+        {
+          "domain": "terra-allegoria.ru",
+          "score": 5.8155,
+          "name": "terra-allegoria.ru",
+          "brand": "allegro"
+        },
+        {
+          "domain": "halle-rohrbach.ch",
+          "score": 5.8155,
+          "name": "halle-rohrbach.ch",
+          "brand": "allegro"
+        },
+        {
+          "domain": "dallepro-ouest.fr",
+          "score": 5.8155,
+          "name": "dallepro-ouest.fr",
+          "brand": "allegro"
+        },
+        {
+          "domain": "allegory-ruby.chatgpt.site",
+          "score": 5.8155,
+          "name": "allegory-ruby.chatgpt.site",
+          "brand": "allegro"
+        },
+        {
+          "domain": "zulunity.cloud",
+          "score": 5.7569,
+          "name": "allegra-web-excel-proposals.zulunity.cloud",
+          "brand": "allegro"
+        },
+        {
+          "domain": "candelelalus.shop",
+          "score": 5.7227,
+          "name": "instagram.candelelalus.shop",
+          "brand": "instagram"
+        },
+        {
+          "domain": "mokshas.shop",
+          "score": 5.7227,
+          "name": "instagram.mokshas.shop",
+          "brand": "instagram"
+        },
+        {
+          "domain": "glowgesture.shop",
+          "score": 5.7227,
+          "name": "instagram.com.glowgesture.shop",
+          "brand": "instagram"
+        },
+        {
+          "domain": "xn--allegro-mbel-djb.de",
+          "score": 5.7227,
+          "name": "vpn.xn--allegro-mbel-djb.de",
+          "brand": "allegro"
+        },
+        {
+          "domain": "allegro-agentur.de",
+          "score": 5.7227,
+          "name": "allegro-agentur.de",
+          "brand": "allegro"
+        },
+        {
+          "domain": "matias.lat",
+          "score": 5.7175,
+          "name": "archivos.matias.lat",
+          "brand": "matis"
+        },
+        {
+          "domain": "riversignstraight.sbs",
+          "score": 5.6561,
+          "name": "www.access.riversignstraight.sbs",
+          "brand": "access"
+        },
+        {
+          "domain": "allegroimobiliaria.com",
+          "score": 5.6486,
+          "name": "allegroimobiliaria.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "localorbit.com",
+          "score": 5.6382,
+          "name": "valleyrootsfoodhubcsa.localorbit.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "support-uk.cfd",
+          "score": 5.6262,
+          "name": "dev.support-uk.cfd",
+          "brand": "support"
+        },
+        {
+          "domain": "allegra-au.ch",
+          "score": 5.6234,
+          "name": "de.allegra-au.ch",
+          "brand": "allegro"
+        },
+        {
+          "domain": "id83083.cfd",
+          "score": 5.6195,
+          "name": "moneygram-61411864.id83083.cfd",
+          "brand": "moneygram"
+        },
+        {
+          "domain": "secure-connection-tunnel528509.cfd",
+          "score": 5.5811,
+          "name": "secure-connection-tunnel528509.cfd",
+          "brand": "connection"
+        },
+        {
+          "domain": "secure-connection-tunnel098182.cfd",
+          "score": 5.5811,
+          "name": "secure-connection-tunnel098182.cfd",
+          "brand": "connection"
+        },
+        {
+          "domain": "secure-connection-tunnel339499.cfd",
+          "score": 5.5811,
+          "name": "secure-connection-tunnel339499.cfd",
+          "brand": "connection"
+        },
+        {
+          "domain": "secure-connection-tunnel153778.cfd",
+          "score": 5.5811,
+          "name": "secure-connection-tunnel153778.cfd",
+          "brand": "connection"
+        },
+        {
+          "domain": "secure-connection-tunnel165532.cfd",
+          "score": 5.5811,
+          "name": "secure-connection-tunnel165532.cfd",
+          "brand": "connection"
+        },
+        {
+          "domain": "academiaallegro.com",
+          "score": 5.5645,
+          "name": "academiaallegro.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "florianallegro.com",
+          "score": 5.5645,
+          "name": "chateauvandeleville.florianallegro.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "hiatuskeyallegro.com",
+          "score": 5.5645,
+          "name": "hiatuskeyallegro.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "karensavelle.com",
+          "score": 5.5541,
+          "name": "thesavellegroup.karensavelle.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "aussiesalon.com",
+          "score": 5.5541,
+          "name": "hqmalegrooming.aussiesalon.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "mysmallgroup.app",
+          "score": 5.5453,
+          "name": "mysmallgroup.app",
+          "brand": "allegro"
+        },
+        {
+          "domain": "jimjin1012.vercel.app",
+          "score": 5.5256,
+          "name": "jimjin1012.vercel.app",
+          "brand": "jin10"
+        },
+        {
+          "domain": "affordablegroomingaustralia.com",
+          "score": 5.5192,
+          "name": "account.affordablegroomingaustralia.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "belmareth-violetdappledlight.click",
+          "score": 5.5165,
+          "name": "belmareth-violetdappledlight.click",
+          "brand": "apple"
+        },
+        {
+          "domain": "stonehallgroup.online",
+          "score": 5.5093,
+          "name": "stonehallgroup.online",
+          "brand": "allegro"
+        },
+        {
+          "domain": "mavic.digital",
+          "score": 5.5044,
+          "name": "mavic.digital",
+          "brand": "mavis"
+        },
+        {
+          "domain": "caballeros-la-orden.pages.dev",
+          "score": 5.4916,
+          "name": "caballeros-la-orden.pages.dev",
+          "brand": "allegro"
+        },
+        {
+          "domain": "allegro.ne",
+          "score": 5.4775,
+          "name": "allegro.ne",
+          "brand": "allegro"
+        },
+        {
+          "domain": "ledger-all-models.live",
+          "score": 5.4769,
+          "name": "autoconfig.ledger-all-models.live",
+          "brand": "ledger"
+        },
+        {
+          "domain": "lallegro.com",
+          "score": 5.4563,
+          "name": "lallegro.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "googlest.cyou",
+          "score": 5.4123,
+          "name": "stfb356.googlest.cyou",
+          "brand": "google"
+        },
+        {
+          "domain": "xavierblog.top",
+          "score": 5.3691,
+          "name": "googlevps.xavierblog.top",
+          "brand": "google"
+        },
+        {
+          "domain": "clinica-caballero.workers.dev",
+          "score": 5.3671,
+          "name": "clinica-caballero.workers.dev",
+          "brand": "allegro"
+        },
+        {
+          "domain": "acegamers.top",
+          "score": 5.3572,
+          "name": "binance-demo.acegamers.top",
+          "brand": "binance"
+        },
+        {
+          "domain": "prime-office.cyou",
+          "score": 5.3495,
+          "name": "prime-office.cyou",
+          "brand": "prime"
+        },
+        {
+          "domain": "ickrc.info",
+          "score": 5.3451,
+          "name": "gbcjkwta.btfnkejg.bradesco.www.community.ickrc.info",
+          "brand": "bradesco"
+        },
+        {
+          "domain": "allegrorocchetto.altervista.org",
+          "score": 5.3418,
+          "name": "allegrorocchetto.altervista.org",
+          "brand": "allegro"
+        },
+        {
+          "domain": "trovasolutionsgroup.ca",
+          "score": 5.3314,
+          "name": "maplegrovechiro.trovasolutionsgroup.ca",
+          "brand": "allegro"
+        },
+        {
+          "domain": "micromedia-nl.lovable.app",
+          "score": 5.3278,
+          "name": "micromedia-nl.lovable.app",
+          "brand": "macromedia"
+        },
+        {
+          "domain": "fletes-caballero.pages.dev",
+          "score": 5.3269,
+          "name": "fletes-caballero.pages.dev",
+          "brand": "allegro"
+        },
+        {
+          "domain": "tubeless.cfd",
+          "score": 5.3143,
+          "name": "agentrouter-bridge.tubeless.cfd",
+          "brand": "agentrouter"
+        },
+        {
+          "domain": "pantallero-films.workers.dev",
+          "score": 5.283,
+          "name": "pantallero-films.workers.dev",
+          "brand": "allegro"
+        },
+        {
+          "domain": "xn--iiz.top",
+          "score": 5.2814,
+          "name": "claim.xn--iiz.top",
+          "brand": "claim"
+        },
+        {
+          "domain": "det.my.id",
+          "score": 5.2796,
+          "name": "graph.instagram.com.india.det.my.id",
+          "brand": "instagram"
+        },
+        {
+          "domain": "mexicain-zapatos-caballero01.pages.dev",
+          "score": 5.2707,
+          "name": "mexicain-zapatos-caballero01.pages.dev",
+          "brand": "allegro"
+        },
+        {
+          "domain": "minutewormnormal.sbs",
+          "score": 5.2693,
+          "name": "www.support.minutewormnormal.sbs",
+          "brand": "support"
+        },
+        {
+          "domain": "representativebladetooth.sbs",
+          "score": 5.2693,
+          "name": "www.support.representativebladetooth.sbs",
+          "brand": "support"
+        },
+        {
+          "domain": "buyallegro.com",
+          "score": 5.2653,
+          "name": "buyallegro.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "africa-social-support.click",
+          "score": 5.2565,
+          "name": "africa-social-support.click",
+          "brand": "support"
+        },
+        {
+          "domain": "joychurch.com",
+          "score": 5.2549,
+          "name": "smallgroups.joychurch.com",
+          "brand": "allegro"
+        },
+        {
+          "domain": "7cgoogle.cyou",
+          "score": 5.2481,
+          "name": "7cfb347.7cgoogle.cyou",
+          "brand": "google"
+        },
+        {
+          "domain": "adaragroup.sbs",
+          "score": 5.2424,
+          "name": "fri-closing-handover.adaragroup.sbs",
+          "brand": "andover"
+        },
+        {
+          "domain": "spala.app",
+          "score": 5.2234,
+          "name": "boutique-consulting-clie.google-portal-studio.spala.app",
+          "brand": "google"
+        },
+        {
+          "domain": "batchorbit.vercel.app",
+          "score": 5.2204,
+          "name": "batchorbit.vercel.app",
+          "brand": "batch"
+        },
+        {
+          "domain": "elijahgallegos1108.chatgpt.site",
+          "score": 5.2174,
+          "name": "elijahgallegos1108.chatgpt.site",
+          "brand": "allegro"
+        },
+        {
+          "domain": "andres98caballero42.chatgpt.site",
+          "score": 5.2174,
+          "name": "andres98caballero42.chatgpt.site",
+          "brand": "allegro"
+        },
+        {
+          "domain": "resi-next-corporate-template-lime.vercel.app",
+          "score": 5.2077,
+          "name": "resi-next-corporate-template-lime.vercel.app",
+          "brand": "corporate"
+        },
+        {
+          "domain": "vnv-test-server.click",
+          "score": 5.2057,
+          "name": "vnv-test-server.click",
+          "brand": "server"
+        },
+        {
+          "domain": "xn--edelmetall-grohandel-owb.de",
+          "score": 5.2044,
+          "name": "www.xn--edelmetall-grohandel-owb.de",
+          "brand": "allegro"
+        },
+        {
+          "domain": "xn--kulturhalle-rdermark-gbc.de",
+          "score": 5.2044,
+          "name": "www.xn--kulturhalle-rdermark-gbc.de",
+          "brand": "allegro"
+        },
+        {
+          "domain": "anaklabuanbatu.shop",
+          "score": 5.2043,
+          "name": "amp-link.anaklabuanbatu.shop",
+          "brand": "tp-link"
+        },
+        {
+          "domain": "smartdue.site",
+          "score": 5.2006,
+          "name": "google-backend.smartdue.site",
+          "brand": "google"
+        },
+        {
+          "domain": "amazonslot.lat",
+          "score": 5.1981,
+          "name": "amazonslot.lat",
+          "brand": "amazon"
+        },
+        {
+          "domain": "allegretto-b83.pages.dev",
+          "score": 5.1794,
+          "name": "allegretto-b83.pages.dev",
+          "brand": "allegro"
+        },
+        {
+          "domain": "trend-micro-trend.sbs",
+          "score": 5.1664,
+          "name": "schwab-charles.sbs.trend-micro-trend.sbs",
+          "brand": "schwab"
+        },
+        {
+          "domain": "my-cdn.sbs",
+          "score": 5.1664,
+          "name": "karaoke-sonic.my-cdn.sbs",
+          "brand": "karaoke"
+        },
+        {
+          "domain": "appwarden.cc",
+          "score": 5.158,
+          "name": "next-lowest-supported.appwarden.cc",
+          "brand": "suaporte"
+        },
+        {
+          "domain": "googl.digital",
+          "score": 5.1512,
+          "name": "googl.digital",
+          "brand": "google"
+        },
+        {
+          "domain": "969prime.click",
+          "score": 5.1464,
+          "name": "969prime.click",
+          "brand": "prime"
+        },
+        {
+          "domain": "faturar.digital",
+          "score": 5.1422,
+          "name": "juridico.faturar.digital",
+          "brand": "juridice"
+        }
+      ]
+    }
+  }
+}

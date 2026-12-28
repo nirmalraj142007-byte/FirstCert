@@ -1,4 +1,4 @@
-# For scripts/regen.py. All pinned: another version may draw the SVG differently.
+# For scripts/regen.py, and numpy also for scripts/train_scorer.py. All pinned: another version may draw the SVG differently.
 contourpy==1.4.0
 cycler==0.12.1
 fonttools==4.69.1

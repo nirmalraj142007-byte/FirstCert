@@ -41,10 +41,10 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@code tune}: applies the tuning rules to the downloaded slice, prints every number they use and
- * writes them to {@code results/raw/tuning/<run_id>.json}, and the best alerts to {@code
- * build/tuning/top200.csv} and {@code top200_domains.csv} (one alert per registrable domain). Only
- * with {@code --write-config} the result goes into the configuration files.
+ * {@code tune}: applies the tuning rules of scorer V1 to the downloaded slice, prints every number
+ * they use and writes them to {@code results/raw/tuning/<run_id>.json}, and the best alerts to
+ * {@code build/tuning/top200.csv} and {@code top200_domains.csv} (one alert per registrable
+ * domain). Only with {@code --write-config} the result goes into the configuration files.
  *
  * <p>With {@code --feeds-public} and {@code --feeds-private} it tunes all three rank weights and
  * chooses one by {@link VariantChoice}; of the feeds only totals are shown. Without them it tunes
@@ -63,7 +63,7 @@ final class TuneCommand {
     if (threads < 1) {
       throw new Args.UsageException("--threads must be at least 1");
     }
-    Path scorer = Path.of(a.get("scorer", JobSupport.DEFAULT_SCORER));
+    Path scorer = Path.of(a.get("scorer", "config/scorer-v1.json"));
     // Before the configuration changes, or the commit would count as dirty.
     RunInfo run = RunInfo.create(Config.fromEnv(System.getenv()));
     try {

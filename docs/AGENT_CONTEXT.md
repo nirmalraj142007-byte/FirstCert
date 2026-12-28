@@ -48,13 +48,16 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   characters one edit from a part of any label). A brand inside a token is EXACT, never also a TYPO of it; one that
   is EXACT or TYPO in a label is never APPROX there. Oracle and index (and `NaiveMatcher`, without APPROX) implement
   these rules separately: change all of them.
-- `core/score`: `Scorer`; every number is in `config/scorer-v1.json`, the words in `config/*.txt`. A match it ignores
-  (a `MatchClass` suppressed for the brand, TYPO or APPROX of an ordinary word, APPROX of a too short brand) scores
-  0. `RankWeight` has the variants V0 to V2. Tests use `ScorerConfig.withTuning` and never depend on tuned values.
+- `core/score`: `NameScorer.load` gives `WeightScorer` (v2, the default, `config/scorer-v2.json`: a sum of weights of
+  `MatchFeatures`; trained by `scripts/train_scorer.py`, never edited by hand) or `Scorer` (V1, `config/scorer-v1.json`,
+  kept for comparison). The words are in `config/*.txt`. A match they ignore (a `MatchClass` suppressed for the brand,
+  TYPO or APPROX of an ordinary word, APPROX of a too short brand, in v2 also service labels) scores 0. `NameWords` has
+  the rules both share. Tests use `ScorerConfig.withTuning` or their own files and never depend on tuned values.
 - `app/eval`: `SliceFetcher`, `Tuner` (rules in DECISIONS.md, phase 11, with amendment 2), `Positives` and `VariantChoice`
   (only for the rank weight), `DomainRanking` (places and tie-break, for every detector), `EvalGuard`: everything that evaluates
   calls `EvalGuard.requireFrozen()` first. The rules of the evaluation are docs/eval_rules.md. Tuning never sees
-  log entries from 2027-01-01 on.
+  log entries from 2027-01-01 on. `SliceNames`, `Listings`, `FeatureFile`, `DomainScores`, `FloorRule` (CLI `dataset`) make
+  the private files under `build/scorer-v2/` for training v2 and for `scripts/compare_detectors.py`, the one test of amendment 3.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by
