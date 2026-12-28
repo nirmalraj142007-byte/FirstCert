@@ -35,7 +35,7 @@ Current phase: 11, in progress: the tuning rules are fixed (docs/DECISIONS.md), 
 - `./gradlew :app:run --args="tail --once --log sycamore2027h1"`: newest full tile, one line per entry (index, timestamp, type)
 - `./gradlew :app:run --args="names --tile ct/src/test/resources/tiles/sycamore2027h1/tile/data/x007/x600/365 --first-index 1945693440"`: one line per certificate name (index, ascii, registrable, or index, REJECTED, reason)
 - `./gradlew -q :app:run --args="logs range --log sycamore2027h1 --from 2026-12-10T00:00:00Z --to 2026-12-10T06:00:00Z"`: entry and tile range of a time range (about a minute)
-- `slice measure --log sycamore2027h1,parcelyard2027h1 --from <ISO> --to <ISO> --tiles 20`: what the download of a range would cost, from a few tiles; `slice fetch` with the same options downloads it into `build/tuning/slice` (not in git), and run again it goes on where it stopped. Sample of 2026-12-28 for the dev slice, 10 tiles per log: 7.5 + 2.8 GB to download, 0.6 GB on disk, about 2.5 to 3.7 hours
+- `slice measure --log sycamore2027h1,parcelyard2027h1 --from <ISO> --to <ISO> --tiles 20`: what the download of a range would cost, from a few tiles; `slice fetch` with the same options downloads it into `build/tuning/slice` (not in git), and run again it goes on where it stopped; never more than 8 requests at a time per log, and all wait after a 429 or an error. Sample of 2026-12-28 for the dev slice, 10 tiles per log: 7.5 + 2.8 GB to download, 0.6 GB on disk, about 2.5 to 3.7 hours
 - `./gradlew :app:run --args="logs growth --minutes 60"`: checkpoint of every candidate each 60 s; writes `results/raw/log_growth/<run_id>.csv` and `<run_id>.summary.json`
 - `scripts/fetch_tranco.sh 2026-12-09`: downloads that day's Tranco list to `data/tranco/<ID>.csv.gz`, prints ID and SHA-256
 - `./gradlew :app:run --args="watchlist build --tranco-id 382KL"`: rebuilds `data/watchlist/watchlist-v0.json` (options `--limit`, `--out`; `--tranco-id` defaults to 382KL). `--limit 200000 --out data/watchlist/watchlist-v1.json` rebuilds the large one; the log has build time and tier counts
@@ -81,8 +81,9 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 
 ## Open issues
 - The feed collector's scheduled runs all succeed, but GitHub starts only about 5 a day instead of 96: from 2026-12-25 21:07 to 2026-12-27 23:52 11 scheduled runs, 213 missed slots, gaps of up to 7 hours. Owner decision of 2026-12-28: leave it. PhishStats, phishunt and PhishTank carry their own listing times, so rare polls do not make those less exact; an entry of phishunt or PhishTank that comes and goes between two polls is missed. Only OpenPhish has no times (docs/feeds.md).
-- Phase 11, evaluation rules, OpenPhish only: the worst-case listing time of a host is the earlier of (first poll that shows it - 12 h) and the previous successful poll (`ok` or `not_modified`).
-- Phase 11, evaluation rules and the K = 500 cut: similar brands fill the top places with one name (10 of the first 30 alerts were of one). Rank by distinct registrable domain, using the best score of its alerts, in the same way for every detector.
+- The evaluation rules are docs/eval_rules.md: OpenPhish worst case, ranking by distinct registrable domain, CERT Polska as its own group.
+- The evaluation migration of phase 22 is V5: V3 holds the scores and V4 the leases.
+- The phase that makes the top-500 phished-brand list needs PhishStats titles from 14 to 31 December 2026, which the poller does not store: ask the API with `_where=(date,gt,...)` and the key.
 - Add the secret `SAFEBROWSING_KEY` before 2027-01-01; until then Safe Browsing is skipped. Check that the first run after that says `key_ok` (or `ok`).
 - Recount new registrable domains on 2026-12-31 from live polls: the evaluation needs at least 300 in 1-15 January. The backfill of 25 December suggests about 30 a day (about 450), before any filter of the evaluation-set rule.
 - The workflow's `actions/checkout@v4` and `actions/setup-python@v5` target Node 20, which GitHub has deprecated (ci.yml uses `checkout@v4` too).
@@ -119,6 +120,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - Building an index (or `match` without `--index`) needs `data/tranco/<ID>.csv.gz`; reading a .fcix file does not.
 - Known limits of APPROX: one edit only, brands of 6 to 24 characters, and long names may reach the probe cap; subdomain padding can use it up, which hides APPROX matches but no EXACT or TYPO ones in the registrable label.
 - `BrandIndex.probeOverflows()` is not exported as a metric yet.
+- Known limit, accepted: an ordinary word is only the exact matched text, so `mycloud`, which matches icloud as `ycloud`, still gives alerts when `cloud` is an ordinary word.
 - Containment is noisy: the fixture alerts include ordinary words that are brands (`origin`, `capital`, `coral`). A keyword counts as a word of its own or directly next to the match; next to the match it may be the start of another word (`auth` in `paypalauthor`; in the fixtures `account` in `harveyaccounting.com`, now 16th of the registrable domains).
 - `Pipeline` handles full tiles only.
 - `alerts.score` and `jobs.scorer_sha` are NULL in jobs from before phase 10; `watchlists.rules` and `jobs.instance_types` are always NULL, and nothing writes `checkpoints` yet (they are not verified before phase 15).

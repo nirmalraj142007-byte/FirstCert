@@ -19,6 +19,23 @@ class RetryingTileSourceTest {
 
   private final List<Duration> waits = new ArrayList<>();
 
+  /** Time passes only by waiting. */
+  private final RetryingTileSource.Timer timer =
+      new RetryingTileSource.Timer() {
+        private long nanos;
+
+        @Override
+        public long nanos() {
+          return nanos;
+        }
+
+        @Override
+        public void sleep(Duration d) {
+          waits.add(d);
+          nanos += d.toNanos();
+        }
+      };
+
   /** Fails with the given errors one after the other, then gives {@link #TILE}. */
   private RetryingTileSource failing(int attempts, RuntimeException... errors) {
     Iterator<RuntimeException> next = Arrays.asList(errors).iterator();
@@ -29,7 +46,7 @@ class RetryingTileSourceTest {
           }
           return TILE;
         };
-    return new RetryingTileSource(source, attempts, waits::add);
+    return new RetryingTileSource(source, attempts, timer);
   }
 
   private static LogUnavailableException busy(Optional<Duration> retryAfter) {
@@ -64,6 +81,16 @@ class RetryingTileSourceTest {
         assertThrows(CtFetchException.class, () -> source.fetch(TileSearchTest.LOG, 1, 256));
     assertEquals(Reason.BAD_BODY, e.reason());
     assertEquals(1, waits.size());
+  }
+
+  /** Another request for another tile has to wait as well. */
+  @Test
+  void aBusyLogGetsAPauseFromEveryone() {
+    RetryingTileSource source = failing(1, busy(Optional.of(Duration.ofSeconds(9))));
+    assertThrows(LogUnavailableException.class, () -> source.fetch(TileSearchTest.LOG, 1, 256));
+    assertEquals(List.of(), waits);
+    source.fetch(TileSearchTest.LOG, 2, 256);
+    assertEquals(List.of(Duration.ofSeconds(10)), waits);
   }
 
   @Test

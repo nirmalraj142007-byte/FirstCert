@@ -7,3 +7,4 @@
 - Node kill: recovery <= 15 s; 0 lost, 0 duplicated.
 - Embarrassing: FirstCert under 1.5x phishing_catcher + top-500; more than 5,000 alerts/day with under 5% precision at K; under 2x at 4 workers; N under 100.
 - Amendments: (none yet; the evaluation-set rule is added on day 13, before the window opens).
+- Amendment 2026-12-28: evaluation rules as in docs/eval_rules.md, committed before the window opens.

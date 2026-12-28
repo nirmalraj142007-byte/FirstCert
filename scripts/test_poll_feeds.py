@@ -96,7 +96,7 @@ class PollerTest(unittest.TestCase):
         return {line["source"]: line for line in lines}
 
     def rows(self, source):
-        data = self.public if source == "phishunt" else self.private
+        data = self.public if source in ("phishunt", "certpl") else self.private
         return [
             row
             for path in sorted((data / source).glob("*/*.csv"))
@@ -166,6 +166,22 @@ class PollerTest(unittest.TestCase):
         self.assertEqual("false", b["ct_only"])
         self.assertEqual("2026-12-25T10:00:00Z", self.rows("phishstats")[0]["first_seen"])
         self.assertEqual("2026-12-25T13:09:37Z", self.rows("phishtank")[0]["first_seen"])
+
+    def test_keeps_the_first_time_of_a_certpl_domain_and_never_samples_it(self):
+        host, *_ = sampled_hosts(1)
+        entry = {"RegisterPositionId": 1, "DomainAddress": host, "DeleteDate": None}
+        other = {"DomainAddress": "Other.Example", "InsertDate": "2027-01-02T09:30:00+01:00"}
+        late = entry | {"InsertDate": "2027-01-02T09:00:00+00:00"}
+        early = entry | {"InsertDate": "2027-01-01T08:00:00+00:00"}
+        self.serve("certpl", json.dumps([other, late, early, {"DomainAddress": None}, "x"]))
+        line = self.run_poll(INSIDE, (self.source("certpl"),))["certpl"]
+
+        self.assertEqual(("ok", 2), (line["status"], line["rows_new"]))
+        self.assertEqual(
+            {host: "2027-01-01T08:00:00Z", "other.example": "2027-01-02T08:30:00Z"},
+            {row["host"]: row["first_seen"] for row in self.rows("certpl")},
+        )
+        self.assertFalse((self.private / "sb_sample.csv").exists())
 
     def test_records_failures_and_goes_on(self):
         self.serve("phishtank", "gone", status=410)

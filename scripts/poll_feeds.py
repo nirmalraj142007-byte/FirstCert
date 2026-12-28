@@ -170,6 +170,17 @@ def parse_phishtank(body: bytes) -> Iterator[Entry]:
             yield Entry(row["url"], timestamp(row["submission_time"]))
 
 
+def parse_certpl(body: bytes) -> Iterator[Entry]:
+    """Domains, not URLs. The oldest entry first: a domain can come back after 6 months."""
+    entries = []
+    for item in parse_json_list(body):
+        domain = item.get("DomainAddress") if isinstance(item, dict) else None
+        if isinstance(domain, str):
+            entries.append(Entry(f"http://{domain}/", timestamp(item.get("InsertDate"))))
+    # An entry without a readable time comes last: the time of another one is worth more.
+    yield from sorted(entries, key=lambda e: e.first_seen or "9999")
+
+
 @dataclass(frozen=True)
 class Source:
     name: str
@@ -187,6 +198,8 @@ class Source:
     key_env: str = ""
     max_pages: int = 1
     page_size: int = 0
+    # Whether its hosts can enter the Safe Browsing sample.
+    sampled: bool = True
 
 
 SOURCES = (
@@ -218,6 +231,15 @@ SOURCES = (
         # Without an application key PhishTank allows 75 downloads in 3 days.
         min_interval_s=3600,
         redirects=("https://data.phishtank.com/", "https://cdn.phishtank.com/"),
+    ),
+    # CERT Polska's Warning List. Many more hosts than the others, and for Polish users.
+    Source(
+        "certpl",
+        "https://hole.cert.pl/domains/v2/domains.json",
+        parse_certpl,
+        300,
+        public=True,
+        sampled=False,
     ),
 )
 
@@ -309,11 +331,13 @@ class History:
     """What the earlier CSVs hold."""
 
     seen: dict[str, set[tuple[str, str]]]
-    # Per host, the earliest listing; None when it may be older than anything known.
+    # Per host of a sampled source, the earliest listing; None when it may be older than anything known.
     listed: dict[str, datetime | None]
 
-    def add(self, source: str, row: dict[str, str], backfill: bool) -> None:
-        self.seen.setdefault(source, set()).add((row["host"], row["url_sha256"]))
+    def add(self, source: Source, row: dict[str, str], backfill: bool) -> None:
+        self.seen.setdefault(source.name, set()).add((row["host"], row["url_sha256"]))
+        if not source.sampled:
+            return
         at = parse_time(row["first_seen"])
         if at is None and not backfill:
             # New since the previous poll, so listed about now.
@@ -340,7 +364,7 @@ def read_history(public: Path, private: Path | None) -> History:
         }
         for path in sorted((data / source.name).glob("*/*.csv")):
             for row in read_csv(path):
-                history.add(source.name, row, row["polled_at"] in backfills)
+                history.add(source, row, row["polled_at"] in backfills)
     return history
 
 
@@ -457,7 +481,7 @@ def poll(
             "source_version": version,
         }
         rows.append(row)
-        history.add(source.name, row, backfill)
+        history.add(source, row, backfill)
     if not usable:
         # Keep the old validators, so that the next run downloads again.
         return line | {"status": "no_rows", "rows_feed": 0}

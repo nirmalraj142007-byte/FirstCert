@@ -7,6 +7,7 @@ What `scripts/poll_feeds.py` reads and writes. Terms were read on 2026-12-25; th
 | source | stored in | why |
 |--------|-----------|-----|
 | phishunt | public `data` branch | CC0 |
+| CERT Polska | public `data` branch | any use by anyone is allowed |
 | PhishStats | private repository | no redistribution without written permission |
 | OpenPhish community | private repository | no distribution to third parties without written permission |
 | PhishTank | private repository | no clear right to republish (see below) |
@@ -22,6 +23,8 @@ Anything published from restricted sources is a total (counts, rates), never a h
 ## Attribution
 
 - **phishunt**: data from [phishunt.io](https://phishunt.io/), CC0 1.0.
+- **CERT Polska**: data from the [Warning List](https://cert.pl/en/warning-list/) of CERT Polska
+  (NASK-PIB). They do not take part in this project and do not endorse it.
 - **PhishStats**: data from [PhishStats](https://phishstats.info/).
 - **OpenPhish**: data from the [OpenPhish](https://openphish.com/) community feed.
 - **PhishTank**: data from [PhishTank](https://phishtank.org/), operated by Cisco Talos; its site
@@ -38,23 +41,25 @@ Anything published from restricted sources is a total (counts, rates), never a h
 | phishunt | `first_seen`, ISO 8601 | second | hourly (its API page); `Last-Modified` has moved sooner | every run |
 | OpenPhish community | none | - | every 12 h | every run |
 | PhishTank | `submission_time`, ISO 8601 | second | hourly | at most once an hour |
+| CERT Polska | `InsertDate`, ISO 8601 | second | minutes (asks users to update every 5 min) | every run |
 | Safe Browsing v4 | none (not a listing source) | - | - | every run |
 
 ## How exact the listing times are
 
 GitHub starts only about 5 of the 96 scheduled runs a day (see STATE.md). What that means:
 
-- **PhishStats, phishunt, PhishTank**: the feed gives every entry its own time, to the second, and
+- **PhishStats, phishunt, PhishTank, CERT Polska**: the feed gives every entry its own time, to the second, and
   `first_seen` is that time. It does not depend on when we poll, so rare polls do not make it less
   exact. phishunt and PhishTank list only what is active or online now, so an entry that comes and
   goes between two polls is missed; what is stored still has the right time.
+  CERT Polska keeps every entry for 6 months, so nothing is missed there.
 - **OpenPhish**: no times. An entry is new in the first poll that shows it. Its worst-case (earliest
   possible) listing time is the earlier of that poll minus 12 hours, the publisher's update interval,
   and the previous successful poll. A poll is successful with status `ok` or `not_modified`; use
   `polled_at` in `data/polls.csv`. Rows with `backfill` true were listed at an unknown earlier time.
   `resolution_s` (43,200) is only the publisher's interval, not this bound.
 
-Phase 11's evaluation rules must use the worst-case time for OpenPhish.
+docs/eval_rules.md uses the worst-case time for OpenPhish.
 
 ## First run on GitHub (2026-12-25 15:58 UTC, backfill)
 
@@ -118,6 +123,19 @@ undercounted, and OpenPhish is not in these figures.
 - `first_seen` is `submission_time`. The feed lists verified entries, so an entry can appear later
   than that time says.
 
+## CERT Polska (Warning List)
+
+- URL: `https://hole.cert.pl/domains/v2/domains.json`, a JSON list with `DomainAddress`, `InsertDate`
+  and `DeleteDate`; about 23 MB, 129,552 domains of the last 6 months on 2026-12-28. Supports `ETag`.
+- Terms: "Data usage policy" on https://cert.pl/en/warning-list/ (read 2026-12-28): "may be used by any
+  user for any purpose, including commercial purposes", no attribution needed. Naming the source must
+  not suggest cooperation or endorsement, and names and logos must not mislead.
+- It lists domains that trick Polish internet users: 300 to 2,000 a day in December 2026. The evaluation
+  reports it as its own group (docs/eval_rules.md).
+- It gives domains, not URLs: `url_sha256` is the SHA-256 of `http://<domain>/`. A domain that is listed
+  again keeps its first time. Withdrawn entries (`DeleteDate`, 50 on 2026-12-28) are stored like others.
+- Its hosts do not enter the Safe Browsing sample.
+
 ## Google Safe Browsing (Lookup API v4)
 
 - URL: `https://safebrowsing.googleapis.com/v4/threatMatches:find`, key in the `X-Goog-Api-Key`
@@ -152,6 +170,6 @@ slot and the earlier one shows in `missed_slots`. Time differences must come fro
 
 A host enters the sample when `int(sha256(host)[:8], 16) % 1000 < 25`, until 200 are in it, and only
 if it was first listed from 2027-01-01 00:00 UTC on. The first listing is the earliest `first_seen`
-over all sources; without one, the time of the poll that first saw it. A host that was already there
+over all sources except CERT Polska; without one, the time of the poll that first saw it. A host that was already there
 in a backfill without a time is left out. Sampled hosts are checked on every run while they are less
 than 48 hours old. Before 2027-01-01 a run only tests the key with Google's test page.
