@@ -1,6 +1,6 @@
 # State
 
-Current phase: 11, in progress. Done: rules of tuning and evaluation, dev slice download, `tune`, `EvalGuard`, `make freeze` (for the owner), V4 leases, CERT Polska feed, watchlist-v1 as default. Open: the tuning run itself and the full checks.
+Current phase: 11, in progress. Done: rules of tuning and evaluation, dev slice download, `tune`, `EvalGuard`, `make freeze` (for the owner), V4 leases, CERT Polska feed, watchlist-v1 as default. The tuning run is done; the freeze waits for the owner.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -83,6 +83,9 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 | 2026-12-25 | 15:12 UTC | 15:14 UTC | t4g.small (stopped) | PASS |
 
 ## Open issues
+- **Before the freeze, for the owner: two things in the tuning result (run 20261228T114347Z-31281f) look wrong.** The rules were applied as written and nothing was changed.
+  1. Rule 1 made 17,567 of 200,000 brands stopwords (43% of those with 6 characters), which removes their EXACT matches too. Among them: kraken, ledger, trezor, opensea, chase, revolut, nubank, bet365, 1password, inpost. The rule counts all types before any floor: 13,022 of them are over 2,000 a day only because of APPROX, and 8,965 have fewer than 100 EXACT alerts a day.
+  2. The score leaves little room below the top brands. At the floor of 0.70 only brands up to rank 9,991 can still give an alert (7,485, of them 6,555 not stopwords), those below rank 709 only with a keyword and at least two hyphens. The place 500 of a day needs a score of about 1.20 to 1.35, which only the brands up to rank 12 can reach (google, cloudflare, amazonaws, facebook, ezviz7, fbcdn, gstatic, microsoft, youtube, apple); paypal reaches 0.89 at most. So K = 500 would hold almost only names like facebook-...: 192 of the 200 best domains are `facebook...ph`. This comes from the rank weight 1 / log10(rank + 9), which no tuning rule touches.
 - The feed collector's scheduled runs all succeed, but GitHub starts only about 5 a day instead of 96: from 2026-12-25 21:07 to 2026-12-27 23:52 11 scheduled runs, 213 missed slots, gaps of up to 7 hours. Owner decision of 2026-12-28: leave it. PhishStats, phishunt and PhishTank carry their own listing times, so rare polls do not make those less exact; an entry of phishunt or PhishTank that comes and goes between two polls is missed. Only OpenPhish has no times (docs/feeds.md).
 - The evaluation rules are docs/eval_rules.md: OpenPhish worst case, ranking by distinct registrable domain, CERT Polska as its own group.
 - The evaluation migration of phase 22 is V5: V3 holds the scores and V4 the leases.
