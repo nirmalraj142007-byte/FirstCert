@@ -18,7 +18,7 @@ import java.util.HexFormat;
 
 /** Shared helpers for the subcommands that write jobs to the database. */
 final class JobSupport {
-  private static final String DEFAULT_SCORER = "config/scorer-v1.json";
+  static final String DEFAULT_SCORER = "config/scorer-v1.json";
 
   private JobSupport() {}
 
@@ -38,7 +38,7 @@ final class JobSupport {
         ScorerConfig.load(Path.of(a.get("scorer", DEFAULT_SCORER))), index.watchlist());
   }
 
-  private static byte[] sha256(Path file) {
+  static byte[] sha256(Path file) {
     // Not in one piece: the index of 200,000 brands has 160 MB.
     try (DigestInputStream in =
         new DigestInputStream(Files.newInputStream(file), MessageDigest.getInstance("SHA-256"))) {

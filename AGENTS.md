@@ -12,7 +12,7 @@ Before any change, read docs/AGENT_CONTEXT.md and docs/STATE.md; update docs/STA
 - Never write secrets to files, commits or output.
 - GHCR image names are lowercase (ghcr.io/nirmalraj142007-byte/firstcert).
 - Every results file carries env, git_sha, run_id.
-- After phase 11, never change core/src/main, config/ or data/watchlist/ (frozen at tag frozen-v1).
+- After phase 11, never change core/src/main, config/, data/watchlist/ or baselines/phishing-catcher/ (frozen at tag frozen-v1).
 - Append to docs/DECISIONS.md, never rewrite it.
 - Every phase ends with ./gradlew build, make fuzz-short, make stress, make ui-check, make up/down (make targets exist from phase 0b), a commit, and a plain-language explanation.
 

@@ -143,7 +143,7 @@ public final class JdbcAlertSink implements AlertSink {
    * EXACT over TYPO over APPROX, then the smallest distance, the lowest label index, the lowest
    * start and the first name in alphabetical order.
    */
-  static Collection<AlertCandidate> onePerCertificateAndBrand(List<AlertCandidate> alerts) {
+  public static Collection<AlertCandidate> onePerCertificateAndBrand(List<AlertCandidate> alerts) {
     Map<CertificateAndBrand, AlertCandidate> kept = new LinkedHashMap<>();
     alerts.stream()
         .sorted(PREFERENCE)

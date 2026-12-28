@@ -1,6 +1,7 @@
 package firstcert.app.cli;
 
 import firstcert.app.config.Config;
+import firstcert.app.eval.NotFrozenException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -40,6 +41,8 @@ public final class Main {
         case "match" -> MatchCommand.run(rest, System.out);
         case "replay" -> ReplayCommand.run(rest, System.out);
         case "slice" -> SliceCommand.run(rest, System.out);
+        case "tune" -> TuneCommand.run(rest, System.out);
+        case "freeze-message" -> FreezeCommand.run(rest, System.out);
         case "api" -> ApiCommand.run(rest);
         default -> throw new Args.UsageException("unknown command: " + command);
       }
@@ -47,6 +50,9 @@ public final class Main {
       System.err.println(e.getMessage());
       System.err.println(USAGE);
       System.exit(2);
+    } catch (NotFrozenException e) {
+      System.err.println(e.getMessage());
+      System.exit(NotFrozenException.EXIT_CODE);
     } catch (RuntimeException e) {
       LOG.error("{} failed", command, e);
       System.exit(1);
@@ -68,12 +74,14 @@ public final class Main {
         tail --follow [--log sycamore2027h1] --minutes <m> --sink jdbc \
       [--index <file.fcix> | --watchlist <json>]
         names --tile <path> --first-index <n>
-        watchlist build --tranco-id <ID> [--limit 10000] [--out data/watchlist/watchlist-v0.json]
+        watchlist build --tranco-id <ID> [--limit 200000] [--out data/watchlist/watchlist-v1.json]
         index build --watchlist <json> --out <dir>
-        match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v0.json]
+        match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v1.json]
         replay --source fixtures|http --log <name> --from-tile <a> --to-tile <b, exclusive> \
       [--sink stdout|jdbc [--reuse]] [--threads <n>] [--index <file.fcix> | --watchlist <json>]
-        api [--watchlist data/watchlist/watchlist-v0.json]\
+        tune [--slice build/tuning/slice] [--write-config]
+        freeze-message
+        api [--watchlist data/watchlist/watchlist-v1.json]\
       """;
 
   static String version() {

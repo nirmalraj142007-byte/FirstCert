@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /** The committed watchlist, log list and tiles. Paths are relative to the app module. */
@@ -27,8 +28,12 @@ public final class PipelineFixtures {
 
   public static final LogInfo LOG = LogList.byName(logList(), "sycamore2027h1");
   public static final BrandIndex INDEX = index();
-  public static final Scorer SCORER =
-      new Scorer(ScorerConfig.load(Path.of("../config/scorer-v1.json")), INDEX.watchlist());
+
+  /** With the values from before tuning, so that no test depends on its result. */
+  public static final ScorerConfig UNTUNED =
+      ScorerConfig.load(Path.of("../config/scorer-v1.json")).withTuning(Set.of(), Set.of(), 6, 0.1);
+
+  public static final Scorer SCORER = new Scorer(UNTUNED, INDEX.watchlist());
   public static final TileSource TILE_FILES = new FileTileSource(ROOT);
 
   /** Any number of real tiles: tile n is one of the five saved ones. */

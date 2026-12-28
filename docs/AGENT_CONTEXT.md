@@ -48,7 +48,12 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   characters one edit from a part of any label). A brand inside a token is EXACT, never also a TYPO of it; one that
   is EXACT or TYPO in a label is never APPROX there. Oracle and index (and `NaiveMatcher`, without APPROX) implement
   these rules separately: change all of them.
-- `core/score`: `Scorer`; every number is in `config/scorer-v1.json`, the keywords in `config/keywords.txt`.
+- `core/score`: `Scorer`; every number is in `config/scorer-v1.json`, the words in `config/*.txt`. A match it ignores
+  (stopword brand, TYPO or APPROX of an ordinary word, APPROX of a too short brand) scores 0. Tests use
+  `ScorerConfig.withTuning` and never depend on tuned values.
+- `app/eval`: `SliceFetcher`, `Tuner` (rules in DECISIONS.md, phase 11), `EvalGuard`: everything that evaluates
+  calls `EvalGuard.requireFrozen()` first. The rules of the evaluation are docs/eval_rules.md. Tuning never sees
+  log entries from 2027-01-01 on.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by

@@ -2,7 +2,6 @@ package firstcert.app.pipeline;
 
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.core.match.BrandIndex;
-import firstcert.core.normalize.Normalizer;
 import firstcert.core.score.Scorer;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
@@ -39,11 +38,10 @@ public final class Pipeline {
 
   private static final Logger LOG = LoggerFactory.getLogger(Pipeline.class);
 
-  private final BrandIndex index;
   private final Scorer scorer;
+  private final CertificateMatcher matcher;
   private final int maxFetchPerLog;
   private final int threads;
-  private final Normalizer normalizer = new Normalizer();
   private final Map<String, Semaphore> permits = new ConcurrentHashMap<>();
   private final LongAccumulator maxQueueSize = new LongAccumulator(Math::max, 0);
 
@@ -56,8 +54,8 @@ public final class Pipeline {
     if (maxFetchPerLog < 1 || threads < 1) {
       throw new IllegalArgumentException("maxFetchPerLog and threads must be at least 1");
     }
-    this.index = index;
     this.scorer = scorer;
+    this.matcher = new CertificateMatcher(index, scorer);
     this.maxFetchPerLog = maxFetchPerLog;
     this.threads = threads;
   }
@@ -79,9 +77,7 @@ public final class Pipeline {
     CompletableFuture<Void> outcome = new CompletableFuture<>();
     EntryProcessor processor =
         new EntryProcessor(
-            index,
-            scorer,
-            normalizer,
+            matcher,
             threads,
             queue,
             sink,

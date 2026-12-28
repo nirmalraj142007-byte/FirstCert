@@ -1,4 +1,4 @@
-.PHONY: build test fuzz-short stress ui-check web-dev up down logs fixtures bench bench-quick results results-check script-tests demo aws-up aws-pause aws-down aws-check aws-secrets
+.PHONY: build test fuzz-short stress ui-check web-dev up down logs fixtures bench bench-quick results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
 
 build:
 	./gradlew build
@@ -71,6 +71,16 @@ script-tests: $(RESULTS_VENV)/.installed
 
 demo:
 	@echo "added in a later phase"
+
+# Run by the owner, once, at the end of phase 11. After it, `EvalGuard` refuses to evaluate if the
+# matcher, the configuration, the watchlists or the phishing_catcher port differ from the tag. The
+# index file named in the tag (build/index/watchlist-v1.fcix, private) has to be kept.
+freeze:
+	@test -z "$$(git status --porcelain)" || { echo "freeze: the working tree is not clean" >&2; exit 1; }
+	./gradlew -q :app:installDist
+	message="$$(FC_INDEX_DIR=build/index app/build/install/firstcert/bin/firstcert freeze-message)" \
+		&& git tag -a frozen-v1 -m "$$message" \
+		&& git push origin frozen-v1
 
 # AWS: the scripts use the profile "firstcert" and act only on resources tagged app=firstcert.
 aws-secrets:

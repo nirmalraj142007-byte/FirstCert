@@ -4,14 +4,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import firstcert.app.eval.SliceEntry;
+import firstcert.app.eval.SliceFetcher;
+import firstcert.app.eval.SliceFile;
+import firstcert.core.score.ScorerConfig;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -110,6 +120,58 @@ class CliTest {
       List<String> all = new ArrayList<>(List.of(sub));
       all.addAll(args);
       assertThrows(Args.UsageException.class, () -> SliceCommand.run(all, System.out));
+    }
+  }
+
+  @Test
+  void tuneWritesResultsAndOnlyOnRequestTheConfiguration(@TempDir Path dir) throws IOException {
+    Path slice = dir.resolve("slice");
+    Path log = slice.resolve("log1");
+    List<Path> files = SliceFetcher.files(log, 0, 1);
+    Files.createDirectories(log);
+    Files.writeString(
+        log.resolve("slice.json"),
+        """
+        {"log": "log1", "from": "2026-12-10T00:00:00Z", "to": "2026-12-10T06:00:00Z",
+         "first_entry": 0, "end_entry": 256}
+        """);
+    List<String> args =
+        new ArrayList<>(
+            List.of("--slice", slice.toString(), "--scorer", dir + "/config/scorer-v1.json"));
+    args.addAll(List.of("--watchlist", "../data/watchlist/watchlist-v0.json"));
+    args.addAll(List.of("--out", dir + "/results", "--csv-out", dir + "/csv", "--threads", "1"));
+    assertThrows(Args.UsageException.class, () -> TuneCommand.run(args, System.out));
+
+    long time = Instant.parse("2026-12-10T01:00:00Z").toEpochMilli();
+    try (SliceFile.Writer w =
+        new SliceFile.Writer(Files.newOutputStream(files.getFirst()), "log1", 0, 1)) {
+      w.write(new SliceEntry(0, time, new byte[32], List.of("paypal-login-x.com")));
+      w.finish(0);
+    }
+    Path config = dir.resolve("config");
+    Files.createDirectories(config);
+    for (String name :
+        List.of("scorer-v1.json", "keywords.txt", "stopwords-v1.txt", "ordinary-words-v1.txt")) {
+      Files.copy(Path.of("../config", name), config.resolve(name));
+    }
+    Files.writeString(config.resolve("stopwords-v1.txt"), "paypal\n");
+    String before = Files.readString(config.resolve("scorer-v1.json"));
+    assertTrue(run(o -> TuneCommand.run(args, o)).contains("floor 0.10 (chosen)"));
+    assertEquals("paypal\n", Files.readString(config.resolve("stopwords-v1.txt")));
+    assertEquals(before, Files.readString(config.resolve("scorer-v1.json")));
+    List<String> csv = Files.readAllLines(dir.resolve("csv/top200.csv"));
+    assertTrue(csv.get(1).contains(",paypal-login-x.com,paypal,"), csv.get(1));
+
+    args.add("--write-config");
+    run(o -> TuneCommand.run(args, o));
+    assertEquals("", Files.readString(config.resolve("stopwords-v1.txt")));
+    ScorerConfig written = ScorerConfig.load(config.resolve("scorer-v1.json"));
+    assertEquals(0.1, written.scoreFloor());
+    try (Stream<Path> results = Files.list(dir.resolve("results"))) {
+      JsonNode doc = new ObjectMapper().readTree(results.findFirst().orElseThrow().toFile());
+      for (String field : List.of("env", "git_sha", "run_id", "floors", "brands", "tokens")) {
+        assertTrue(doc.has(field), field);
+      }
     }
   }
 

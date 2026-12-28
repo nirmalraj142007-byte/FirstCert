@@ -4,6 +4,8 @@ x-app-env: &app-env
   FC_DB_USER: ${FC_DB_USER:-firstcert}
   FC_DB_PASSWORD: ${FC_DB_PASSWORD}
   FC_ENV: ${FC_ENV:-local}
+  # Building the index of watchlist-v1 needs a heap of about 370 MiB; this gives 614 of the 1,024.
+  JAVA_OPTS: -XX:MaxRAMPercentage=60
 
 services:
   postgres:
@@ -28,6 +30,7 @@ services:
     pull_policy: never # built by the api service
     command: ["replay", "--source", "fixtures", "--sink", "jdbc", "--reuse"]
     environment: *app-env
+    mem_limit: 1g
     healthcheck:
       disable: true
     depends_on:
@@ -43,6 +46,7 @@ services:
     image: firstcert:local
     command: ["api"]
     environment: *app-env
+    mem_limit: 1g
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:

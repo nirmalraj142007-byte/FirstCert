@@ -12,5 +12,8 @@
   "keywordsFile": "keywords.txt",
   "hyphenBonus": 0.05,
   "maxHyphens": 3,
+  "stopwordsFile": "stopwords-v1.txt",
+  "ordinaryWordsFile": "ordinary-words-v1.txt",
+  "approxMinBrandLength": 6,
   "scoreFloor": 0.1
 }

@@ -1,6 +1,7 @@
 package firstcert.core.score;
 
 import firstcert.core.match.Match;
+import firstcert.core.match.MatchType;
 import firstcert.core.match.TokenBounds;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.watchlist.Brand;
@@ -23,11 +24,15 @@ import java.util.List;
  * overlaps the match, or is the matched brand, does not count for that match.
  *
  * <p>The inside-word factor applies when a letter is directly before or after the match, unless it
- * belongs to such a touching keyword. All numbers are in {@link ScorerConfig}. Thread-safe.
+ * belongs to such a touching keyword.
+ *
+ * <p>Some matches are ignored, which is a score of 0: those of a stopword brand, TYPO and APPROX
+ * matches of an ordinary word, and APPROX matches of a brand that is too short. All numbers are in
+ * {@link ScorerConfig}. Thread-safe.
  */
 public final class Scorer {
   /** Part of {@link ScorerConfig#sha256}: raise it when the same numbers give other scores. */
-  static final int RULES_VERSION = 2;
+  static final int RULES_VERSION = 3;
 
   private final ScorerConfig config;
   private final Watchlist watchlist;
@@ -69,6 +74,9 @@ public final class Scorer {
       Match m = matches.get(i);
       Brand brand = watchlist.brands().get(m.brandId());
       String label = labels[m.labelIndex()];
+      if (isIgnored(m, label, brand)) {
+        continue;
+      }
       double score = typeWeight(m, label, m.labelIndex() == registrable) * rankWeight(brand);
       boolean before = keywordEndsAt(label, m.start(), brand);
       boolean after = keywordStartsAt(label, m.end(), brand);
@@ -85,6 +93,13 @@ public final class Scorer {
       scores[i] = score + hyphenBonus;
     }
     return scores;
+  }
+
+  private boolean isIgnored(Match m, String label, Brand brand) {
+    return config.stopwords().contains(brand.label())
+        || (m.type() != MatchType.EXACT
+            && config.ordinaryWords().contains(label.substring(m.start(), m.end())))
+        || (m.type() == MatchType.APPROX && brand.label().length() < config.approxMinBrandLength());
   }
 
   private double typeWeight(Match m, String label, boolean inRegistrable) {

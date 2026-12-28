@@ -16,7 +16,7 @@ import org.slf4j.LoggerFactory;
 
 /** {@code watchlist build}: picks the brands from a Tranco list in data/tranco. */
 final class WatchlistCommand {
-  static final String DEFAULT_WATCHLIST = "data/watchlist/watchlist-v0.json";
+  static final String DEFAULT_WATCHLIST = "data/watchlist/watchlist-v1.json";
 
   /** The committed Tranco list, of 2026-12-09. */
   private static final String DEFAULT_TRANCO_ID = "382KL";
@@ -31,7 +31,7 @@ final class WatchlistCommand {
     }
     Args a = Args.parse(args.subList(1, args.size()), Set.of());
     String id = a.get("tranco-id", DEFAULT_TRANCO_ID);
-    int limit = a.integer("limit", 10_000);
+    int limit = a.integer("limit", 200_000);
     if (limit < 1 || limit > 200_000) {
       throw new Args.UsageException("--limit must be 1 to 200000, got " + limit);
     }

@@ -1,21 +1,13 @@
 package firstcert.app.pipeline;
 
 import firstcert.app.pipeline.PipelineException.Reason;
-import firstcert.core.match.BrandIndex;
-import firstcert.core.match.Match;
-import firstcert.core.normalize.Normalized;
-import firstcert.core.normalize.NormalizedName;
-import firstcert.core.normalize.Normalizer;
-import firstcert.core.score.Scorer;
 import firstcert.ct.CertNames;
 import firstcert.ct.LeafDecoder;
 import firstcert.ct.LogEntry;
 import firstcert.ct.MalformedEntryException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,9 +23,7 @@ import org.slf4j.MDC;
 final class EntryProcessor {
   private static final Logger LOG = LoggerFactory.getLogger(EntryProcessor.class);
 
-  private final BrandIndex index;
-  private final Scorer scorer;
-  private final Normalizer normalizer;
+  private final CertificateMatcher matcher;
   private final int threadCount;
   private final BlockingQueue<FetchedTile> queue;
   private final AlertSink sink;
@@ -55,17 +45,13 @@ final class EntryProcessor {
    * @param onFailure called when a worker fails; the caller then has to {@link #stop}
    */
   EntryProcessor(
-      BrandIndex index,
-      Scorer scorer,
-      Normalizer normalizer,
+      CertificateMatcher matcher,
       int threadCount,
       BlockingQueue<FetchedTile> queue,
       AlertSink sink,
       Runnable onDone,
       Consumer<PipelineException> onFailure) {
-    this.index = index;
-    this.scorer = scorer;
-    this.normalizer = normalizer;
+    this.matcher = matcher;
     this.threadCount = threadCount;
     this.queue = queue;
     this.sink = sink;
@@ -152,29 +138,10 @@ final class EntryProcessor {
       entries++;
       List<String> raw = new ArrayList<>(names.dnsNames());
       names.commonName().ifPresent(raw::add);
-      // Most certificates list both x.com and *.x.com, which are the same name here.
-      Set<String> seen = new HashSet<>();
-      for (String s : raw) {
-        if (!(normalizer.normalize(s) instanceof Normalized(NormalizedName n))) {
-          rejectedNames++;
-        } else if (seen.add(n.ascii())) {
-          List<Match> matches = index.match(n);
-          double[] scores = scorer.scores(n, matches);
-          for (int i = 0; i < scores.length; i++) {
-            alerts.add(
-                new AlertCandidate(
-                    t.log(),
-                    e.index(),
-                    e.leafHash(),
-                    e.timestampMillis(),
-                    n.ascii(),
-                    n.skeleton(),
-                    n.registrable(),
-                    matches.get(i),
-                    scores[i]));
-          }
-        }
-      }
+      rejectedNames +=
+          matcher
+              .match(t.log(), e.index(), e.leafHash(), e.timestampMillis(), raw, alerts)
+              .rejected();
     }
     return new TileResult(t.log(), t.tileIndex(), entries, alerts, rejected, rejectedNames);
   }

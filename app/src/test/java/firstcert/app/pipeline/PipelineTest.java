@@ -191,9 +191,7 @@ class PipelineTest {
 
   private EntryProcessor processor() {
     return new EntryProcessor(
-        PipelineFixtures.INDEX,
-        PipelineFixtures.SCORER,
-        new Normalizer(),
+        new CertificateMatcher(PipelineFixtures.INDEX, PipelineFixtures.SCORER),
         1,
         new ArrayBlockingQueue<>(1),
         batch -> {},

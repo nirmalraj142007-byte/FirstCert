@@ -22,16 +22,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Expected scores are worked out by hand from the numbers in config/scorer-v1.json. */
+/**
+ * Expected scores are worked out by hand from the weights in config/scorer-v1.json. What tuning may
+ * change is set here, so that these tests hold for every result of tuning.
+ */
 class ScorerTest {
   private static final Path CONFIG = Path.of("../config/scorer-v1.json");
 
   private final Normalizer normalizer = new Normalizer();
   private final BrandIndex index = index();
-  private final Scorer scorer = new Scorer(ScorerConfig.load(CONFIG), index.watchlist());
+  private final Scorer scorer = new Scorer(untuned(), index.watchlist());
+
+  private static ScorerConfig untuned() {
+    return ScorerConfig.load(CONFIG).withTuning(Set.of(), Set.of(), 6, 0.1);
+  }
 
   /** Ranks whose weight is a simple number: 91 gives 1/2, 991 1/3, 9,991 1/4, 99,991 1/5. */
   private static BrandIndex index() {
@@ -147,18 +155,64 @@ class ScorerTest {
   }
 
   @Test
-  void theConfigIsReadWithItsKeywordsAndBothFilesAreInTheHash(@TempDir Path dir)
+  void stopwordBrandsScoreNothing() {
+    Scorer tuned = tuned(Set.of("asana"), Set.of(), 6);
+    NormalizedName n = name("asana.paypal-x.com");
+    assertArrayEquals(new double[] {0.55, 0}, tuned.scores(n, index.match(n)), 1e-9);
+    assertEquals(0, tuned.score(name("asena.com"), index.match(name("asena.com"))));
+  }
+
+  @Test
+  void ordinaryWordsScoreNothingAsTypoOrApprox() {
+    Scorer tuned = tuned(Set.of(), Set.of("paypa1", "paypal", "ypaypa"), 6);
+    for (String ignored : List.of("paypa1-login.com", "paypa1secure.com")) {
+      NormalizedName n = name(ignored);
+      assertEquals(1, index.match(n).size());
+      assertEquals(0, tuned.score(n, index.match(n)), ignored);
+    }
+    // Only this very text, and never an EXACT match.
+    NormalizedName other = name("paypa2-login.com");
+    assertEquals(0.8, tuned.score(other, index.match(other)), 1e-9);
+    NormalizedName exact = name("paypal-x.com");
+    assertEquals(0.55, tuned.score(exact, index.match(exact)), 1e-9);
+  }
+
+  @Test
+  void shortBrandsScoreNothingAsApprox() {
+    Scorer tuned = tuned(Set.of(), Set.of(), 7);
+    NormalizedName approx = name("paypa1secure.com");
+    assertEquals(0, tuned.score(approx, index.match(approx)));
+    NormalizedName typo = name("paypa1-login.com");
+    assertEquals(0.8, tuned.score(typo, index.match(typo)), 1e-9);
+  }
+
+  private Scorer tuned(Set<String> stopwords, Set<String> ordinaryWords, int approxMin) {
+    return new Scorer(
+        untuned().withTuning(stopwords, ordinaryWords, approxMin, 0.1), index.watchlist());
+  }
+
+  @Test
+  void theConfigIsReadWithItsWordListsAndAllFilesAreInTheHash(@TempDir Path dir)
       throws IOException {
     ScorerConfig committed = ScorerConfig.load(CONFIG);
     assertEquals(20, committed.keywords().size());
-    assertEquals(0.1, committed.scoreFloor());
 
     Path json = dir.resolve("scorer.json");
     Path words = dir.resolve("keywords.txt");
     String good = Files.readString(CONFIG);
     Files.writeString(json, good);
-    Files.copy(CONFIG.resolveSibling("keywords.txt"), words);
+    Path stopwords = dir.resolve("stopwords-v1.txt");
+    Path ordinaryWords = dir.resolve("ordinary-words-v1.txt");
+    for (Path file : List.of(words, stopwords, ordinaryWords)) {
+      Files.copy(CONFIG.resolveSibling(file.getFileName()), file);
+    }
     assertEquals(committed, ScorerConfig.load(json));
+    for (Path file : List.of(stopwords, ordinaryWords)) {
+      String before = Files.readString(file);
+      Files.writeString(file, before + "zz-9\n");
+      assertNotEquals(committed.sha256(), ScorerConfig.load(json).sha256());
+      Files.writeString(file, before);
+    }
     Files.writeString(words, "login\n\nverify\n");
     ScorerConfig fewer = ScorerConfig.load(json);
     assertEquals(2, fewer.keywords().size());
@@ -175,6 +229,8 @@ class ScorerTest {
             good.replace("TYPO_D1", "TYPO"),
             good.replace("\"rankOffset\": 9", "\"rankOffset\": 0"),
             good.replace("\"maxHyphens\": 3", "\"maxHyphens\": 2.5"),
+            good.replace("stopwordsFile", "stopwords"),
+            good.replace("approxMinBrandLength", "approxMin"),
             good.replace("keywordsFile", "keywords"))) {
       Files.writeString(json, bad);
       assertEquals(Reason.MALFORMED_CONFIG, reason(json), bad);

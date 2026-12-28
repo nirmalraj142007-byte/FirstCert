@@ -55,8 +55,7 @@ final class ApiCommand {
    * absent, has another format version or was built from another watchlist.
    */
   static BrandIndex index(Path json, Path dir) {
-    String name = String.valueOf(json.getFileName()).replaceFirst("\\.json$", "");
-    Path file = dir.resolve(name + ".fcix");
+    Path file = indexFile(json, dir);
     Watchlist w = Watchlist.load(json);
     if (Files.exists(file)) {
       BrandIndex stored = readIfCurrent(file);
@@ -72,6 +71,12 @@ final class ApiCommand {
     IndexFile.write(index, file);
     LOG.info("index built and written to {}", file);
     return index;
+  }
+
+  /** Where {@link #index} keeps the index of a watchlist. */
+  static Path indexFile(Path json, Path dir) {
+    String name = String.valueOf(json.getFileName()).replaceFirst("\\.json$", "");
+    return dir.resolve(name + ".fcix");
   }
 
   /** Null for a file of another format version, which an update of FirstCert leaves behind. */
