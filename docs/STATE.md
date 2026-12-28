@@ -96,7 +96,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
   3. On hosting suffixes with a high weight (vercel.app, netlify.app, blogspot.com) almost any brand match is enough.
   4. Recall in this test is that of listed host names. Only 14 of the 2,036 test domains have a match in the slice of 26 December; the evaluation needs certificates and lead times and can come out lower.
   5. Brands such as maxis, maxns and mahis all have high weights, probably because one attacked name matches all of them as typos.
-  6. No alert of the fixture tiles reaches the floor of 3.65 (best score 3.00), so the alerts page after `make up` is empty.
+  6. No alert of the fixture tiles reaches the floor of 3.65 (best score 3.00), so the v2 job of `make up` stores none: the alerts page is empty with a new database, and with an older one it still shows the alerts of an earlier job with its V1 scores.
 - The provisional top-500 phished-brand list has only 59 brands (docs/DECISIONS.md); look at the mapping before the final list is made. It may be mapped differently only before the evaluation starts.
 - Scorer V1 (amendment 2, run 20261228T122032Z-e73ce2) found 0 of 53 dev-slice positives with every rank weight; it is kept for comparison.
 - The feed collector's scheduled runs all succeed, but GitHub starts only about 5 a day instead of 96: from 2026-12-25 21:07 to 2026-12-27 23:52 11 scheduled runs, 213 missed slots, gaps of up to 7 hours. Owner decision of 2026-12-28: leave it. PhishStats, phishunt and PhishTank carry their own listing times, so rare polls do not make those less exact; an entry of phishunt or PhishTank that comes and goes between two polls is missed. Only OpenPhish has no times (docs/feeds.md).
