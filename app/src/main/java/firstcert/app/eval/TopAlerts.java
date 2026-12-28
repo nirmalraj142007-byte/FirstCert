@@ -7,7 +7,7 @@ import java.util.PriorityQueue;
 
 /** Keeps the alerts with the highest scores. Thread-safe. */
 final class TopAlerts {
-  private static final Comparator<AlertCandidate> BEST_FIRST =
+  static final Comparator<AlertCandidate> BEST_FIRST =
       Comparator.comparingDouble(AlertCandidate::score)
           .reversed()
           .thenComparing(AlertCandidate.ORDER);

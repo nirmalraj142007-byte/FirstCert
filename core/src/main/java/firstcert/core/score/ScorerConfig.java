@@ -10,6 +10,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
@@ -24,12 +28,13 @@ import java.util.stream.Collectors;
  * @param typoD1 weight of a typo with one edit
  * @param typoD2 weight of a typo with two edits
  * @param approx weight of an approximate match inside a label
- * @param rankOffset added to the Tranco rank before its logarithm is taken
+ * @param rankWeight the variant of the rank weight
+ * @param rankOffset added to the Tranco rank before its logarithm is taken, only in variant V0
  * @param insideWordFactor applied to a match with a letter directly before or after it that does
  *     not belong to a keyword
  * @param keywordBonus added once if the name has a keyword besides the match
  * @param hyphenBonus added for every hyphen of the name, up to {@code maxHyphens}
- * @param stopwords brands whose matches all score 0
+ * @param suppressed for a brand, the classes of matches that score 0
  * @param ordinaryWords a TYPO or APPROX match of exactly this text scores 0
  * @param approxMinBrandLength an APPROX match of a shorter brand scores 0
  * @param scoreFloor alerts with a lower score are not stored
@@ -42,12 +47,13 @@ public record ScorerConfig(
     double typoD1,
     double typoD2,
     double approx,
+    RankWeight rankWeight,
     double rankOffset,
     double insideWordFactor,
     double keywordBonus,
     double hyphenBonus,
     int maxHyphens,
-    Set<String> stopwords,
+    Map<String, Set<MatchClass>> suppressed,
     Set<String> ordinaryWords,
     int approxMinBrandLength,
     double scoreFloor,
@@ -55,15 +61,20 @@ public record ScorerConfig(
     String sha256) {
   private static final Pattern KEYWORD = Pattern.compile("[a-z]+");
   private static final Pattern LABEL_TEXT = Pattern.compile("[a-z0-9_-]+");
+  private static final Pattern BRAND_AND_CLASS = Pattern.compile("[a-z0-9_-]+ [A-Z_]+");
 
   public ScorerConfig {
-    stopwords = Set.copyOf(stopwords);
+    suppressed =
+        suppressed.entrySet().stream()
+            .collect(
+                Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> Set.copyOf(e.getValue())));
     ordinaryWords = Set.copyOf(ordinaryWords);
     keywords = Set.copyOf(keywords);
   }
 
   /**
-   * Reads the JSON file and the three word lists it names, one word per line, next to it.
+   * Reads the JSON file and the three word lists it names, next to it. They have one word per line;
+   * the stopwords file has a brand and one of its suppressed classes per line.
    *
    * @throws ScorerConfigException if one of them is malformed
    */
@@ -87,12 +98,13 @@ public record ScorerConfig(
         number(weights, "TYPO_D1"),
         number(weights, "TYPO_D2"),
         number(weights, "APPROX"),
+        rankWeight(text(root, "rankWeight")),
         rankOffset,
         number(root, "insideWordFactor"),
         number(root, "keywordBonus"),
         number(root, "hyphenBonus"),
         maxHyphens.intValue(),
-        words(stopwords, LABEL_TEXT),
+        suppressed(stopwords),
         words(ordinaryWords, LABEL_TEXT),
         approxMin.intValue(),
         number(root, "scoreFloor"),
@@ -113,7 +125,8 @@ public record ScorerConfig(
 
   /** This configuration with other values for everything that tuning may change. */
   public ScorerConfig withTuning(
-      Set<String> stopwords,
+      RankWeight rankWeight,
+      Map<String, Set<MatchClass>> suppressed,
       Set<String> ordinaryWords,
       int approxMinBrandLength,
       double scoreFloor) {
@@ -123,7 +136,8 @@ public record ScorerConfig(
                 String.join(
                     "\n",
                     sha256,
-                    new TreeSet<>(stopwords).toString(),
+                    rankWeight.name(),
+                    String.join(",", suppressedLines(suppressed)),
                     new TreeSet<>(ordinaryWords).toString(),
                     approxMinBrandLength + " " + scoreFloor),
                 StandardCharsets.UTF_8)
@@ -134,17 +148,49 @@ public record ScorerConfig(
         typoD1,
         typoD2,
         approx,
+        rankWeight,
         rankOffset,
         insideWordFactor,
         keywordBonus,
         hyphenBonus,
         maxHyphens,
-        stopwords,
+        suppressed,
         ordinaryWords,
         approxMinBrandLength,
         scoreFloor,
         keywords,
         sha);
+  }
+
+  /** The lines of the stopwords file for these classes, sorted. */
+  public static List<String> suppressedLines(Map<String, Set<MatchClass>> suppressed) {
+    return suppressed.entrySet().stream()
+        .flatMap(e -> e.getValue().stream().map(c -> e.getKey() + " " + c.name()))
+        .sorted()
+        .toList();
+  }
+
+  private static Map<String, Set<MatchClass>> suppressed(byte[] file) {
+    Map<String, Set<MatchClass>> out = new HashMap<>();
+    for (String line : words(file, BRAND_AND_CLASS)) {
+      int space = line.indexOf(' ');
+      MatchClass c;
+      try {
+        c = MatchClass.valueOf(line.substring(space + 1));
+      } catch (IllegalArgumentException e) {
+        throw new ScorerConfigException(Reason.MALFORMED_KEYWORDS, "bad match class in " + line);
+      }
+      out.computeIfAbsent(line.substring(0, space), b -> EnumSet.noneOf(MatchClass.class)).add(c);
+    }
+    return out;
+  }
+
+  private static RankWeight rankWeight(String name) {
+    try {
+      return RankWeight.valueOf(name);
+    } catch (IllegalArgumentException e) {
+      throw new ScorerConfigException(Reason.MALFORMED_CONFIG, "bad rankWeight " + name);
+    }
   }
 
   private static Set<String> words(byte[] file, Pattern allowed) {

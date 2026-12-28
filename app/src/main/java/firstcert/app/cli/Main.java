@@ -79,7 +79,8 @@ public final class Main {
         match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v1.json]
         replay --source fixtures|http --log <name> --from-tile <a> --to-tile <b, exclusive> \
       [--sink stdout|jdbc [--reuse]] [--threads <n>] [--index <file.fcix> | --watchlist <json>]
-        tune [--slice build/tuning/slice] [--write-config]
+        tune [--slice build/tuning/slice] [--write-config] \
+      [--feeds-public <data branch> --feeds-private <firstcert-feeds>]
         freeze-message
         api [--watchlist data/watchlist/watchlist-v1.json]\
       """;

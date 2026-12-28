@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,7 +39,7 @@ class ScorerTest {
   private final Scorer scorer = new Scorer(untuned(), index.watchlist());
 
   private static ScorerConfig untuned() {
-    return ScorerConfig.load(CONFIG).withTuning(Set.of(), Set.of(), 6, 0.1);
+    return ScorerConfig.load(CONFIG).withTuning(RankWeight.V0, Map.of(), Set.of(), 6, 0.1);
   }
 
   /** Ranks whose weight is a simple number: 91 gives 1/2, 991 1/3, 9,991 1/4, 99,991 1/5. */
@@ -155,16 +156,74 @@ class ScorerTest {
   }
 
   @Test
-  void stopwordBrandsScoreNothing() {
-    Scorer tuned = tuned(Set.of("asana"), Set.of(), 6);
-    NormalizedName n = name("asana.paypal-x.com");
-    assertArrayEquals(new double[] {0.55, 0}, tuned.scores(n, index.match(n)), 1e-9);
-    assertEquals(0, tuned.score(name("asena.com"), index.match(name("asena.com"))));
+  void onlyTheSuppressedClassesOfABrandScoreNothing() {
+    Map<MatchClass, String> names =
+        Map.of(
+            MatchClass.EXACT_WORD, "asana-x.com",
+            MatchClass.EXACT_INSIDE, "wasanaperera.com",
+            MatchClass.TYPO, "asena.com");
+    for (MatchClass suppressed : MatchClass.values()) {
+      Scorer tuned = tuned(Map.of("asana", Set.of(suppressed)), Set.of(), 6);
+      names.forEach((c, raw) -> {
+        NormalizedName n = name(raw);
+        List<Match> matches = index.match(n);
+        assertEquals(c, tuned.matchClass(n, matches.getFirst()), raw);
+        double expected = c == suppressed ? 0 : scorer.score(n, matches);
+        assertEquals(expected, tuned.score(n, matches), raw + " without " + suppressed);
+      });
+      // Another brand is not touched.
+      NormalizedName other = name("paypal-x.com");
+      assertEquals(0.55, tuned.score(other, index.match(other)), 1e-9);
+    }
+  }
+
+  @Test
+  void aTouchingKeywordMakesItAWholeWord() {
+    Map<String, MatchClass> expected =
+        Map.of(
+            "paypal24.com", MatchClass.EXACT_WORD,
+            "paypal.example.com", MatchClass.EXACT_WORD,
+            "securepaypallogin.com", MatchClass.EXACT_WORD,
+            "xpaypalsupport.com", MatchClass.EXACT_INSIDE,
+            "mypyapalshop.com", MatchClass.APPROX,
+            "paypa1secure.com", MatchClass.APPROX);
+    expected.forEach((raw, c) -> {
+      NormalizedName n = name(raw);
+      assertEquals(c, scorer.matchClass(n, index.match(n).getFirst()), raw);
+    });
+  }
+
+  @Test
+  void theThreeRankWeights() {
+    Brand first = new Brand(0, "a", 1, 100);
+    Brand hundred = new Brand(0, "a", 100, 1_000);
+    Brand tenThousand = new Brand(0, "a", 10_000, 10_000);
+    Brand last = new Brand(0, "a", 200_000, 200_000);
+    Map<RankWeight, double[]> expected =
+        Map.of(
+            RankWeight.V0, new double[] {1, 0.4908, 0.25, 0.1886},
+            RankWeight.V1, new double[] {1, 0.8, 0.6, 0.5},
+            RankWeight.V2, new double[] {1, 0.9, 0.8, 0.6});
+    expected.forEach((w, weights) -> {
+      double[] actual =
+          List.of(first, hundred, tenThousand, last).stream()
+              .mapToDouble(b -> w.of(b, 9))
+              .toArray();
+      assertArrayEquals(weights, actual, 1e-4, w.name());
+    });
+    // 1.0 * (1 - 0.1 * log10(91)) + 0.05, and 1.0 * 1.0 + 0.05
+    NormalizedName n = name("paypal-x.com");
+    ScorerConfig c = untuned();
+    ScorerConfig v1 = c.withTuning(RankWeight.V1, Map.of(), Set.of(), 6, 0.1);
+    ScorerConfig v2 = c.withTuning(RankWeight.V2, Map.of(), Set.of(), 6, 0.1);
+    assertEquals(0.8541, new Scorer(v1, index.watchlist()).score(n, index.match(n)), 1e-4);
+    assertEquals(1.05, new Scorer(v2, index.watchlist()).score(n, index.match(n)), 1e-9);
+    assertNotEquals(v1.sha256(), v2.sha256());
   }
 
   @Test
   void ordinaryWordsScoreNothingAsTypoOrApprox() {
-    Scorer tuned = tuned(Set.of(), Set.of("paypa1", "paypal", "ypaypa"), 6);
+    Scorer tuned = tuned(Map.of(), Set.of("paypa1", "paypal", "ypaypa"), 6);
     for (String ignored : List.of("paypa1-login.com", "paypa1secure.com")) {
       NormalizedName n = name(ignored);
       assertEquals(1, index.match(n).size());
@@ -179,16 +238,18 @@ class ScorerTest {
 
   @Test
   void shortBrandsScoreNothingAsApprox() {
-    Scorer tuned = tuned(Set.of(), Set.of(), 7);
+    Scorer tuned = tuned(Map.of(), Set.of(), 7);
     NormalizedName approx = name("paypa1secure.com");
     assertEquals(0, tuned.score(approx, index.match(approx)));
     NormalizedName typo = name("paypa1-login.com");
     assertEquals(0.8, tuned.score(typo, index.match(typo)), 1e-9);
   }
 
-  private Scorer tuned(Set<String> stopwords, Set<String> ordinaryWords, int approxMin) {
+  private Scorer tuned(
+      Map<String, Set<MatchClass>> suppressed, Set<String> ordinaryWords, int approxMin) {
     return new Scorer(
-        untuned().withTuning(stopwords, ordinaryWords, approxMin, 0.1), index.watchlist());
+        untuned().withTuning(RankWeight.V0, suppressed, ordinaryWords, approxMin, 0.1),
+        index.watchlist());
   }
 
   @Test
@@ -201,15 +262,15 @@ class ScorerTest {
     Path words = dir.resolve("keywords.txt");
     String good = Files.readString(CONFIG);
     Files.writeString(json, good);
-    Path stopwords = dir.resolve("stopwords-v1.txt");
-    Path ordinaryWords = dir.resolve("ordinary-words-v1.txt");
+    Path stopwords = dir.resolve("stopwords-v2.txt");
+    Path ordinaryWords = dir.resolve("ordinary-words-v2.txt");
     for (Path file : List.of(words, stopwords, ordinaryWords)) {
       Files.copy(CONFIG.resolveSibling(file.getFileName()), file);
     }
     assertEquals(committed, ScorerConfig.load(json));
     for (Path file : List.of(stopwords, ordinaryWords)) {
       String before = Files.readString(file);
-      Files.writeString(file, before + "zz-9\n");
+      Files.writeString(file, before + (file.equals(stopwords) ? "zz-9 TYPO\n" : "zz-9\n"));
       assertNotEquals(committed.sha256(), ScorerConfig.load(json).sha256());
       Files.writeString(file, before);
     }
@@ -229,6 +290,7 @@ class ScorerTest {
             good.replace("TYPO_D1", "TYPO"),
             good.replace("\"rankOffset\": 9", "\"rankOffset\": 0"),
             good.replace("\"maxHyphens\": 3", "\"maxHyphens\": 2.5"),
+            good.replaceFirst("\"V[0-2]\"", "\"V3\""),
             good.replace("stopwordsFile", "stopwords"),
             good.replace("approxMinBrandLength", "approxMin"),
             good.replace("keywordsFile", "keywords"))) {
@@ -236,6 +298,14 @@ class ScorerTest {
       assertEquals(Reason.MALFORMED_CONFIG, reason(json), bad);
     }
     Files.writeString(json, good);
+    for (String bad : List.of("asana\n", "asana EXACT\n", "Asana TYPO\n")) {
+      Files.writeString(stopwords, bad);
+      assertEquals(Reason.MALFORMED_KEYWORDS, reason(json), bad);
+    }
+    Files.writeString(stopwords, "asana TYPO\nasana APPROX\n");
+    assertEquals(
+        Map.of("asana", Set.of(MatchClass.TYPO, MatchClass.APPROX)),
+        ScorerConfig.load(json).suppressed());
     Files.writeString(words, "sign in\n");
     assertEquals(Reason.MALFORMED_KEYWORDS, reason(json));
   }

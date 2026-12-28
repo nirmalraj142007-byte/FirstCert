@@ -9,13 +9,14 @@ import firstcert.core.watchlist.Watchlist;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Tells how much a match looks like phishing:
  *
  * <pre>
  * score = type weight * rank weight [* inside-word factor] + keyword bonus + hyphen bonus
- * rank weight = 1 / log10(Tranco rank of the brand + rank offset)
+ * rank weight = see {@link RankWeight}
  * </pre>
  *
  * <p>The two bonuses are for the skeleton labels left of the public suffix. Words in them end at
@@ -26,13 +27,13 @@ import java.util.List;
  * <p>The inside-word factor applies when a letter is directly before or after the match, unless it
  * belongs to such a touching keyword.
  *
- * <p>Some matches are ignored, which is a score of 0: those of a stopword brand, TYPO and APPROX
- * matches of an ordinary word, and APPROX matches of a brand that is too short. All numbers are in
- * {@link ScorerConfig}. Thread-safe.
+ * <p>Some matches are ignored, which is a score of 0: those of a {@link MatchClass} that is
+ * suppressed for the brand, TYPO and APPROX matches of an ordinary word, and APPROX matches of a
+ * brand that is too short. All numbers are in {@link ScorerConfig}. Thread-safe.
  */
 public final class Scorer {
   /** Part of {@link ScorerConfig#sha256}: raise it when the same numbers give other scores. */
-  static final int RULES_VERSION = 3;
+  static final int RULES_VERSION = 4;
 
   private final ScorerConfig config;
   private final Watchlist watchlist;
@@ -80,11 +81,11 @@ public final class Scorer {
       double score = typeWeight(m, label, m.labelIndex() == registrable) * rankWeight(brand);
       boolean before = keywordEndsAt(label, m.start(), brand);
       boolean after = keywordStartsAt(label, m.end(), brand);
-      boolean startsWord =
-          m.start() == 0 || TokenBounds.isSeparator(label.charAt(m.start() - 1)) || before;
-      boolean endsWord =
-          m.end() == label.length() || TokenBounds.isSeparator(label.charAt(m.end())) || after;
-      if (!startsWord || !endsWord) {
+      boolean inside = isInsideWord(m, label, before, after);
+      if (isSuppressed(brand, classOf(m, inside))) {
+        continue;
+      }
+      if (inside) {
         score *= config.insideWordFactor();
       }
       if (before || after || keywords.stream().anyMatch(k -> k.countsFor(m, brand))) {
@@ -95,9 +96,47 @@ public final class Scorer {
     return scores;
   }
 
+  /** The class of one of a name's matches. */
+  public MatchClass matchClass(NormalizedName n, Match m) {
+    if (m.type() != MatchType.EXACT) {
+      return classOf(m, false);
+    }
+    String label = n.skeleton().split("\\.", -1)[m.labelIndex()];
+    Brand brand = watchlist.brands().get(m.brandId());
+    boolean before = keywordEndsAt(label, m.start(), brand);
+    boolean after = keywordStartsAt(label, m.end(), brand);
+    return classOf(m, isInsideWord(m, label, before, after));
+  }
+
+  private static MatchClass classOf(Match m, boolean inside) {
+    return switch (m.type()) {
+      case EXACT -> inside ? MatchClass.EXACT_INSIDE : MatchClass.EXACT_WORD;
+      case TYPO -> MatchClass.TYPO;
+      case APPROX -> MatchClass.APPROX;
+    };
+  }
+
+  /**
+   * Whether there is a letter directly before or after the match.
+   *
+   * @param before whether a keyword ends where the match starts; its letters do not count
+   * @param after whether a keyword starts where the match ends
+   */
+  private static boolean isInsideWord(Match m, String label, boolean before, boolean after) {
+    boolean startsWord =
+        m.start() == 0 || TokenBounds.isSeparator(label.charAt(m.start() - 1)) || before;
+    boolean endsWord =
+        m.end() == label.length() || TokenBounds.isSeparator(label.charAt(m.end())) || after;
+    return !startsWord || !endsWord;
+  }
+
+  private boolean isSuppressed(Brand brand, MatchClass c) {
+    Set<MatchClass> classes = config.suppressed().get(brand.label());
+    return classes != null && classes.contains(c);
+  }
+
   private boolean isIgnored(Match m, String label, Brand brand) {
-    return config.stopwords().contains(brand.label())
-        || (m.type() != MatchType.EXACT
+    return (m.type() != MatchType.EXACT
             && config.ordinaryWords().contains(label.substring(m.start(), m.end())))
         || (m.type() == MatchType.APPROX && brand.label().length() < config.approxMinBrandLength());
   }
@@ -114,7 +153,7 @@ public final class Scorer {
   }
 
   private double rankWeight(Brand brand) {
-    return 1 / Math.log10(brand.trancoRank() + config.rankOffset());
+    return config.rankWeight().of(brand, config.rankOffset());
   }
 
   private boolean keywordEndsAt(String label, int end, Brand brand) {

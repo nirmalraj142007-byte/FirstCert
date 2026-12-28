@@ -5,6 +5,8 @@ import firstcert.app.pipeline.CertificateMatcher;
 import firstcert.app.pipeline.JdbcAlertSink;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.match.MatchType;
+import firstcert.core.score.MatchClass;
+import firstcert.core.score.RankWeight;
 import firstcert.core.score.Scorer;
 import firstcert.core.score.ScorerConfig;
 import firstcert.core.watchlist.Brand;
@@ -13,13 +15,16 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -29,13 +34,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Applies the four tuning rules of docs/DECISIONS.md (phase 11) to a downloaded slice, each once
- * and in their order. The start is always the same (no stopwords, no ordinary words, minimum length
- * 6, floor 0.10), whatever the configuration holds now, so the same slice gives the same result.
+ * Applies the four tuning rules of docs/DECISIONS.md (phase 11, with amendment 2) to a downloaded
+ * slice, each once and in their order, for one or more rank weights at the same time. The start is
+ * always the same (nothing suppressed, no ordinary words, minimum length 6, floor 0.10), whatever
+ * the configuration holds now, so the same slice gives the same result.
  *
  * <p>An alert is what the pipeline would store: the best match of one brand in one log entry.
  */
@@ -85,8 +92,14 @@ public final class Tuner {
     }
   }
 
-  public record BrandRate(
-      String brand, int trancoRank, long alertsPerDay, double perMillionNames, boolean stopword) {}
+  /** Log entries a day with a match of this class of the brand. */
+  public record ClassRate(
+      String brand,
+      int trancoRank,
+      MatchClass matchClass,
+      long alertsPerDay,
+      double perMillionNames,
+      boolean suppressed) {}
 
   public record TokenRate(String token, long alertsPerDay, boolean ordinaryWord) {}
 
@@ -100,25 +113,39 @@ public final class Tuner {
   public record FloorRow(
       double floor, Map<String, Long> rowsPerDay, Map<String, Long> domainsInSlice) {}
 
-  /** Every number that the rules looked at, and what they chose. */
+  /**
+   * What does not depend on the rank weight, and the rest for each rank weight.
+   *
+   * @param suppressed the result of rule 1, the same for every rank weight
+   */
   public record Outcome(
       double slicesPerDay,
       Map<String, Long> entries,
       long names,
       long rejectedNames,
+      long searchesCutShort,
+      List<ClassRate> classes,
+      Map<String, Set<MatchClass>> suppressed,
+      Map<RankWeight, Variant> variants) {}
+
+  /**
+   * What rules 2 to 4 looked at and chose with one rank weight.
+   *
+   * @param domains the best alert of each registrable domain above the floor, ranked
+   */
+  public record Variant(
       List<AlertsPerDay> steps,
-      List<BrandRate> brands,
       List<TokenRate> tokens,
-      Set<String> stopwords,
       Set<String> ordinaryWords,
       int approxMinBrandLength,
       List<FloorRow> floors,
       double scoreFloor,
-      long searchesCutShort,
-      List<AlertCandidate> top) {}
+      List<AlertCandidate> top,
+      List<AlertCandidate> domains) {}
 
   private final BrandIndex index;
   private final ScorerConfig config;
+  private final List<RankWeight> rankWeights;
   private final List<Slice> slices;
   private final double slicesPerDay;
   private final int threads;
@@ -127,11 +154,18 @@ public final class Tuner {
    * A tuner for one slice of time.
    *
    * @param config gives the weights and keywords, which tuning does not change
+   * @param rankWeights the variants to tune
    * @param slices the same time in one or more logs
    */
-  public Tuner(BrandIndex index, ScorerConfig config, List<Slice> slices, int threads) {
+  public Tuner(
+      BrandIndex index,
+      ScorerConfig config,
+      List<RankWeight> rankWeights,
+      List<Slice> slices,
+      int threads) {
     this.index = index;
     this.config = config;
+    this.rankWeights = List.copyOf(rankWeights);
     this.slices = List.copyOf(slices);
     Slice first = slices.getFirst();
     long millis = first.toMillis() - first.fromMillis();
@@ -144,56 +178,97 @@ public final class Tuner {
     this.threads = threads;
   }
 
+  /** The settings of one rank weight while the rules are applied. */
+  private static final class Lane {
+    final RankWeight rankWeight;
+    Map<String, Set<MatchClass>> suppressed = Map.of();
+    Set<String> ordinaryWords = Set.of();
+    int approxMin = 6;
+    final List<AlertsPerDay> steps = new ArrayList<>();
+    List<TokenRate> tokens = List.of();
+
+    Lane(RankWeight rankWeight) {
+      this.rankWeight = rankWeight;
+    }
+  }
+
   public Outcome tune() throws IOException {
     final long overflowsBefore = index.probeOverflows();
-    int approxMin = 6;
-    double floor = FIRST_FLOOR_PERCENT / 100.0;
-    List<AlertsPerDay> steps = new ArrayList<>();
+    List<Lane> lanes = rankWeights.stream().map(Lane::new).toList();
 
-    Pass first = pass(Set.of(), Set.of(), approxMin, Detail.BRANDS);
-    steps.add(first.alertsPerDay("nothing"));
-    List<BrandRate> brands = brandRates(first);
-    Set<String> stopwords = new TreeSet<>();
-    brands.stream().filter(BrandRate::stopword).forEach(b -> stopwords.add(b.brand()));
+    Pass first = pass(lanes, Detail.CLASSES);
+    first.addSteps("nothing");
     final long overflows = index.probeOverflows() - overflowsBefore;
+    List<ClassRate> classes = classRates(first);
+    Map<String, Set<MatchClass>> suppressed = new TreeMap<>();
+    for (ClassRate r : classes) {
+      if (r.suppressed()) {
+        suppressed
+            .computeIfAbsent(r.brand(), b -> EnumSet.noneOf(MatchClass.class))
+            .add(r.matchClass());
+      }
+    }
+    lanes.forEach(l -> l.suppressed = suppressed);
 
-    Pass second = pass(stopwords, Set.of(), approxMin, Detail.TOKENS);
-    steps.add(second.alertsPerDay("rule 1, stopword brands"));
-    List<TokenRate> tokens = tokenRates(second);
-    Set<String> ordinaryWords = new TreeSet<>();
-    tokens.stream().filter(TokenRate::ordinaryWord).forEach(t -> ordinaryWords.add(t.token()));
-
-    Pass third = pass(stopwords, ordinaryWords, approxMin, Detail.NONE);
-    AlertsPerDay beforeLength = third.alertsPerDay("rule 2, ordinary words");
-    steps.add(beforeLength);
-    if (beforeLength.approxShare() > APPROX_SHARE) {
-      approxMin = 7;
+    Pass second = pass(lanes, Detail.TOKENS);
+    second.addSteps("rule 1, stopwords by match class");
+    for (LaneCounts c : second.lanes) {
+      c.lane.tokens = tokenRates(c);
+      c.lane.ordinaryWords =
+          c.lane.tokens.stream()
+              .filter(TokenRate::ordinaryWord)
+              .map(TokenRate::token)
+              .collect(Collectors.toCollection(TreeSet::new));
     }
 
-    Pass fourth = pass(stopwords, ordinaryWords, approxMin, Detail.FLOORS);
-    steps.add(fourth.alertsPerDay("rule 3, minimum brand length for APPROX"));
-    List<FloorRow> floors = fourth.floors();
-    for (FloorRow row : floors) {
-      floor = row.floor();
-      if (row.rowsPerDay().getOrDefault(BOTH, 0L) <= MAX_ALERTS_PER_DAY) {
-        break;
+    Pass third = pass(lanes, Detail.NONE);
+    third.addSteps("rule 2, ordinary words");
+    for (Lane l : lanes) {
+      if (l.steps.getLast().approxShare() > APPROX_SHARE) {
+        l.approxMin = 7;
       }
+    }
+
+    Pass fourth = pass(lanes, Detail.FLOORS);
+    fourth.addSteps("rule 3, minimum brand length for APPROX");
+    Map<RankWeight, Variant> variants = new EnumMap<>(RankWeight.class);
+    for (LaneCounts c : fourth.lanes) {
+      variants.put(c.lane.rankWeight, variant(c));
     }
     return new Outcome(
         slicesPerDay,
         fourth.entries(),
         first.names.sum(),
         first.rejectedNames.sum(),
-        steps,
-        reported(brands, BrandRate::stopword, b -> b.alertsPerDay() > STOPWORD_ALERTS_PER_DAY),
-        reported(tokens, TokenRate::ordinaryWord, t -> false),
-        stopwords,
-        ordinaryWords,
-        approxMin,
-        floors,
-        floor,
         overflows,
-        fourth.top.sorted());
+        reported(classes, ClassRate::suppressed, r -> r.alertsPerDay() > STOPWORD_ALERTS_PER_DAY),
+        suppressed,
+        variants);
+  }
+
+  private Variant variant(LaneCounts c) {
+    List<FloorRow> floors = c.floors();
+    double floor = FIRST_FLOOR_PERCENT / 100.0;
+    for (FloorRow row : floors) {
+      floor = row.floor();
+      if (row.rowsPerDay().getOrDefault(BOTH, 0L) <= MAX_ALERTS_PER_DAY) {
+        break;
+      }
+    }
+    double chosen = floor;
+    List<AlertCandidate> top = c.top.sorted();
+    if (top.size() == TOP && top.getLast().score() >= chosen) {
+      throw new IllegalStateException("not every alert above the floor was kept");
+    }
+    return new Variant(
+        c.lane.steps,
+        reported(c.lane.tokens, TokenRate::ordinaryWord, t -> false),
+        c.lane.ordinaryWords,
+        c.lane.approxMin,
+        floors,
+        chosen,
+        top,
+        DomainRanking.rank(top.stream().filter(a -> a.score() >= chosen).toList()));
   }
 
   static final String BOTH = "both";
@@ -214,32 +289,32 @@ public final class Tuner {
     return Math.round(inSlice * slicesPerDay);
   }
 
-  /** Brands with alerts, the most frequent first. */
-  private List<BrandRate> brandRates(Pass p) {
-    List<BrandRate> out = new ArrayList<>();
+  /** Match classes of brands with alerts, the most frequent first. */
+  private List<ClassRate> classRates(Pass p) {
+    List<ClassRate> out = new ArrayList<>();
     double millions = p.names.sum() / 1e6;
-    for (Brand b : index.watchlist().brands()) {
-      long alerts = p.byBrand.get(b.id());
-      if (alerts > 0) {
-        out.add(
-            new BrandRate(
-                b.label(),
-                b.trancoRank(),
-                perDay(alerts),
-                alerts / millions,
-                perDay(alerts) > STOPWORD_ALERTS_PER_DAY && b.trancoRank() > STOPWORD_RANK_ABOVE));
+    p.byClass.forEach((c, byBrand) -> {
+      for (Brand b : index.watchlist().brands()) {
+        long alerts = byBrand.get(b.id());
+        if (alerts > 0) {
+          boolean over =
+              perDay(alerts) > STOPWORD_ALERTS_PER_DAY && b.trancoRank() > STOPWORD_RANK_ABOVE;
+          out.add(
+              new ClassRate(b.label(), b.trancoRank(), c, perDay(alerts), alerts / millions, over));
+        }
       }
-    }
+    });
     out.sort(
-        Comparator.comparingLong(BrandRate::alertsPerDay)
+        Comparator.comparingLong(ClassRate::alertsPerDay)
             .reversed()
-            .thenComparing(BrandRate::brand));
+            .thenComparing(ClassRate::brand)
+            .thenComparing(ClassRate::matchClass));
     return out;
   }
 
-  private List<TokenRate> tokenRates(Pass p) {
+  private List<TokenRate> tokenRates(LaneCounts c) {
     List<TokenRate> out = new ArrayList<>();
-    p.byToken.forEach((token, count) -> {
+    c.byToken.forEach((token, count) -> {
       long perDay = perDay(count.sum());
       out.add(new TokenRate(token, perDay, perDay > ORDINARY_WORD_ALERTS_PER_DAY));
     });
@@ -253,16 +328,13 @@ public final class Tuner {
   /** What a pass counts besides the alerts by type. */
   private enum Detail {
     NONE,
-    BRANDS,
+    CLASSES,
     TOKENS,
     FLOORS
   }
 
-  private Pass pass(Set<String> stopwords, Set<String> ordinaryWords, int approxMin, Detail detail)
-      throws IOException {
-    ScorerConfig c =
-        config.withTuning(stopwords, ordinaryWords, approxMin, FIRST_FLOOR_PERCENT / 100.0);
-    Pass pass = new Pass(new CertificateMatcher(index, new Scorer(c, index.watchlist())), detail);
+  private Pass pass(List<Lane> lanes, Detail detail) throws IOException {
+    Pass pass = new Pass(lanes, detail);
     ExecutorService pool = Executors.newFixedThreadPool(threads);
     try {
       ExecutorCompletionService<Boolean> done = new ExecutorCompletionService<>(pool);
@@ -294,28 +366,25 @@ public final class Tuner {
 
   /** One run over the slice; filled by several threads. */
   private final class Pass {
-    final CertificateMatcher matcher;
     final Detail detail;
     final LongAdder names = new LongAdder();
     final LongAdder rejectedNames = new LongAdder();
     final AtomicLongArray entries = new AtomicLongArray(slices.size());
-    final List<Map<MatchType, LongAdder>> byType = new ArrayList<>();
-    final AtomicLongArray byBrand;
-    final Map<String, LongAdder> byToken = new ConcurrentHashMap<>();
-    final AtomicLongArray byFloor = new AtomicLongArray(slices.size() * floorCount());
+    final List<LaneCounts> lanes;
 
-    /** Registrable domain to its best score in each log; 0 without an alert there. */
-    final Map<String, double[]> best = new ConcurrentHashMap<>();
+    /** Filled only for CLASSES. */
+    final Map<MatchClass, AtomicLongArray> byClass = new EnumMap<>(MatchClass.class);
 
-    final TopAlerts top = new TopAlerts(TOP);
-
-    Pass(CertificateMatcher matcher, Detail detail) {
-      this.matcher = matcher;
+    Pass(List<Lane> lanes, Detail detail) {
       this.detail = detail;
-      for (int log = 0; log < slices.size(); log++) {
-        byType.add(new ConcurrentHashMap<>());
+      this.lanes = lanes.stream().map(LaneCounts::new).toList();
+      for (MatchClass c : MatchClass.values()) {
+        byClass.put(c, new AtomicLongArray(index.watchlist().brands().size()));
       }
-      this.byBrand = new AtomicLongArray(index.watchlist().brands().size());
+    }
+
+    void addSteps(String after) {
+      lanes.forEach(c -> c.lane.steps.add(c.alertsPerDay(after)));
     }
 
     void read(int log, Path file) {
@@ -335,22 +404,77 @@ public final class Tuner {
     }
 
     private void add(int log, String logName, SliceEntry e) {
-      List<AlertCandidate> matches = new ArrayList<>();
-      CertificateMatcher.Names n =
-          matcher.match(logName, e.index(), e.leafHash(), e.timeMillis(), e.names(), matches);
+      // Which matches there are is the same for every lane.
+      CertificateMatcher.Search search = lanes.getFirst().matcher.search(e.names());
       entries.incrementAndGet(log);
-      names.add(n.searched());
-      rejectedNames.add(n.rejected());
+      names.add(search.names().searched());
+      rejectedNames.add(search.names().rejected());
+      if (detail == Detail.CLASSES) {
+        Scorer scorer = lanes.getFirst().scorer;
+        Set<ClassOfBrand> found = new HashSet<>();
+        search.forEach((n, m) -> found.add(new ClassOfBrand(m.brandId(), scorer.matchClass(n, m))));
+        found.forEach(
+            f -> Objects.requireNonNull(byClass.get(f.matchClass())).incrementAndGet(f.brandId()));
+      }
+      for (LaneCounts lane : lanes) {
+        lane.add(log, logName, e, search, detail);
+      }
+    }
+
+    Map<String, Long> entries() {
+      Map<String, Long> out = new LinkedHashMap<>();
+      for (int log = 0; log < slices.size(); log++) {
+        out.put(slices.get(log).log(), entries.get(log));
+      }
+      return out;
+    }
+  }
+
+  private record ClassOfBrand(int brandId, MatchClass matchClass) {}
+
+  /** What a pass counts for one rank weight. */
+  private final class LaneCounts {
+    final Lane lane;
+    final Scorer scorer;
+    final CertificateMatcher matcher;
+    final List<Map<MatchType, LongAdder>> byType = new ArrayList<>();
+    final Map<String, LongAdder> byToken = new ConcurrentHashMap<>();
+    final AtomicLongArray byFloor = new AtomicLongArray(slices.size() * floorCount());
+
+    /** Registrable domain to its best score in each log; 0 without an alert there. */
+    final Map<String, double[]> best = new ConcurrentHashMap<>();
+
+    final TopAlerts top = new TopAlerts(TOP);
+
+    LaneCounts(Lane lane) {
+      this.lane = lane;
+      this.scorer =
+          new Scorer(
+              config.withTuning(
+                  lane.rankWeight,
+                  lane.suppressed,
+                  lane.ordinaryWords,
+                  lane.approxMin,
+                  FIRST_FLOOR_PERCENT / 100.0),
+              index.watchlist());
+      this.matcher = new CertificateMatcher(index, scorer);
+      for (int log = 0; log < slices.size(); log++) {
+        byType.add(new ConcurrentHashMap<>());
+      }
+    }
+
+    void add(
+        int log, String logName, SliceEntry e, CertificateMatcher.Search search, Detail detail) {
+      List<AlertCandidate> matches = new ArrayList<>();
+      matcher.score(logName, e.index(), e.leafHash(), e.timeMillis(), search, matches);
       matches.removeIf(a -> a.score() <= 0); // ignored by the scorer
       if (matches.isEmpty()) {
         return;
       }
-      Collection<AlertCandidate> alerts = JdbcAlertSink.onePerCertificateAndBrand(matches);
-      for (AlertCandidate a : alerts) {
+      for (AlertCandidate a : JdbcAlertSink.onePerCertificateAndBrand(matches)) {
         count(byType.get(log), a.match().type());
         switch (detail) {
-          case NONE -> {}
-          case BRANDS -> byBrand.incrementAndGet(a.match().brandId());
+          case NONE, CLASSES -> {}
           case TOKENS -> {
             if (a.match().type() != MatchType.EXACT) {
               String token = a.skeleton().substring(a.spanStart(), a.spanEnd());
@@ -391,14 +515,6 @@ public final class Tuner {
         perLog.put(slices.get(log).log(), types);
       }
       return new AlertsPerDay(after, perLog, both);
-    }
-
-    Map<String, Long> entries() {
-      Map<String, Long> out = new LinkedHashMap<>();
-      for (int log = 0; log < slices.size(); log++) {
-        out.put(slices.get(log).log(), entries.get(log));
-      }
-      return out;
     }
 
     List<FloorRow> floors() {

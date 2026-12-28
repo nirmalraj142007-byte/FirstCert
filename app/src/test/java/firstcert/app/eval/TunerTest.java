@@ -1,12 +1,18 @@
 package firstcert.app.eval;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import firstcert.app.eval.Tuner.ClassRate;
 import firstcert.app.eval.Tuner.Outcome;
 import firstcert.app.eval.Tuner.Slice;
+import firstcert.app.eval.Tuner.Variant;
+import firstcert.app.pipeline.AlertCandidate;
 import firstcert.app.pipeline.PipelineFixtures;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.match.MatchType;
+import firstcert.core.score.MatchClass;
+import firstcert.core.score.RankWeight;
 import firstcert.core.watchlist.Brand;
 import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
@@ -19,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +37,8 @@ import org.junit.jupiter.api.io.TempDir;
 class TunerTest {
   private static final long FROM = Instant.parse("2026-12-10T00:00:00Z").toEpochMilli();
   private static final long TO = Instant.parse("2026-12-10T06:00:00Z").toEpochMilli();
+
+  private static final List<RankWeight> RANK_WEIGHTS = List.of(RankWeight.V0, RankWeight.V1);
 
   @TempDir Path dir;
   private BrandIndex index;
@@ -81,14 +90,18 @@ class TunerTest {
       }
       slices.add(new Slice(logName, List.of(file), FROM, TO));
     }
-    return new Tuner(index, PipelineFixtures.UNTUNED, slices, 2).tune();
+    return new Tuner(index, PipelineFixtures.UNTUNED, RANK_WEIGHTS, slices, 2).tune();
   }
 
   private static SliceEntry entry(long index, long time, String name) {
     return new SliceEntry(index, time, new byte[32], List.of(name, "*." + name));
   }
 
-  private static List<Long> totals(Outcome o) {
+  private static Variant v0(Outcome o) {
+    return Objects.requireNonNull(o.variants().get(RankWeight.V0));
+  }
+
+  private static List<Long> totals(Variant o) {
     return o.steps().stream().map(Tuner.AlertsPerDay::total).toList();
   }
 
@@ -105,43 +118,87 @@ class TunerTest {
     assertEquals(4, o.slicesPerDay());
     assertEquals(Map.of("log0", 1_056L, "log1", 1_056L), o.entries());
     assertEquals(2_112, o.names());
-    assertEquals(List.of(8_448L, 6_444L, 4_440L, 4_440L), totals(o));
+    Variant v = v0(o);
+    assertEquals(List.of(8_448L, 6_444L, 4_440L, 4_440L), totals(v));
     assertEquals(
         Map.of(MatchType.EXACT, 2_400L, MatchType.TYPO, 2_000L, MatchType.APPROX, 40L),
-        o.steps().getLast().both());
-    assertEquals(Set.of("wasabi"), o.stopwords());
-    assertEquals(Set.of("cloud"), o.ordinaryWords());
-    assertEquals(6, o.approxMinBrandLength());
-    assertEquals(0.1, o.scoreFloor());
-    assertEquals("zalando", o.brands().getFirst().brand());
-    assertEquals(600 / 0.002112, o.brands().getFirst().perMillionNames(), 1e-6);
+        v.steps().getLast().both());
+    assertEquals(Map.of("wasabi", Set.of(MatchClass.EXACT_WORD)), o.suppressed());
+    assertEquals(Set.of("cloud"), v.ordinaryWords());
+    assertEquals(6, v.approxMinBrandLength());
+    assertEquals(0.1, v.scoreFloor());
+    ClassRate first = o.classes().getFirst();
+    assertEquals("zalando", first.brand());
+    assertEquals(MatchClass.EXACT_WORD, first.matchClass());
+    assertFalse(first.suppressed());
+    assertEquals(600 / 0.002112, first.perMillionNames(), 1e-6);
+  }
+
+  @Test
+  void ruleOneSuppressesOnlyTheClassesOverTheLimit() throws IOException {
+    Outcome o =
+        tune(
+            List.of(
+                names(501, "xwasabiq%d.com"), // inside a word: over
+                names(500, "wasabi-q%d.com"), // a whole word: exactly at the limit
+                names(501, "wasabo-q%d.com"), // a typo: over
+                names(20, "qwasab1q%d.com"), // approximate
+                names(10, "zalando-q%d.com")));
+    assertEquals(
+        Map.of("wasabi", Set.of(MatchClass.EXACT_INSIDE, MatchClass.TYPO)), o.suppressed());
+    assertEquals(
+        Map.of(MatchType.EXACT, 2_040L, MatchType.TYPO, 0L, MatchType.APPROX, 80L),
+        v0(o).steps().get(1).both());
+  }
+
+  @Test
+  void anEntryWithTwoClassesCountsOnceInEach() throws IOException {
+    // The same entry has a whole word twice and one inside a word; the best alert is one.
+    Outcome o = tune(List.of(names(501, "wasabi.wasabi.xwasabiq.shop%d.com")));
+    assertEquals(
+        Map.of("wasabi", Set.of(MatchClass.EXACT_WORD, MatchClass.EXACT_INSIDE)), o.suppressed());
+    assertEquals(List.of(2_004L, 0L, 0L, 0L), totals(v0(o)));
+    assertEquals(
+        List.of(2_004L, 2_004L), o.classes().stream().map(ClassRate::alertsPerDay).toList());
+  }
+
+  @Test
+  void theRankWeightsAreTunedSeparately() throws IOException {
+    // Inside a word at rank 1,000: 0.2 with V0 and 0.7 * 0.6 = 0.42 with V1.
+    Outcome o = tune(List.of(names(12_501, "xzalandoq%d.com"), names(10, "paypal-q%d.com")));
+    assertEquals(0.2, v0(o).scoreFloor());
+    Variant v1 = Objects.requireNonNull(o.variants().get(RankWeight.V1));
+    assertEquals(0.45, v1.scoreFloor());
+    assertEquals(10, v1.domains().size());
   }
 
   @Test
   void theMinimumLengthRisesOnlyAboveHalf() throws IOException {
     Outcome half = tune(List.of(names(10, "qpaypa1q%d.com"), names(10, "paypal-q%d.com")));
-    assertEquals(6, half.approxMinBrandLength());
-    assertEquals(List.of(80L, 80L, 80L, 80L), totals(half));
+    assertEquals(6, v0(half).approxMinBrandLength());
+    assertEquals(List.of(80L, 80L, 80L, 80L), totals(v0(half)));
 
     Outcome more = tune(List.of(names(11, "qpaypa1q%d.com"), names(10, "paypal-q%d.com")));
-    assertEquals(7, more.approxMinBrandLength());
-    assertEquals(List.of(84L, 84L, 84L, 40L), totals(more));
+    assertEquals(7, v0(more).approxMinBrandLength());
+    assertEquals(List.of(84L, 84L, 84L, 40L), totals(v0(more)));
   }
 
   @Test
   void theFloorIsTheLowestThatLeavesFiftyThousandRows() throws IOException {
     // A brand inside a word: 1 / log10(1009) * 0.6 = 0.1997. The others score 0.5 + 0.05.
     List<String> low = names(12_490, "xzalandoq%d.com");
-    Outcome fits = tune(List.of(low, names(10, "paypal-q%d.com")));
+    Variant fits = v0(tune(List.of(low, names(10, "paypal-q%d.com"))));
     assertEquals(0.1, fits.scoreFloor());
 
     List<String> sameDomain = names(11, "h%d.paypal-shop.com");
-    Outcome o = tune(List.of(low, sameDomain));
+    Variant o = v0(tune(List.of(low, sameDomain)));
     assertEquals(0.2, o.scoreFloor());
     Tuner.FloorRow chosen = o.floors().get(2);
     assertEquals(Map.of("log0", 24L, "log1", 20L, "both", 44L), chosen.rowsPerDay());
     assertEquals(Map.of("log0", 1L, "log1", 1L, "both", 1L), chosen.domainsInSlice());
     assertEquals(50_004, o.floors().getFirst().rowsPerDay().get("both"));
     assertEquals("paypal-shop.com", o.top().getFirst().registrable());
+    assertEquals(
+        List.of("paypal-shop.com"), o.domains().stream().map(AlertCandidate::registrable).toList());
   }
 }

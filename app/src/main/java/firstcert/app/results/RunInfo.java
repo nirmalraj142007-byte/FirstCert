@@ -4,6 +4,7 @@ import firstcert.app.config.Config;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -32,6 +33,12 @@ public record RunInfo(String runId, String env, String gitSha) {
       return "unknown";
     }
     return git("status", "--porcelain", "--untracked-files=no").isEmpty() ? head : head + "-dirty";
+  }
+
+  /** The commit checked out in another directory, or "unknown". */
+  public static String headOf(Path checkout) {
+    String head = git("-C", checkout.toString(), "rev-parse", "HEAD");
+    return head.isEmpty() ? "unknown" : head;
   }
 
   private static String git(String... args) {

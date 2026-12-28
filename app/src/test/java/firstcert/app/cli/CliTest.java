@@ -151,25 +151,26 @@ class CliTest {
     Path config = dir.resolve("config");
     Files.createDirectories(config);
     for (String name :
-        List.of("scorer-v1.json", "keywords.txt", "stopwords-v1.txt", "ordinary-words-v1.txt")) {
+        List.of("scorer-v1.json", "keywords.txt", "stopwords-v2.txt", "ordinary-words-v2.txt")) {
       Files.copy(Path.of("../config", name), config.resolve(name));
     }
-    Files.writeString(config.resolve("stopwords-v1.txt"), "paypal\n");
+    Files.writeString(config.resolve("stopwords-v2.txt"), "paypal TYPO\n");
     String before = Files.readString(config.resolve("scorer-v1.json"));
     assertTrue(run(o -> TuneCommand.run(args, o)).contains("floor 0.10 (chosen)"));
-    assertEquals("paypal\n", Files.readString(config.resolve("stopwords-v1.txt")));
+    assertEquals("paypal TYPO\n", Files.readString(config.resolve("stopwords-v2.txt")));
     assertEquals(before, Files.readString(config.resolve("scorer-v1.json")));
     List<String> csv = Files.readAllLines(dir.resolve("csv/top200.csv"));
     assertTrue(csv.get(1).contains(",paypal-login-x.com,paypal,"), csv.get(1));
 
     args.add("--write-config");
     run(o -> TuneCommand.run(args, o));
-    assertEquals("", Files.readString(config.resolve("stopwords-v1.txt")));
+    assertEquals("", Files.readString(config.resolve("stopwords-v2.txt")));
     ScorerConfig written = ScorerConfig.load(config.resolve("scorer-v1.json"));
     assertEquals(0.1, written.scoreFloor());
     try (Stream<Path> results = Files.list(dir.resolve("results"))) {
       JsonNode doc = new ObjectMapper().readTree(results.findFirst().orElseThrow().toFile());
-      for (String field : List.of("env", "git_sha", "run_id", "floors", "brands", "tokens")) {
+      for (String field :
+          List.of("env", "git_sha", "run_id", "variants", "classes", "suppressed")) {
         assertTrue(doc.has(field), field);
       }
     }

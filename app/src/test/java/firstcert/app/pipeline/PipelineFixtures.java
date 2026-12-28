@@ -1,6 +1,7 @@
 package firstcert.app.pipeline;
 
 import firstcert.core.match.BrandIndex;
+import firstcert.core.score.RankWeight;
 import firstcert.core.score.Scorer;
 import firstcert.core.score.ScorerConfig;
 import firstcert.core.watchlist.TrancoList;
@@ -16,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -31,7 +33,8 @@ public final class PipelineFixtures {
 
   /** With the values from before tuning, so that no test depends on its result. */
   public static final ScorerConfig UNTUNED =
-      ScorerConfig.load(Path.of("../config/scorer-v1.json")).withTuning(Set.of(), Set.of(), 6, 0.1);
+      ScorerConfig.load(Path.of("../config/scorer-v1.json"))
+          .withTuning(RankWeight.V0, Map.of(), Set.of(), 6, 0.1);
 
   public static final Scorer SCORER = new Scorer(UNTUNED, INDEX.watchlist());
   public static final TileSource TILE_FILES = new FileTileSource(ROOT);

@@ -6,14 +6,15 @@
     "TYPO_D2": 0.6,
     "APPROX": 0.75
   },
+  "rankWeight": "V0",
   "rankOffset": 9,
   "insideWordFactor": 0.6,
   "keywordBonus": 0.3,
   "keywordsFile": "keywords.txt",
   "hyphenBonus": 0.05,
   "maxHyphens": 3,
-  "stopwordsFile": "stopwords-v1.txt",
-  "ordinaryWordsFile": "ordinary-words-v1.txt",
+  "stopwordsFile": "stopwords-v2.txt",
+  "ordinaryWordsFile": "ordinary-words-v2.txt",
   "approxMinBrandLength": 7,
   "scoreFloor": 0.7
 }
