@@ -61,15 +61,18 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
 
 - Every detector is ranked in the same way: one place per **registrable domain** and day, with the best
   score of its alerts on that day. K counts these domains, not alerts, names or certificates.
+- Equal scores are ordered by the SHA-256 of `firstcert-tie-break-v1:` + registrable domain (ASCII,
+  lowercase), the smaller hash first, for every detector alike.
 - K = 500 a day for each detector.
-- Theta is the score of the K-th domain. It is taken for each detector on each replayed day (1, 2 and 3
+- Theta is the score and the hash of the K-th domain together, compared in that order. It is taken for each detector on each replayed day (1, 2 and 3
   January). Other days use the median of the three; the smallest and the largest are the sensitivity.
 - The headline cut is K x c, and the result for plain K = 500 is always shown beside it. c is the
   coverage: the share of evaluation domains whose earliest certificate carries an SCT from a log that
   FirstCert reads (sycamore2027h1, parcelyard2027h1). It is measured from the SCTs embedded in those
   certificates; phase 24 does this and uses it.
 - A domain is **caught** if one of its certificates has an SCT time at least 6 hours before the listing
-  and a score of at least theta. The same is reported for 1 hour.
+  and a place not behind theta: a higher score, or the same score and a hash that is not larger. The
+  same is reported for 1 hour.
 
 ## Detectors
 
