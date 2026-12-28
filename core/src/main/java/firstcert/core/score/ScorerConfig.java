@@ -24,12 +24,13 @@ import java.util.stream.Collectors;
  * @param typoD2 weight of a typo with two edits
  * @param approx weight of an approximate match inside a label
  * @param rankOffset added to the Tranco rank before its logarithm is taken
- * @param insideWordFactor applied to a match with a letter directly before or after it
+ * @param insideWordFactor applied to a match with a letter directly before or after it that does
+ *     not belong to a keyword
  * @param keywordBonus added once if the name has a keyword besides the match
  * @param hyphenBonus added for every hyphen of the name, up to {@code maxHyphens}
  * @param scoreFloor alerts with a lower score are not stored
  * @param keywords lowercase words
- * @param sha256 identifies the two files, in hex
+ * @param sha256 identifies the two files and the rules of {@link Scorer}, in hex
  */
 public record ScorerConfig(
     double exactInLongerRegistrableLabel,
@@ -83,6 +84,7 @@ public record ScorerConfig(
         keywords(words),
         Hashing.sha256()
             .newHasher()
+            .putInt(Scorer.RULES_VERSION)
             .putInt(config.length)
             .putBytes(config)
             .putBytes(words)

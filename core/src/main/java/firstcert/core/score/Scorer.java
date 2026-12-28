@@ -17,12 +17,18 @@ import java.util.List;
  * rank weight = 1 / log10(Tranco rank of the brand + rank offset)
  * </pre>
  *
- * <p>The inside-word factor applies when a letter is directly before or after the match. The two
- * bonuses are for the skeleton labels left of the public suffix. Words in them end at hyphens,
- * digits and the ends of the label. A keyword that overlaps the match, or is the matched brand,
- * does not count for that match. All numbers are in {@link ScorerConfig}. Thread-safe.
+ * <p>The two bonuses are for the skeleton labels left of the public suffix. Words in them end at
+ * hyphens, digits and the ends of the label. A keyword is a whole word, or it touches the match
+ * without a gap, whatever is on its other side ("support" in "facebooksupportdesk"). A keyword that
+ * overlaps the match, or is the matched brand, does not count for that match.
+ *
+ * <p>The inside-word factor applies when a letter is directly before or after the match, unless it
+ * belongs to such a touching keyword. All numbers are in {@link ScorerConfig}. Thread-safe.
  */
 public final class Scorer {
+  /** Part of {@link ScorerConfig#sha256}: raise it when the same numbers give other scores. */
+  static final int RULES_VERSION = 2;
+
   private final ScorerConfig config;
   private final Watchlist watchlist;
 
@@ -64,10 +70,16 @@ public final class Scorer {
       Brand brand = watchlist.brands().get(m.brandId());
       String label = labels[m.labelIndex()];
       double score = typeWeight(m, label, m.labelIndex() == registrable) * rankWeight(brand);
-      if (!TokenBounds.isWholeToken(label, m.start(), m.end())) {
+      boolean before = keywordEndsAt(label, m.start(), brand);
+      boolean after = keywordStartsAt(label, m.end(), brand);
+      boolean startsWord =
+          m.start() == 0 || TokenBounds.isSeparator(label.charAt(m.start() - 1)) || before;
+      boolean endsWord =
+          m.end() == label.length() || TokenBounds.isSeparator(label.charAt(m.end())) || after;
+      if (!startsWord || !endsWord) {
         score *= config.insideWordFactor();
       }
-      if (keywords.stream().anyMatch(k -> k.countsFor(m, brand))) {
+      if (before || after || keywords.stream().anyMatch(k -> k.countsFor(m, brand))) {
         score += config.keywordBonus();
       }
       scores[i] = score + hyphenBonus;
@@ -90,6 +102,17 @@ public final class Scorer {
     return 1 / Math.log10(brand.trancoRank() + config.rankOffset());
   }
 
+  private boolean keywordEndsAt(String label, int end, Brand brand) {
+    return config.keywords().stream()
+        .anyMatch(k -> !k.equals(brand.label()) && label.startsWith(k, end - k.length()));
+  }
+
+  private boolean keywordStartsAt(String label, int start, Brand brand) {
+    return config.keywords().stream()
+        .anyMatch(k -> !k.equals(brand.label()) && label.startsWith(k, start));
+  }
+
+  /** A keyword that is a word of its own. */
   private record Keyword(String word, int labelIndex, int start) {
     boolean countsFor(Match m, Brand brand) {
       boolean overlaps =

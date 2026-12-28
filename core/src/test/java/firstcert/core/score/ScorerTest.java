@@ -106,6 +106,31 @@ class ScorerTest {
   }
 
   @Test
+  void aKeywordThatTouchesTheMatchEndsTheWordAndCounts() {
+    // 1.0 * 1/2 + 0.3, after and before the brand, on both sides, and with more text behind it
+    assertScores("paypalsupport.com", MatchType.EXACT, "0.800");
+    assertScores("securepaypal.com", MatchType.EXACT, "0.800");
+    assertScores("securepaypallogin.com", MatchType.EXACT, "0.800");
+    assertScores("paypalsupportnumberteam2.com", MatchType.EXACT, "0.800");
+    // 0.75 * 1/2 + 0.3
+    assertScores("paypa1secure.com", MatchType.APPROX, "0.675");
+    // In a subdomain: 0.8 * 1/2 + 0.3
+    assertScores("paypalsupport.example.com", MatchType.EXACT, "0.700");
+  }
+
+  @Test
+  void aTouchingKeywordEndsTheWordOnItsOwnSideOnly() {
+    // A letter on the other side: 1.0 * 1/2 * 0.6 + 0.3
+    assertScores("xpaypalsupport.com", MatchType.EXACT, "0.600");
+    // Neither touches the brand: 1.0 * 1/2 * 0.6
+    assertScores("paypalxsupport.com", MatchType.EXACT, "0.300");
+    // No keyword at all, and the brand itself is none: 1.0 * 1/3 * 0.6 and 1.0 * 1/2 * 0.6
+    assertScores("wasanaperera.com", MatchType.EXACT, "0.200");
+    NormalizedName twice = name("officeoffice.com");
+    assertArrayEquals(new double[] {0.3, 0.3}, scorer.scores(twice, index.match(twice)), 1e-9);
+  }
+
+  @Test
   void hyphensCountUpToThree() {
     // 1.0 * 1/2 + 3 * 0.05, with hyphens in a subdomain too
     assertScores("a-b-c.d-paypal-x.com", MatchType.EXACT, "0.650");

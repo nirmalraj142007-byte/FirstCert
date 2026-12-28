@@ -40,6 +40,22 @@ Anything published from restricted sources is a total (counts, rates), never a h
 | PhishTank | `submission_time`, ISO 8601 | second | hourly | at most once an hour |
 | Safe Browsing v4 | none (not a listing source) | - | - | every run |
 
+## How exact the listing times are
+
+GitHub starts only about 5 of the 96 scheduled runs a day (see STATE.md). What that means:
+
+- **PhishStats, phishunt, PhishTank**: the feed gives every entry its own time, to the second, and
+  `first_seen` is that time. It does not depend on when we poll, so rare polls do not make it less
+  exact. phishunt and PhishTank list only what is active or online now, so an entry that comes and
+  goes between two polls is missed; what is stored still has the right time.
+- **OpenPhish**: no times. An entry is new in the first poll that shows it. Its worst-case (earliest
+  possible) listing time is the earlier of that poll minus 12 hours, the publisher's update interval,
+  and the previous successful poll. A poll is successful with status `ok` or `not_modified`; use
+  `polled_at` in `data/polls.csv`. Rows with `backfill` true were listed at an unknown earlier time.
+  `resolution_s` (43,200) is only the publisher's interval, not this bound.
+
+Phase 11's evaluation rules must use the worst-case time for OpenPhish.
+
 ## First run on GitHub (2026-12-25 15:58 UTC, backfill)
 
 | source | answered | entries in feed | rows stored | new hosts a day, 19 to 25 Dec (25 partial) |
@@ -84,8 +100,9 @@ undercounted, and OpenPhish is not in these figures.
   `https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt`
 - Terms: https://openphish.com/terms.html: personal, academic and research use; no commercial use;
   no distribution of the information to third parties without written permission.
-- One URL per line, no time: `first_seen` is empty and the listing time is only known to 12 hours
-  (43,200 s). Supports `ETag`.
+- One URL per line, no time: `first_seen` is empty and the publisher updates every 12 hours
+  (43,200 s), and rare polls make the listing time less exact still: see "How exact the listing times
+  are". Supports `ETag`.
 
 ## PhishTank
 
