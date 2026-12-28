@@ -75,6 +75,8 @@ class PollerTest(unittest.TestCase):
 
     def source(self, name, **changes):
         source = next(s for s in poll_feeds.SOURCES if s.name == name)
+        # Without the titles, which have tests of their own.
+        changes = {"titles_url": ""} | changes
         return dataclasses.replace(source, url=f"{self.base}/{name}", **changes)
 
     def serve(self, path, body, status=200, **headers):
@@ -346,6 +348,72 @@ class PollerTest(unittest.TestCase):
         line = self.run_poll(INSIDE + timedelta(hours=2), sources, keys)["phishstats"]
 
         self.assertEqual(("ok_page_cap", 2), (line["status"], line["rows_new"]))
+
+    def titles_source(self):
+        return self.source(
+            "phishstats",
+            page_size=2,
+            max_pages=1000,
+            min_interval_s=0,
+            titles_url=self.base + "/older?after={after}",
+        )
+
+    def older(self, after, *entries):
+        items = [{"url": f"http://{h}/", "date": d, "title": t} for h, d, t in entries]
+        self.serve(f"older?after={after}", json.dumps(items))
+
+    def test_stores_titles_privately_and_fetches_the_older_ones_once(self):
+        keys = {"PHISHSTATS_KEY": KEY}
+        self.page(0, "new.example")
+        self.older(
+            "2026-12-13T23:59:59Z",
+            ("a.example", "2026-12-14T10:00:00.000Z", "Bank,\n Log  in"),
+            ("b.example", "2026-12-14T11:00:00.000Z", None),
+        )
+        self.older(
+            "2026-12-14T10:59:59Z",
+            ("b.example", "2026-12-14T11:00:00.000Z", None),
+            ("c.example", "2026-12-14T11:00:00.000Z", "Secret title"),
+        )
+        self.older("2026-12-14T11:00:00Z", ("new.example", "2027-01-02T09:00:00.000Z", "x"))
+        lines = self.run_poll(INSIDE, (self.titles_source(),), keys)
+
+        self.assertEqual(
+            ("ok", 5, 3),
+            tuple(lines["phishstats_titles"][k] for k in ("status", "rows_feed", "rows_new")),
+        )
+        self.assertEqual(
+            {"new.example": "", "a.example": "Bank, Log in", "b.example": "", "c.example": "Secret title"},
+            {row["host"]: row["title"] for row in self.rows("phishstats_titles")},
+        )
+        self.assertEqual(["new.example"], [r["host"] for r in self.rows("phishstats")])
+        shown = self.written(self.public) + self.printed
+        for secret in ("Secret title", "a.example", KEY):
+            self.assertNotIn(secret, shown)
+
+        asked = len(self.server.requests)
+        lines = self.run_poll(INSIDE + timedelta(hours=2), (self.titles_source(),), keys)
+        self.assertNotIn("phishstats_titles", lines)
+        self.assertEqual(asked + 1, len(self.server.requests))
+
+    def test_goes_on_with_older_titles_the_next_day(self):
+        self.page(0, "new.example")
+        entry = ("a.example", "2026-12-14T10:00:00.000Z", "A")
+        self.older("2026-12-13T23:59:59Z", entry, entry)
+        self.older("2026-12-14T09:59:59Z", entry)
+        keys = {"PHISHSTATS_KEY": KEY}
+        limit = poll_feeds.TITLE_REQUESTS_PER_DAY
+        poll_feeds.TITLE_REQUESTS_PER_DAY = 1
+        try:
+            statuses = [
+                self.run_poll(INSIDE + timedelta(hours=h), (self.titles_source(),), keys)[
+                    "phishstats_titles"
+                ]["status"]
+                for h in (0, 2, 24)
+            ]
+        finally:
+            poll_feeds.TITLE_REQUESTS_PER_DAY = limit
+        self.assertEqual(["partial_daily_limit", "partial_daily_limit", "ok"], statuses)
 
     def test_does_not_ask_an_api_without_its_key(self):
         line = self.run_poll(BEFORE, (self.source("phishstats"),))["phishstats"]

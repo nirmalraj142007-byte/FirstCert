@@ -2,7 +2,8 @@
 """Polls public phishing feeds into CSV files for the `data` branch (R21, R22).
 
 Only derived fields are stored: the host, the SHA-256 of the URL, timestamps and, from
-phishunt, the company name. Full URLs and page content are never written or printed.
+phishunt, the company name. Full URLs are never written or printed. The only page content
+is the page title that PhishStats gives; it goes to the private store and is never printed.
 
 There are two stores with the same layout. The public one is the `data` branch of this
 repository: rows of sources whose licence allows republishing, cron.csv and the row counts
@@ -46,6 +47,11 @@ SAFE_BROWSING_TEST_URL = "http://testsafebrowsing.appspot.com/s/phishing.html"
 SAFE_BROWSING_BATCH = 500
 MAX_BYTES = 200 * 1024 * 1024
 TIMEOUT_SECONDS = 60
+# PhishStats titles are wanted from 14 December 2026 on. A day has 150 requests; the polls need
+# at most 80.
+TITLES_AFTER = "2026-12-13T23:59:59Z"
+TITLE_REQUESTS_PER_DAY = 60
+MAX_TITLE = 500
 PHISHUNT_FLAGS = (
     "malicious_google",
     "malicious_openphish",
@@ -75,6 +81,7 @@ POLL_COLUMNS = [
     "resolution_s",
 ]
 CRON_COLUMNS = ["scheduled_at", "started_at", "delay_s", "trigger", "missed_slots"]
+TITLE_COLUMNS = ["host", "url_sha256", "first_seen", "title", "polled_at"]
 SAMPLE_COLUMNS = ["host", "first_listed", "sampled_at"]
 CHECK_COLUMNS = ["host", "checked_at", "listed"]
 
@@ -87,6 +94,7 @@ class Entry:
     first_seen: str = ""
     ct_only: str = ""
     company: str = ""
+    title: str = ""
 
 
 class FormatError(Exception):
@@ -137,7 +145,12 @@ def parse_phishstats(body: bytes) -> Iterator[Entry]:
     for item in parse_json_list(body):
         url = item.get("url") if isinstance(item, dict) else None
         seen = item.get("date") if isinstance(item, dict) else None
-        yield Entry(url if isinstance(url, str) else "", timestamp(seen))
+        title = item.get("title") if isinstance(item, dict) else None
+        yield Entry(
+            url if isinstance(url, str) else "",
+            timestamp(seen),
+            title=" ".join(title.split())[:MAX_TITLE] if isinstance(title, str) else "",
+        )
 
 
 def parse_phishunt(body: bytes) -> Iterator[Entry]:
@@ -198,6 +211,8 @@ class Source:
     key_env: str = ""
     max_pages: int = 1
     page_size: int = 0
+    # Where to ask for older entries, oldest first, whose titles are not stored yet.
+    titles_url: str = ""
     # Whether its hosts can enter the Safe Browsing sample.
     sampled: bool = True
 
@@ -214,6 +229,8 @@ SOURCES = (
         key_env="PHISHSTATS_KEY",
         max_pages=5,
         page_size=100,
+        titles_url="https://api.phishstats.info/api/phishing"
+        "?_sort=date&_size=100&_where=(date,gt,{after})",
     ),
     Source("phishunt", "https://phishunt.io/feed.json", parse_phishunt, 3600, public=True),
     Source(
@@ -432,6 +449,85 @@ def fetch(source: Source, own: dict, key: str, seen: set) -> tuple[str, list[Ent
     return status, entries, "sha256:" + digest.hexdigest()[:16], {}
 
 
+class Titles:
+    """The page titles of one source, in the private store. An empty title is stored too."""
+
+    def __init__(self, source: Source, data: Path, now: datetime, slot: datetime):
+        self.directory = data / f"{source.name}_titles"
+        self.file = self.directory / f"{slot:%Y-%m-%d}" / f"{slot:%H%M}.csv"
+        self.polled_at = format_time(now)
+        self.seen = {
+            (row["host"], row["url_sha256"])
+            for path in self.directory.glob("*/*.csv")
+            for row in read_csv(path)
+        }
+
+    def add(self, entries: list[Entry]) -> int:
+        """Writes the titles that are new, and returns their number."""
+        rows = []
+        for entry in entries:
+            key = (host_of(entry.url), url_digest(entry.url))
+            if key[0] is None or key in self.seen:
+                continue
+            self.seen.add(key)
+            rows.append(
+                {
+                    "host": key[0],
+                    "url_sha256": key[1],
+                    "first_seen": entry.first_seen,
+                    "title": entry.title,
+                    "polled_at": self.polled_at,
+                }
+            )
+        append_csv(self.file, TITLE_COLUMNS, rows)
+        return len(rows)
+
+
+def fetch_older_titles(
+    source: Source, titles: Titles, state: dict, key: str, now: datetime, slot: datetime
+) -> dict | None:
+    """Goes through the entries since TITLES_AFTER once, over several runs if needed.
+
+    Returns a line of polls.csv, or None if there is nothing left to do.
+    """
+    own = state.setdefault(titles.directory.name, {"after": TITLES_AFTER})
+    if own.get("done"):
+        return None
+    line = poll_line(titles.directory.name, now, slot) | {"backfill": "true"}
+    if not key:
+        return line | {"status": "no_key"}
+    today = f"{now:%Y-%m-%d}"
+    if own.get("day") != today:
+        own |= {"day": today, "requests": 0}
+    status, fetched, new = "partial_daily_limit", 0, 0
+    while own["requests"] < TITLE_REQUESTS_PER_DAY:
+        own["requests"] += 1
+        url = source.titles_url.format(after=own["after"])
+        answer, body, _ = download(source, url, {}, {"X-API-Key": key})
+        if answer != "ok":
+            status = answer
+            break
+        try:
+            entries = list(source.parse(body))
+        except FormatError:
+            status = "bad_format"
+            break
+        fetched += len(entries)
+        new += titles.add(entries)
+        if len(entries) < source.page_size:
+            own["done"] = True
+            status = "ok"
+            break
+        last = parse_time(max(e.first_seen for e in entries))
+        if last is None:
+            status = "bad_format"
+            break
+        # The next page repeats the last second, which may not have been complete.
+        again = format_time(last - timedelta(seconds=1))
+        own["after"] = again if again > own["after"] else format_time(last)
+    return line | {"status": status, "rows_feed": fetched, "rows_new": new}
+
+
 def poll(
     source: Source,
     data: Path,
@@ -440,6 +536,7 @@ def poll(
     history: History,
     now: datetime,
     slot: datetime,
+    titles: Titles | None = None,
 ) -> dict:
     """Polls one source, writes its new rows and returns its line of polls.csv."""
     line = poll_line(source.name, now, slot) | {"resolution_s": source.resolution_s or ""}
@@ -460,6 +557,8 @@ def poll(
     if status != "ok" and not entries:
         return line | {"status": status}
 
+    if titles is not None:
+        titles.add(entries)
     usable = 0
     rows = []
     for entry in entries:
@@ -673,7 +772,14 @@ def run(
             continue
         state = public_state if source.public else private_state
         key = keys.get(source.key_env, "")
-        lines.append(poll(source, data, state, key, history, now, slot))
+        if not source.titles_url:
+            lines.append(poll(source, data, state, key, history, now, slot))
+            continue
+        titles = Titles(source, data, now, slot)
+        lines.append(poll(source, data, state, key, history, now, slot, titles))
+        older = fetch_older_titles(source, titles, state, key, now, slot)
+        if older is not None:
+            lines.append(older)
 
     if private is None:
         sample = []
@@ -690,19 +796,20 @@ def run(
     append_csv(public / "polls.csv", POLL_COLUMNS, lines[:-1] + [check | {"rows_new": ""}])
     if private is not None:
         write_state(private, private_state)
-        restricted = [s.name for s in sources if not s.public] + ["safebrowsing"]
+        public_names = [s.name for s in sources if s.public]
         append_csv(
             private / "polls.csv",
             POLL_COLUMNS,
-            [line for line in lines if line["source"] in restricted],
+            [line for line in lines if line["source"] not in public_names],
         )
 
     key_names = {s.name: s.key_env for s in sources} | {"safebrowsing": "SAFEBROWSING_KEY"}
+    key_names |= {f"{s.name}_titles": s.key_env for s in sources}
     quiet = ("ok", "key_ok", "not_modified", "skipped_interval", "nothing_to_check")
     for line in lines:
         rows_new = "-" if line["source"] == "safebrowsing" else line["rows_new"]
         print(
-            f"{line['source']:<13}{line['status']:<25}rows_feed={line['rows_feed']}"
+            f"{line['source']:<18}{line['status']:<25}rows_feed={line['rows_feed']}"
             f" rows_new={rows_new} backfill={line['backfill']}"
         )
         if line["status"] == "no_key":

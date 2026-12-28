@@ -85,6 +85,11 @@ undercounted, and OpenPhish is not in these figures.
   every 90 minutes. The poller reads newest first until a page holds nothing new, at most 5 pages
   every 90 minutes: 80 requests a day at most. Status `ok_page_cap` means all 5 pages were new, so
   entries may have been missed.
+- Titles: the page title of every entry goes to the private store, `data/phishstats_titles/`, with
+  `host`, `url_sha256`, `first_seen`, `title` and `polled_at` (empty if the feed has none). They are for
+  the top-500 list of phished brands, which uses only 14 to 31 December 2026. Entries since 14 December
+  2026 are fetched once, oldest first, with at most 60 requests a day besides the 80 of the polls;
+  `phishstats_titles` in polls.csv counts them. This adds no rows to `data/phishstats/`.
 - The first poll takes the newest 500 entries only, not the whole history.
 - Terms: https://phishstats.info/terms (June 2026): no sharing or redistribution of raw data feeds
   without written permission.
@@ -150,8 +155,8 @@ undercounted, and OpenPhish is not in these figures.
 ## Layout (the same in both places)
 
 - `data/<source>/<YYYY-MM-DD>/<HHMM>.csv`: rows new in that poll. A `(source, host, url_sha256)` is
-  written once. `url_sha256` is the SHA-256 of the URL as the feed writes it. No full URL or page
-  content is stored.
+  written once. `url_sha256` is the SHA-256 of the URL as the feed writes it. No full URL is
+  stored, and no page content except PhishStats titles, which are private.
 - `data/polls.csv`: one line per source and run: status, rows in the feed, rows written, `backfill`
   (true for a source's first rows: everything already listed, not newly listed) and resolution. The
   public file has a line for every source, the private one for the restricted sources.
