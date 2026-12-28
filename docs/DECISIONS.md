@@ -146,3 +146,4 @@ date | phase | decision | reason
 2026-12-28 | 9 | The token's deletes use k_q = 2 from length 10 instead of 8; the proof is a comment in DeleteKeyIndex.collect. This replaces the last phase 9 row of 2026-12-27 | Same matches, fewer probes
 2026-12-28 | 9 | IndexFile is version 4; versions 1 to 3 are rejected with BAD_VERSION | The values in the delete-key table mean something else
 2026-12-28 | 9 | TypoBench has two benchmarks: all 1,000 names, and the 732 that are not of a Tranco domain | The names that stop at the first check hide the cost of the others
+2026-12-28 | 9 | MatchCases puts "x" in front of the suffix when the first label and the suffix are a public suffix themselves (hu.net, exe.xyz) | The generator then gave the bare suffix as the name, which failed CI run 52193835899. A gap in the test generator since phase 4; the index was not involved

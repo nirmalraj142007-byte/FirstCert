@@ -151,7 +151,7 @@ public final class MatchCases {
         .as((w, d, l, s, isListed) -> toCase(w, d, l, s, isListed));
   }
 
-  private static Case toCase(
+  static Case toCase(
       List<String> words,
       List<Derived> derived,
       List<List<Part>> labels,
@@ -168,7 +168,10 @@ public final class MatchCases {
       parts.forEach(p -> label.append(p.text(words, all)));
       String longer = hostLabel(label.toString()) + "." + name;
       if (!isValid(longer)) {
-        break; // over 253 characters, possibly only as punycode
+        if (!name.equals(suffix)) {
+          break; // over 253 characters, possibly only as punycode
+        }
+        longer = "x." + suffix; // the label and the suffix are a public suffix, such as hu.net
       }
       name = longer;
     }
