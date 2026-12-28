@@ -82,3 +82,9 @@ scheduled_at,polled_at,source,status,rows_feed,rows_new,backfill,resolution_s
 2026-12-28T12:07:00Z,2026-12-28T12:07:56Z,phishtank,ok,39956,12,false,3600
 2026-12-28T12:07:00Z,2026-12-28T12:07:56Z,certpl,ok,129582,21,false,300
 2026-12-28T12:07:00Z,2026-12-28T12:07:56Z,safebrowsing,key_ok,1,,false,
+2026-12-28T16:52:00Z,2026-12-28T17:00:29Z,phishstats,ok,200,92,false,5400
+2026-12-28T16:52:00Z,2026-12-28T17:00:29Z,phishunt,ok,777,13,false,3600
+2026-12-28T16:52:00Z,2026-12-28T17:00:29Z,openphish,not_modified,,0,false,43200
+2026-12-28T16:52:00Z,2026-12-28T17:00:29Z,phishtank,ok,40027,139,false,3600
+2026-12-28T16:52:00Z,2026-12-28T17:00:29Z,certpl,ok,129661,124,false,300
+2026-12-28T16:52:00Z,2026-12-28T17:00:29Z,safebrowsing,key_ok,1,,false,
