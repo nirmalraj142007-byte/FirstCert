@@ -49,9 +49,10 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   is EXACT or TYPO in a label is never APPROX there. Oracle and index (and `NaiveMatcher`, without APPROX) implement
   these rules separately: change all of them.
 - `core/score`: `Scorer`; every number is in `config/scorer-v1.json`, the words in `config/*.txt`. A match it ignores
-  (stopword brand, TYPO or APPROX of an ordinary word, APPROX of a too short brand) scores 0. Tests use
-  `ScorerConfig.withTuning` and never depend on tuned values.
-- `app/eval`: `SliceFetcher`, `Tuner` (rules in DECISIONS.md, phase 11), `EvalGuard`: everything that evaluates
+  (a `MatchClass` suppressed for the brand, TYPO or APPROX of an ordinary word, APPROX of a too short brand) scores
+  0. `RankWeight` has the variants V0 to V2. Tests use `ScorerConfig.withTuning` and never depend on tuned values.
+- `app/eval`: `SliceFetcher`, `Tuner` (rules in DECISIONS.md, phase 11, with amendment 2), `Positives` and `VariantChoice`
+  (only for the rank weight), `DomainRanking` (places and tie-break, for every detector), `EvalGuard`: everything that evaluates
   calls `EvalGuard.requireFrozen()` first. The rules of the evaluation are docs/eval_rules.md. Tuning never sees
   log entries from 2027-01-01 on.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
