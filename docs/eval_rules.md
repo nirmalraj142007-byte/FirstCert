@@ -20,17 +20,19 @@ Safe Browsing is never a listing source.
 | PhishStats | `date` |
 | phishunt | `first_seen`; rows with `ct_only` = true are left out |
 | PhishTank | `submission_time` |
-| OpenPhish | the first poll that shows the entry; worst case see below |
+| OpenPhish | the first commit of github.com/openphish/public_feed that shows the host; worst case see below |
 | CERT Polska | `InsertDate`, also if the entry is withdrawn later |
 
 - The earliest listing of a registrable domain is the earliest of these times over all sources and all
   its hosts.
-- OpenPhish gives no times. Its worst case is the earlier of (first poll that shows the entry - 12 h)
-  and the previous successful poll (status `ok` or `not_modified`). Lead times are computed with the
-  worst case; those with the first poll itself are shown as a sensitivity.
+- OpenPhish gives no times, but its public repository has one commit every 12 hours. The time of a host is
+  that of the first commit that shows it, over the whole history; the worst case is the commit before it.
+  Lead times are computed with the worst case; those with the first commit itself are shown as a
+  sensitivity. Our own polls of OpenPhish are not used for times (amendment 4).
 - Entries that come and go between two polls are missed. GitHub starts only a few of the scheduled polls
-  a day, with gaps of several hours. This can only happen in phishunt, PhishTank and OpenPhish, which
-  show what is active, and in PhishStats when a poll reaches its page cap.
+  a day, with gaps of several hours. This can only happen in phishunt and PhishTank, which show what is
+  active, and in PhishStats when a poll reaches its page cap. An OpenPhish entry can be missed only if it
+  comes and goes between two commits.
 - Restricted feeds (PhishStats, PhishTank, OpenPhish, Safe Browsing) are published only as totals, never
   as hosts, domains or URL hashes.
 
@@ -52,6 +54,14 @@ It is reported in two groups that do not overlap:
   larger than the other sources together and would decide the headline.
 
 The numbers for both groups together are shown beside them.
+
+Every headline number has two more beside it: **own domains** and **hosting**, the domains whose public
+suffix is in the private part of the Public Suffix List, such as vercel.app.
+
+Rules 1 and 2 need no certificates. If more than 3,000 domains of a group meet them, only a random 3,000
+are looked up (rules 3 and 4) and evaluated: `random.Random(20270103).sample(sorted(domains), 3000)` in
+Python 3.12, for the main group and the CERT Polska group each. crt.sh is too slow for more. The number
+before the draw is reported.
 
 ## Lead time
 
@@ -85,3 +95,15 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
   titles, first seen from 14 to 31 December 2026, mapped to watchlist labels. The poller keeps the
   titles in the private store; later ones are stored too but not used for the list.
 - Null baseline: every new certificate, ranked in a random order with seed 20261219.
+
+## Quality check
+
+For the replayed days (1, 2 and 3 January), so that recall is not the only number:
+
+- Of the first 500 domains of each detector on each day: the share that Google Safe Browsing or any of the
+  five feeds lists by 15 January 23:59. Safe Browsing is asked about `http://<domain>/` and the name that
+  gave the domain its place. It is still no listing source for recall. Only shares are published.
+- 50 random names of each detector, drawn from its 1,500 places on the three days (seed 20270103), each with
+  its domain. The names of all detectors are shuffled together, a name drawn twice is shown once, and the
+  owner labels each as phishing, harmless or unclear without seeing the detector or its score. The counts
+  are published for each detector.
