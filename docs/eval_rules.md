@@ -64,8 +64,10 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
 - K = 500 a day for each detector.
 - Theta is the score of the K-th domain. It is taken for each detector on each replayed day (1, 2 and 3
   January). Other days use the median of the three; the smallest and the largest are the sensitivity.
-- Headline cut: K x c, where c is the measured coverage, the share of new certificates that the logs we
-  read contain. The result for plain K is always shown beside it.
+- The headline cut is K x c, and the result for plain K = 500 is always shown beside it. c is the
+  coverage: the share of evaluation domains whose earliest certificate carries an SCT from a log that
+  FirstCert reads (sycamore2027h1, parcelyard2027h1). It is measured from the SCTs embedded in those
+  certificates; phase 24 does this and uses it.
 - A domain is **caught** if one of its certificates has an SCT time at least 6 hours before the listing
   and a score of at least theta. The same is reported for 1 hour.
 
@@ -76,7 +78,6 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
   points for certificates issued by Let's Encrypt, which the original adds outside its scoring function.
 - phishing_catcher with the top-500 list, and dnstwist, as in preregistration.md. The top-500
   phished-brand list is the 500 most frequent targeted brands in phishunt's `company` and in PhishStats
-  titles, first seen from 14 to 31 December 2026, mapped to watchlist labels. The poller stores no
-  titles, so they are requested from the PhishStats API by date when the list is made. If that is not
-  possible, the list is made from phishunt alone, and the report says so.
+  titles, first seen from 14 to 31 December 2026, mapped to watchlist labels. The poller keeps the
+  titles in the private store; later ones are stored too but not used for the list.
 - Null baseline: every new certificate, ranked in a random order with seed 20261219.
