@@ -128,7 +128,6 @@ For the replayed days (1, 2 and 3 January), so that recall is not the only numbe
   five feeds lists by 15 January 23:59. Safe Browsing is asked about `http://<domain>/` and the name that
   gave the domain its place. It is still no listing source for recall. Only shares are published.
 - 50 random names of each detector, drawn from its 1,500 places of the original measure on the three days
-  (seed 20270103), each with
-  its domain. The names of all detectors are shuffled together, a name drawn twice is shown once, and the
+  (seed 20270103), each with its domain. The names of all detectors are shuffled together, a name drawn twice is shown once, and the
   owner labels each as phishing, harmless or unclear without seeing the detector or its score. The counts
   are published for each detector.

@@ -48,18 +48,19 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   characters one edit from a part of any label). A brand inside a token is EXACT, never also a TYPO of it; one that
   is EXACT or TYPO in a label is never APPROX there. Oracle and index (and `NaiveMatcher`, without APPROX) implement
   these rules separately: change all of them.
-- `core/score`: `NameScorer.load` gives `WeightScorer` (v2, the default, `config/scorer-v2.json`: a sum of weights of
-  `MatchFeatures`; trained by `scripts/train_scorer.py`, never edited by hand) or `Scorer` (V1, `config/scorer-v1.json`,
-  kept for comparison). The words are in `config/*.txt`. A match they ignore (a `MatchClass` suppressed for the brand,
+- `core/score`: `NameScorer.load` gives `PieceScorer` (v3, the default, `config/scorer-v3.json` and `.weights`: adds up
+  weights of hashed pieces, scores names without a brand too (alerts with `brand_id` -1); trained by `scripts/scorer_v3.py`),
+  `WeightScorer` (v2, `config/scorer-v2.json`: a sum of weights of `MatchFeatures`, `scripts/train_scorer.py`) or `Scorer` (V1, `config/scorer-v1.json`,
+  tuned); v2 and V1 are kept for comparison, none is edited by hand. The words are in `config/*.txt`. A match they ignore (a `MatchClass` suppressed for the brand,
   TYPO or APPROX of an ordinary word, APPROX of a too short brand, in v2 also service labels) scores 0. `NameWords` has
-  the rules both share. `PieceScorer` (v3, `scripts/scorer_v3.py`) adds up weights of hashed pieces and scores names without
-  a brand too (alerts with `brand_id` -1); not chosen, no file in `config/`. Never change `PieceFeatures` once weights are committed. Tests use `ScorerConfig.withTuning` or their own files and never depend on tuned values.
+  the rules they share. Never change `PieceFeatures` once weights are committed. Tests use `ScorerConfig.withTuning` or their own files and never depend on tuned values.
 - `app/eval`: `SliceFetcher`, `Tuner` (rules in DECISIONS.md, phase 11, with amendment 2), `Positives` and `VariantChoice`
   (only for the rank weight), `DomainRanking` (places and tie-break, for every detector), `EvalGuard`: everything that evaluates
   calls `EvalGuard.requireFrozen()` first. The rules of the evaluation are docs/eval_rules.md. Tuning never sees
   log entries from 2027-01-01 on. `SliceNames`, `Listings`, `FeatureFile`, `DomainScores`, `FloorRule` (CLI `dataset`) make
   the private files under `build/scorer-v2/` for training v2 and for `scripts/compare_detectors.py`, the one test of amendment 3.
-  `ListingTable`, `SliceDomains`, `PieceFile` make those under `build/scorer-v3/` for `scripts/rehearse.py` (amendment 4).
+  `ListingTable`, `SliceDomains`, `PieceFile` make those under `build/scorer-v3/` for `scripts/rehearse.py` (amendment 4);
+  `StoredDomains` counts domains that the one alert per certificate and brand hides.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by
