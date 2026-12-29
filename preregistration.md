@@ -30,3 +30,7 @@
   - Second measure: 2,000 alerts a day with v3's full ranking, hosting included, and the same K x c rule. The alert count is always printed beside a percentage.
   - Other tools keep their normal ranking in both measures and are also shown at 500 with the own-domains-only filter.
   - At most 3,000 certificate lookups for the main group and 1,000 for CERT Polska. Exact wording: docs/DECISIONS.md, 2026-12-29, amendment 5, and docs/eval_rules.md.
+- Amendment 5, merged version (2026-12-29): sent by the owner the same day, before anything new had been computed. It replaces the first version where they differ. The predictions above are not changed; they are about 500 alerts a day.
+  - **The main number is changed after the rehearsal had been seen**: it is now recall at 2,000 alerts a day with v3's full ranking, hosting included (12 of 45 in the rehearsal). The original measure, 500 alerts a day with v3 ranking own domains only, is always shown right beside it (2 of 45 with hosting in the ranking; 6 of 35 own domains without it). Only January can test either.
+  - Goal: at least 3 times the best other tool at 2,000 alerts a day, with a 95% interval; if the others catch 0, counts and no ratio.
+  - Quality check for the first 2,000 and the first 500 of each tool. Exact wording: docs/DECISIONS.md, 2026-12-29, "Amendment 5, merged version", and docs/eval_rules.md.

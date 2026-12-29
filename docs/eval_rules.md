@@ -74,14 +74,26 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
   score of its alerts on that day. K counts these domains, not alerts, names or certificates.
 - Equal scores are ordered by the SHA-256 of `firstcert-tie-break-v1:` + registrable domain (ASCII,
   lowercase), the smaller hash first, for every detector alike.
-- There are two measures, with the same rules for cut and theta (amendment 5):
-  - **Main list**, the headline: K = 500 a day for each detector. The 500 places of FirstCert go to own
-    domains only; it leaves out hosting before ranking, so every evaluation domain on hosting is missed.
-  - **Second measure**: K = 2,000 alerts a day for each detector, with FirstCert's full ranking, hosting
-    included. An alert is one place, so one registrable domain a day.
+- There are two measures, with the same rules for cut and theta and the same K for every detector
+  (amendment 5). Both count all evaluation domains.
+  - **Main number**: K = 2,000 alerts a day. FirstCert is ranked with hosting included.
+  - **Original measure**: K = 500 alerts a day, always shown right beside the main number. The 500 places of
+    FirstCert go to own domains only; it leaves out hosting before ranking, so every evaluation domain on
+    hosting is missed.
+- **The main number was changed from 500 to 2,000 alerts a day on 29 December 2026, after the rehearsal on two
+  December slices had been seen** (FirstCert caught 2 of 45 test domains at 500 a day and 12 of 45 at 2,000).
+  Every place that shows the main number says so. The predictions in preregistration.md are about K = 500.
+- An alert is one place, so one registrable domain a day. The number of alerts a day is printed beside every
+  percentage.
 - The other detectors keep their normal ranking, hosting included, in both measures. Each is also shown at 500
   with FirstCert's own-domains-only filter.
-- The number of alerts a day is always printed beside a percentage.
+- **Goal**: at 2,000 alerts a day FirstCert catches at least 3 times as many domains of the main group as the
+  best other detector (phishing_catcher, with the top-500 list, dnstwist, null baseline). The ratio is shown with
+  a 95% interval: 10,000 bootstrap samples of the evaluation domains (`numpy.random.default_rng(20270103)`), the
+  2.5% and 97.5% points. Every sample counts all detectors on the same domains and takes the best other one anew;
+  if the others catch 0 in it, its ratio is infinite. The goal is met if the ratio is at least 3; whether the
+  lower end of the interval is at least 3 is said beside it. If the others catch 0 of the evaluation domains,
+  only counts are shown and no ratio.
 - Theta is the score and the hash of the K-th domain together, compared in that order. It is taken for
   each detector on each replayed day (1, 2 and 3 January). Other days use the median of the three; the
   smallest and the largest are the sensitivity.
@@ -108,10 +120,12 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
 
 For the replayed days (1, 2 and 3 January), so that recall is not the only number:
 
-- Of the first 500 domains of each detector on each day (for FirstCert the main list): the share that Google Safe Browsing or any of the
+- Of the first 2,000 and of the first 500 domains of each detector on each day (for FirstCert the full ranking
+  and the own domains, as in the two measures): the share that Google Safe Browsing or any of the
   five feeds lists by 15 January 23:59. Safe Browsing is asked about `http://<domain>/` and the name that
   gave the domain its place. It is still no listing source for recall. Only shares are published.
-- 50 random names of each detector, drawn from its 1,500 places on the three days (seed 20270103), each with
+- 50 random names of each detector, drawn from its 1,500 places of the original measure on the three days
+  (seed 20270103), each with
   its domain. The names of all detectors are shuffled together, a name drawn twice is shown once, and the
   owner labels each as phishing, harmless or unclear without seeing the detector or its score. The counts
   are published for each detector.
