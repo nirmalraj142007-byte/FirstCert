@@ -1,0 +1,37 @@
+{
+  "kind": "scorer_training",
+  "run_id": "20261229T102924Z-5462d3",
+  "env": "local",
+  "git_sha": "070e599c7bdaf739f9afe49d1def50995a511022",
+  "scorer": "v3",
+  "training": {
+    "training_slices": [
+      "20261210",
+      "20261226"
+    ],
+    "hosting_suffixes_used": 32,
+    "positives_on_hosting": 31414,
+    "positives_by_feed": {
+      "OPENPHISH": 73039,
+      "PHISHSTATS": 958,
+      "PHISHTANK": 3336,
+      "PHISHUNT": 497
+    },
+    "positive_domains": 76570,
+    "negative_domains": 2000000,
+    "names": 2376683,
+    "weight_of_the_positives": 18084.1,
+    "features_with_a_weight": {
+      "piece": 64310,
+      "subdomain_piece": 9939,
+      "subdomain_label": 376,
+      "suffix": 296,
+      "shape": 100,
+      "shape_and_suffix": 3896,
+      "brand": 481
+    }
+  },
+  "base": 1.4448,
+  "weights_sha256": "ea618de09a96f1af830603006e4e6c5b2396cae00356a08a95eb3fff19a8bb64",
+  "largest_difference_to_java": 9.406656182875395e-07
+}

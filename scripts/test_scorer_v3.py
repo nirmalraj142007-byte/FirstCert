@@ -6,8 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
+import rehearsal_tables
 import rehearse
 import scorer_v3 as v3
+import volume_check
 
 DAY = v3.DAY
 END = v3.millis("2026-12-10T00:00:00Z")
@@ -125,6 +127,18 @@ class Fit(unittest.TestCase):
             self.assertGreater(blind[1], weights[1])
 
 
+class Volume(unittest.TestCase):
+    def test_both_numbers_must_be_large_enough(self):
+        def enough(own, on_hosting):
+            hosting = {f"{i}.example": i >= own for i in range(own + on_hosting)}
+            scores = dict.fromkeys(hosting, 2.5) | {"low.example": 2.4}
+            return volume_check.count(scores, 2.5, hosting | {"low.example": False})["enough"]
+
+        self.assertTrue(enough(500, 250))
+        self.assertFalse(enough(500, 249))
+        self.assertFalse(enough(499, 251))
+
+
 class Rehearsal(unittest.TestCase):
     def test_only_domains_listed_six_hours_later_count(self):
         hour = 3_600_000
@@ -149,6 +163,15 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual({"my-allegro.click", "allegro-1.sbs", "allegro.top"}, found[0])
         self.assertEqual({"ab12.xyz", "cd34.xyz"}, found[1])
         self.assertEqual(5, len(found), "there are no more keys")
+
+    def test_catches_are_joined_into_campaigns_through_others(self):
+        # The first and the last share no key, but both share one with the second.
+        chain = {"ledgerone.example", "ledgeronwallets.example", "mywallets.example"}
+        self.assertFalse(rehearse.campaign_keys("ledgerone.example")
+                         & rehearse.campaign_keys("mywallets.example"))
+        joined = rehearsal_tables.joined_campaigns(chain | {"other.example"})
+        self.assertEqual([{"other.example"}, chain], sorted(joined, key=len))
+        self.assertEqual([], rehearsal_tables.joined_campaigns(set()))
 
     def test_places(self):
         # 0.1 and most others are not float32 numbers: rounding must not drop a tie at the cut.

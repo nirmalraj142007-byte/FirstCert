@@ -1,0 +1,11 @@
+{
+  "model": "hashed-linear",
+  "base": 1.4448,
+  "weightsFile": "scorer-v3.weights",
+  "keywordsFile": "keywords.txt",
+  "stopwordsFile": "stopwords-v3.txt",
+  "ordinaryWordsFile": "ordinary-words-v2.txt",
+  "serviceLabelsFile": "service-labels.txt",
+  "approxMinBrandLength": 7,
+  "scoreFloor": 2.8
+}
