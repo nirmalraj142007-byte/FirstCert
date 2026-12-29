@@ -6,6 +6,8 @@ Run: python3 -m unittest discover -s scripts
 import contextlib
 import csv
 import dataclasses
+import gzip
+import hashlib
 import io
 import json
 import tempfile
@@ -82,7 +84,7 @@ class PollerTest(unittest.TestCase):
     def serve(self, path, body, status=200, **headers):
         self.server.pages["/" + path] = (status, headers, body.encode())
 
-    def run_poll(self, now, sources, keys=None, private=True):
+    def run_poll(self, now, sources, keys=None, private=True, new_domains=False):
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
             lines = poll_feeds.run(
@@ -93,6 +95,7 @@ class PollerTest(unittest.TestCase):
                 "schedule",
                 sources,
                 f"{self.base}/safebrowsing",
+                f"{self.base}/nrd" if new_domains else "",
             )
         self.printed = printed.getvalue()
         return {line["source"]: line for line in lines}
@@ -414,6 +417,62 @@ class PollerTest(unittest.TestCase):
         finally:
             poll_feeds.TITLE_REQUESTS_PER_DAY = limit
         self.assertEqual(["partial_daily_limit", "partial_daily_limit", "ok"], statuses)
+
+    def new_domains(self):
+        return [poll_feeds.read_new_domains(p) for p in poll_feeds.new_domain_files(self.private)]
+
+    def poll_new(self, now, private=True):
+        return self.run_poll(now, (), private=private, new_domains=True)["nrd"]
+
+    def test_stores_new_domains_once_a_day_as_hashes(self):
+        def hashed(*names):
+            return {hashlib.sha256(n.encode()).digest()[:8] for n in names}
+
+        self.serve("nrd", "# a list\n\nold.example\nBoth.example\r\n")
+        line = self.poll_new(BEFORE)
+        self.assertEqual(("ok", 2, 2, "true"), tuple(
+            line[k] for k in ("status", "rows_feed", "rows_new", "backfill")))
+        self.serve("nrd", "both.example\nnew.example\n")
+        later = BEFORE + timedelta(hours=1)
+        self.assertEqual("skipped_interval", self.poll_new(later)["status"])
+        next_day = BEFORE + timedelta(days=1)
+        line = self.poll_new(next_day)
+        self.assertEqual((2, 1, "false"), (line["rows_feed"], line["rows_new"], line["backfill"]))
+        self.assertEqual([(BEFORE, hashed("old.example", "both.example")),
+                          (next_day, hashed("new.example"))], self.new_domains())
+        # A day without a new domain leaves no file, a domain that comes back is not new.
+        self.serve("nrd", "old.example\n")
+        self.assertEqual(0, self.poll_new(BEFORE + timedelta(days=2))["rows_new"])
+        self.assertEqual(2, len(self.new_domains()))
+        for file in poll_feeds.new_domain_files(self.private):
+            self.assertNotIn(b"example", gzip.decompress(file.read_bytes()))
+        self.assertFalse((self.public / "nrd").exists())
+        self.assertNotIn("example", self.printed)
+
+    def test_tries_again_the_same_day_when_the_new_domains_do_not_come(self):
+        self.serve("nrd", "", 503)
+        self.assertEqual("http_503", self.poll_new(BEFORE)["status"])
+        self.serve("nrd", "nothing here\n")
+        self.assertEqual("no_rows", self.poll_new(BEFORE)["status"])
+        self.serve("nrd", "a.example\n")
+        self.assertEqual("ok", self.poll_new(BEFORE)["status"])
+        self.assertEqual("skipped_no_private_repo",
+                         self.poll_new(BEFORE, private=False)["status"])
+
+    def test_a_damaged_file_of_new_domains_is_not_read(self):
+        path = self.private / "nrd/2026-12-26/1007.bin.gz"
+        poll_feeds.write_new_domains(path, BEFORE, {b"12345678"})
+        path.write_bytes(gzip.compress(gzip.decompress(path.read_bytes())[:-1]))
+        with self.assertRaises(poll_feeds.FormatError):
+            poll_feeds.read_new_domains(path)
+        # The feeds are still collected and the list is tried again.
+        self.serve("nrd", "a.example\n")
+        self.serve("openphish", "http://a.example/x\n")
+        for minutes in (0, 15):
+            lines = self.run_poll(BEFORE + timedelta(minutes=minutes),
+                                  (self.source("openphish"),), new_domains=True)
+            self.assertEqual("error_FormatError", lines["nrd"]["status"])
+        self.assertEqual(1, len(self.rows("openphish")))
 
     def test_does_not_ask_an_api_without_its_key(self):
         line = self.run_poll(BEFORE, (self.source("phishstats"),))["phishstats"]

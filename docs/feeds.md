@@ -12,6 +12,7 @@ What `scripts/poll_feeds.py` reads and writes. Terms were read on 2026-12-25; th
 | OpenPhish community | private repository | no distribution to third parties without written permission |
 | PhishTank | private repository | no clear right to republish (see below) |
 | Safe Browsing results and sample | private repository | owner's rule; non-commercial use |
+| New domains of hagezi/nrd, as hashes | private repository | owner's rule; the list is GPL-3.0 |
 
 The private repository is `nirmalraj142007-byte/firstcert-feeds`, written with the deploy key in the
 secret `FEEDS_DEPLOY_KEY`. The public branch also gets `cron.csv` and, for every source, the row
@@ -154,6 +155,18 @@ undercounted, and OpenPhish is not in these figures.
 - Never a source of listing times. It only checks a fixed random sample of hosts.
 - The check asks about the host's root URL (`http://host/`), because full URLs are not stored. A
   listing of one page on a host does not show up, so "not listed" means "root not listed".
+
+## New domains (hagezi/nrd), for a later version only
+
+- URL: `https://raw.githubusercontent.com/hagezi/nrd/main/domains/nrd7.txt`, the domains registered in the
+  last 7 days, about 50 MB, replaced once a day without a history. The repository is GPL-3.0.
+- Fetched on the first run of a UTC day; a failed fetch is tried again on the next run. No detector and no
+  rule of the evaluation uses it (amendment 5).
+- `data/nrd/<YYYY-MM-DD>/<HHMM>.bin.gz` in the private repository: the domains that no earlier file has. Gzip
+  of `FCNRD001`, the fetch time in seconds (8 bytes), the number (4 bytes) and for each domain the first 8 bytes
+  of the SHA-256 of its lowercase name, ascending; all big endian. `poll_feeds.read_new_domains` reads it.
+- The first file (`backfill` true) has the domains of about 7 days. From then on the fetch time is at most
+  about a day after the list first showed a domain, more if no run was started on a day.
 
 ## Layout (the same in both places)
 

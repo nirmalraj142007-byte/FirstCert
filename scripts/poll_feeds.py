@@ -10,6 +10,8 @@ repository: rows of sources whose licence allows republishing, cron.csv and the 
 of every source. The private one is another repository: rows of the restricted sources and
 everything from Safe Browsing. Without it, those are not requested. Hosts are never printed.
 
+Once a day the new domains of github.com/hagezi/nrd are added to the private store, as hashes.
+
 A row is written once: a (source, host, url_sha256) already in an earlier CSV is skipped.
 Sources, terms and time resolution: docs/feeds.md.
 
@@ -19,10 +21,12 @@ Usage: poll_feeds.py --out DIR [--private-out DIR]   (checkouts of the two store
 
 import argparse
 import csv
+import gzip
 import hashlib
 import json
 import os
 import shutil
+import struct
 import sys
 import urllib.error
 import urllib.parse
@@ -52,6 +56,10 @@ TIMEOUT_SECONDS = 60
 TITLES_AFTER = "2026-12-13T23:59:59Z"
 TITLE_REQUESTS_PER_DAY = 60
 MAX_TITLE = 500
+# Newly registered domains of the last 7 days, renewed daily. Collected for a later version only:
+# no detector and no rule of the evaluation uses them (docs/DECISIONS.md, amendment 5).
+NEW_DOMAINS_URL = "https://raw.githubusercontent.com/hagezi/nrd/main/domains/nrd7.txt"
+NEW_DOMAINS_MAGIC = b"FCNRD001"
 PHISHUNT_FLAGS = (
     "malicious_google",
     "malicious_openphish",
@@ -528,6 +536,61 @@ def fetch_older_titles(
     return line | {"status": status, "rows_feed": fetched, "rows_new": new}
 
 
+def new_domain_files(data: Path) -> list[Path]:
+    return sorted((data / "nrd").glob("*/*.bin.gz"))
+
+
+def read_new_domains(path: Path) -> tuple[datetime, set[bytes]]:
+    """(fetch time, first 8 bytes of the SHA-256 of every domain) of one file."""
+    body = gzip.decompress(path.read_bytes())
+    seconds, count = struct.unpack_from(">QI", body, len(NEW_DOMAINS_MAGIC))
+    start = len(NEW_DOMAINS_MAGIC) + 12
+    if not body.startswith(NEW_DOMAINS_MAGIC) or len(body) != start + 8 * count:
+        raise FormatError
+    hashes = {body[i : i + 8] for i in range(start, len(body), 8)}
+    return datetime.fromtimestamp(seconds, timezone.utc), hashes
+
+
+def write_new_domains(path: Path, fetched_at: datetime, hashes: set[bytes]) -> None:
+    """Magic, fetch time in seconds (8 bytes), number (4 bytes), the hashes in ascending order."""
+    head = NEW_DOMAINS_MAGIC + struct.pack(">QI", int(fetched_at.timestamp()), len(hashes))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.compress(head + b"".join(sorted(hashes)), mtime=0))
+
+
+def poll_new_domains(data: Path, state: dict, now: datetime, slot: datetime, url: str) -> dict:
+    """Stores the domains that no earlier fetch had; once a day. `data` is private."""
+    line = poll_line("nrd", now, slot) | {"resolution_s": 86400}
+    own = state.setdefault("nrd", {})
+    today = f"{now:%Y-%m-%d}"
+    if own.get("fetched_on") == today:
+        return line | {"status": "skipped_interval"}
+    source = Source("nrd", url, lambda body: iter(()), 86400)
+    status, body, _ = download(source, url, {}, {})
+    if status != "ok":
+        return line | {"status": status}  # the next run tries again
+    hashes = {
+        hashlib.sha256(name).digest()[:8]
+        for name in (raw.strip().lower() for raw in body.splitlines())
+        if name and not name.startswith(b"#") and b"." in name
+    }
+    if not hashes:
+        return line | {"status": "no_rows", "rows_feed": 0}
+    earlier = new_domain_files(data)
+    found = len(hashes)
+    for path in earlier:
+        hashes -= read_new_domains(path)[1]
+    if hashes:
+        write_new_domains(data / "nrd" / f"{slot:%Y-%m-%d}" / f"{slot:%H%M}.bin.gz", now, hashes)
+    own["fetched_on"] = today
+    return line | {
+        "status": "ok",
+        "rows_feed": found,
+        "rows_new": len(hashes),
+        "backfill": "false" if earlier else "true",
+    }
+
+
 def poll(
     source: Source,
     data: Path,
@@ -748,6 +811,7 @@ def run(
     trigger: str,
     sources: tuple[Source, ...] = SOURCES,
     safe_browsing_url: str = SAFE_BROWSING_URL,
+    new_domains_url: str = NEW_DOMAINS_URL,
 ) -> list[dict]:
     csv.field_size_limit(10_000_000)
     public = out / "data"
@@ -780,6 +844,15 @@ def run(
         older = fetch_older_titles(source, titles, state, key, now, slot)
         if older is not None:
             lines.append(older)
+
+    if new_domains_url and private is None:
+        lines.append(poll_line("nrd", now, slot, "skipped_no_private_repo"))
+    elif new_domains_url and private is not None:
+        try:
+            line = poll_new_domains(private, private_state, now, slot, new_domains_url)
+        except Exception as e:  # The evaluation needs the feeds, not this list: never lose them.
+            line = poll_line("nrd", now, slot, f"error_{type(e).__name__}")
+        lines.append(line)
 
     if private is None:
         sample = []
