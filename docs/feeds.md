@@ -59,7 +59,10 @@ GitHub starts only about 5 of the 96 scheduled runs a day (see STATE.md). What t
   `polled_at` in `data/polls.csv`. Rows with `backfill` true were listed at an unknown earlier time.
   `resolution_s` (43,200) is only the publisher's interval, not this bound.
 
-docs/eval_rules.md uses the worst-case time for OpenPhish.
+Since amendment 4 the evaluation does not use our polls of OpenPhish: its public repository
+(`github.com/openphish/public_feed`) has a commit every 12 hours, and `scripts/openphish_history.py` takes the
+first commit that shows a host; the worst case is the commit before it (docs/eval_rules.md). The hosts stay
+private, although the repository is public: OpenPhish forbids passing them on.
 
 ## First run on GitHub (2026-12-25 15:58 UTC, backfill)
 
