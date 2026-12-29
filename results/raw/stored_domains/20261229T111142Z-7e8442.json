@@ -1,0 +1,73 @@
+{
+ "kind": "stored_domains",
+ "run_id": "20261229T111142Z-7e8442",
+ "env": "local",
+ "git_sha": "a468cb58abe299caa758786b267e7ae8c8816da6",
+ "scorer": "scorer-v3",
+ "slices": {
+  "20261210": {
+   "domains_above_the_floor": 3923,
+   "lost": 30,
+   "own_domains_above_the_floor": 545,
+   "own_domains_lost": 9,
+   "first": {
+    "own domains only": {
+     "125": {
+      "places": 125,
+      "lost": 0,
+      "stored_with_a_lower_score": 0
+     },
+     "500": {
+      "places": 500,
+      "lost": 6,
+      "stored_with_a_lower_score": 0
+     }
+    },
+    "with hosting": {
+     "500": {
+      "places": 500,
+      "lost": 0,
+      "stored_with_a_lower_score": 0
+     },
+     "2000": {
+      "places": 2000,
+      "lost": 12,
+      "stored_with_a_lower_score": 0
+     }
+    }
+   }
+  },
+  "20261226": {
+   "domains_above_the_floor": 2683,
+   "lost": 14,
+   "own_domains_above_the_floor": 276,
+   "own_domains_lost": 5,
+   "first": {
+    "own domains only": {
+     "125": {
+      "places": 125,
+      "lost": 1,
+      "stored_with_a_lower_score": 0
+     },
+     "500": {
+      "places": 276,
+      "lost": 5,
+      "stored_with_a_lower_score": 0
+     }
+    },
+    "with hosting": {
+     "500": {
+      "places": 500,
+      "lost": 3,
+      "stored_with_a_lower_score": 0
+     },
+     "2000": {
+      "places": 2000,
+      "lost": 12,
+      "stored_with_a_lower_score": 0
+     }
+    }
+   }
+  }
+ }
+}

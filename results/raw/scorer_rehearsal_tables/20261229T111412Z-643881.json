@@ -1,0 +1,3306 @@
+{
+ "kind": "scorer_rehearsal_tables",
+ "run_id": "20261229T111412Z-643881",
+ "env": "local",
+ "git_sha": "a468cb58abe299caa758786b267e7ae8c8816da6",
+ "rehearsal": "20261229T000644Z-48ed1a",
+ "note": "for information only, computed after amendment 5; no decision depends on it",
+ "test_domains": {
+  "20261226": {
+   "all": 5,
+   "brand match": 5,
+   "no brand match": 0,
+   "own domains": 5,
+   "own domains, brand match": 5,
+   "own domains, no brand match": 0,
+   "hosting": 0
+  },
+  "20261210": {
+   "all": 40,
+   "brand match": 17,
+   "no brand match": 23,
+   "own domains": 30,
+   "own domains, brand match": 16,
+   "own domains, no brand match": 14,
+   "hosting": 10
+  },
+  "both": {
+   "all": 45,
+   "brand match": 22,
+   "no brand match": 23,
+   "own domains": 35,
+   "own domains, brand match": 21,
+   "own domains, no brand match": 14,
+   "hosting": 10
+  }
+ },
+ "caught": {
+  "20261226": {
+   "with hosting": {
+    "V1": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v2": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 2,
+      "brand match": 2,
+      "no brand match": 0,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 2,
+      "brand match": 2,
+      "no brand match": 0,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 2,
+      "brand match": 2,
+      "no brand match": 0,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 2,
+      "brand match": 2,
+      "no brand match": 0,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    }
+   },
+   "own domains only": {
+    "V1": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v2": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3": {
+     "125": {
+      "all": 2,
+      "brand match": 2,
+      "no brand match": 0,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 3,
+      "brand match": 3,
+      "no brand match": 0,
+      "own domains": 3,
+      "own domains, brand match": 3,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 3,
+      "brand match": 3,
+      "no brand match": 0,
+      "own domains": 3,
+      "own domains, brand match": 3,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "all": 2,
+      "brand match": 2,
+      "no brand match": 0,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 3,
+      "brand match": 3,
+      "no brand match": 0,
+      "own domains": 3,
+      "own domains, brand match": 3,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 3,
+      "brand match": 3,
+      "no brand match": 0,
+      "own domains": 3,
+      "own domains, brand match": 3,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    }
+   }
+  },
+  "20261210": {
+   "with hosting": {
+    "V1": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v2": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3": {
+     "125": {
+      "all": 2,
+      "brand match": 0,
+      "no brand match": 2,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 2
+     },
+     "500": {
+      "all": 10,
+      "brand match": 2,
+      "no brand match": 8,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 8
+     },
+     "1250": {
+      "all": 12,
+      "brand match": 4,
+      "no brand match": 8,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 8
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "all": 2,
+      "brand match": 0,
+      "no brand match": 2,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 2
+     },
+     "500": {
+      "all": 9,
+      "brand match": 1,
+      "no brand match": 8,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 8
+     },
+     "1250": {
+      "all": 12,
+      "brand match": 4,
+      "no brand match": 8,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 8
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    }
+   },
+   "own domains only": {
+    "V1": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v2": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3": {
+     "125": {
+      "all": 4,
+      "brand match": 4,
+      "no brand match": 0,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 4,
+      "brand match": 4,
+      "no brand match": 0,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 4,
+      "brand match": 4,
+      "no brand match": 0,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "all": 2,
+      "brand match": 2,
+      "no brand match": 0,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 4,
+      "brand match": 4,
+      "no brand match": 0,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 4,
+      "brand match": 4,
+      "no brand match": 0,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    }
+   }
+  },
+  "both": {
+   "with hosting": {
+    "V1": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v2": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3": {
+     "125": {
+      "all": 2,
+      "brand match": 0,
+      "no brand match": 2,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 2
+     },
+     "500": {
+      "all": 12,
+      "brand match": 4,
+      "no brand match": 8,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 8
+     },
+     "1250": {
+      "all": 14,
+      "brand match": 6,
+      "no brand match": 8,
+      "own domains": 6,
+      "own domains, brand match": 6,
+      "own domains, no brand match": 0,
+      "hosting": 8
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "all": 2,
+      "brand match": 0,
+      "no brand match": 2,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 2
+     },
+     "500": {
+      "all": 11,
+      "brand match": 3,
+      "no brand match": 8,
+      "own domains": 3,
+      "own domains, brand match": 3,
+      "own domains, no brand match": 0,
+      "hosting": 8
+     },
+     "1250": {
+      "all": 14,
+      "brand match": 6,
+      "no brand match": 8,
+      "own domains": 6,
+      "own domains, brand match": 6,
+      "own domains, no brand match": 0,
+      "hosting": 8
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    }
+   },
+   "own domains only": {
+    "V1": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v2": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3": {
+     "125": {
+      "all": 6,
+      "brand match": 6,
+      "no brand match": 0,
+      "own domains": 6,
+      "own domains, brand match": 6,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 7,
+      "brand match": 7,
+      "no brand match": 0,
+      "own domains": 7,
+      "own domains, brand match": 7,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 7,
+      "brand match": 7,
+      "no brand match": 0,
+      "own domains": 7,
+      "own domains, brand match": 7,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "all": 4,
+      "brand match": 4,
+      "no brand match": 0,
+      "own domains": 4,
+      "own domains, brand match": 4,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 7,
+      "brand match": 7,
+      "no brand match": 0,
+      "own domains": 7,
+      "own domains, brand match": 7,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 7,
+      "brand match": 7,
+      "no brand match": 0,
+      "own domains": 7,
+      "own domains, brand match": 7,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "phishing_catcher, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    },
+    "pc_top500, 10 points more for the test domains only": {
+     "125": {
+      "all": 0,
+      "brand match": 0,
+      "no brand match": 0,
+      "own domains": 0,
+      "own domains, brand match": 0,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "500": {
+      "all": 1,
+      "brand match": 1,
+      "no brand match": 0,
+      "own domains": 1,
+      "own domains, brand match": 1,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     },
+     "1250": {
+      "all": 2,
+      "brand match": 2,
+      "no brand match": 0,
+      "own domains": 2,
+      "own domains, brand match": 2,
+      "own domains, no brand match": 0,
+      "hosting": 0
+     }
+    }
+   }
+  }
+ },
+ "campaigns_of_v3_catches": {
+  "with hosting": {
+   "125": {
+    "domains": 2,
+    "campaigns": 1,
+    "sizes": [
+     2
+    ]
+   },
+   "500": {
+    "domains": 12,
+    "campaigns": 7,
+    "sizes": [
+     3,
+     3,
+     2,
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "1250": {
+    "domains": 14,
+    "campaigns": 7,
+    "sizes": [
+     5,
+     3,
+     2,
+     1,
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  "own domains only": {
+   "125": {
+    "domains": 6,
+    "campaigns": 2,
+    "sizes": [
+     5,
+     1
+    ]
+   },
+   "500": {
+    "domains": 7,
+    "campaigns": 2,
+    "sizes": [
+     5,
+     2
+    ]
+   },
+   "1250": {
+    "domains": 7,
+    "campaigns": 2,
+    "sizes": [
+     5,
+     2
+    ]
+   }
+  }
+ },
+ "places": {
+  "20261226": {
+   "with hosting": {
+    "V1": {
+     "125": {
+      "places": 125,
+      "on hosting": 53
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 370
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 1120
+     }
+    },
+    "v2": {
+     "125": {
+      "places": 125,
+      "on hosting": 26
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 63
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 103
+     }
+    },
+    "v3": {
+     "125": {
+      "places": 125,
+      "on hosting": 124
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 488
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 1154
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "places": 125,
+      "on hosting": 124
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 484
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 1157
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "places": 125,
+      "on hosting": 13
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 65
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 510
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "places": 125,
+      "on hosting": 78
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 167
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 680
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "places": 16,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 16,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 16,
+      "on hosting": 0
+     }
+    }
+   },
+   "own domains only": {
+    "V1": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "v2": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "v3": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "places": 16,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 16,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 16,
+      "on hosting": 0
+     }
+    }
+   }
+  },
+  "20261210": {
+   "with hosting": {
+    "V1": {
+     "125": {
+      "places": 125,
+      "on hosting": 3
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 8
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 158
+     }
+    },
+    "v2": {
+     "125": {
+      "places": 125,
+      "on hosting": 78
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 276
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 391
+     }
+    },
+    "v3": {
+     "125": {
+      "places": 125,
+      "on hosting": 124
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 450
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 995
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "places": 125,
+      "on hosting": 124
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 461
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 1027
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "places": 125,
+      "on hosting": 16
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 25
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 59
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "places": 125,
+      "on hosting": 22
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 99
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 245
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "places": 26,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 26,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 26,
+      "on hosting": 0
+     }
+    }
+   },
+   "own domains only": {
+    "V1": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "v2": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "v3": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "v3 without brand features": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "phishing_catcher": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "pc_top500": {
+     "125": {
+      "places": 125,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 500,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 1250,
+      "on hosting": 0
+     }
+    },
+    "dnstwist": {
+     "125": {
+      "places": 26,
+      "on hosting": 0
+     },
+     "500": {
+      "places": 26,
+      "on hosting": 0
+     },
+     "1250": {
+      "places": 26,
+      "on hosting": 0
+     }
+    }
+   }
+  }
+ },
+ "first_of_v3": {
+  "20261226": {
+   "with hosting": [
+    {
+     "domain": "146-190-36-149.cpanel.site",
+     "score": 10.137,
+     "name": "www.skvvsiux.login.microsoftonline-billing-verification-secured-help.146-190-36-149.cpanel.site",
+     "brand": "microsoftonline"
+    },
+    {
+     "domain": "130-61-243-200.cpanel.site",
+     "score": 9.921,
+     "name": "www.notexistswww.tttvdjff.login.microsoftonline-billing-verification-secured-help.130-61-243-200.cpanel.site",
+     "brand": "microsoftonline"
+    },
+    {
+     "domain": "161-35-102-243.cpanel.site",
+     "score": 9.497,
+     "name": "test.mail.mcp.ttgyahvw.login.microsoftonline-billing-verification-secured-help.161-35-102-243.cpanel.site",
+     "brand": "microsoftonline"
+    },
+    {
+     "domain": "ledger-live-wallet-ansh.pages.dev",
+     "score": 8.647,
+     "name": "ledger-live-wallet-ansh.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "wel-ledger-live-wallet.pages.dev",
+     "score": 8.56,
+     "name": "wel-ledger-live-wallet.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "sp30ct10-zorlevo-biz-zurelo.pages.dev",
+     "score": 8.347,
+     "name": "sp30ct10-zorlevo-biz-zurelo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp30ct-kavol-biz-munex-zarix.pages.dev",
+     "score": 8.321,
+     "name": "sp30ct-kavol-biz-munex-zarix.pages.dev",
+     "brand": "zarif"
+    },
+    {
+     "domain": "sp30ct10-ravleko-biz-zunaro.pages.dev",
+     "score": 8.278,
+     "name": "sp30ct10-ravleko-biz-zunaro.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp0ct0-lunqor-biz-frasti-kemvo.pages.dev",
+     "score": 8.181,
+     "name": "sp0ct0-lunqor-biz-frasti-kemvo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "help--ledger-live.pages.dev",
+     "score": 8.158,
+     "name": "help--ledger-live.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "ledger-live-wallet-swt.pages.dev",
+     "score": 8.088,
+     "name": "ledger-live-wallet-swt.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "telzani-gld-varmelo-c8x2dq74.pages.dev",
+     "score": 7.841,
+     "name": "telzani-gld-varmelo-c8x2dq74.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "access-ledger-learn-app.pages.dev",
+     "score": 7.82,
+     "name": "access-ledger-learn-app.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "ledger-live-auth-en.pages.dev",
+     "score": 7.791,
+     "name": "ledger-live-auth-en.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "sp0ct0-horqel-biz-vansor-jexmi.pages.dev",
+     "score": 7.718,
+     "name": "sp0ct0-horqel-biz-vansor-jexmi.pages.dev",
+     "brand": "vantor"
+    },
+    {
+     "domain": "cloud-ledgr-wallet-us.pages.dev",
+     "score": 7.714,
+     "name": "cloud-ledgr-wallet-us.pages.dev",
+     "brand": "wallet"
+    },
+    {
+     "domain": "sp30ct-talik-biz-murex-zoniv.pages.dev",
+     "score": 7.612,
+     "name": "sp30ct-talik-biz-murex-zoniv.pages.dev",
+     "brand": "talis"
+    },
+    {
+     "domain": "portal-ledgr-live-auth.pages.dev",
+     "score": 7.588,
+     "name": "portal-ledgr-live-auth.pages.dev",
+     "brand": "portal"
+    },
+    {
+     "domain": "desktop-ledgr-en-us-live.pages.dev",
+     "score": 7.509,
+     "name": "desktop-ledgr-en-us-live.pages.dev",
+     "brand": "tdesktop"
+    },
+    {
+     "domain": "morzani-gld-lormavi-a8x3fc27.pages.dev",
+     "score": 7.506,
+     "name": "morzani-gld-lormavi-a8x3fc27.pages.dev",
+     "brand": "lomavi"
+    },
+    {
+     "domain": "suite-app-trezor-wallet.pages.dev",
+     "score": 7.441,
+     "name": "suite-app-trezor-wallet.pages.dev",
+     "brand": "trezor"
+    },
+    {
+     "domain": "secure-ledger-walet.pages.dev",
+     "score": 7.378,
+     "name": "secure-ledger-walet.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "get-ledger-live-desktop.pages.dev",
+     "score": 7.357,
+     "name": "get-ledger-live-desktop.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "app-ledgr-live-eng-io.pages.dev",
+     "score": 7.357,
+     "name": "app-ledgr-live-eng-io.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "sp30ct-ladex-biz-kurav-zonim.pages.dev",
+     "score": 7.339,
+     "name": "sp30ct-ladex-biz-kurav-zonim.pages.dev",
+     "brand": "zopim"
+    },
+    {
+     "domain": "qelmora-gld-fentavi-p2t9hk54.pages.dev",
+     "score": 7.338,
+     "name": "qelmora-gld-fentavi-p2t9hk54.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "app-ledgerlive-en-us.pages.dev",
+     "score": 7.336,
+     "name": "app-ledgerlive-en-us.pages.dev",
+     "brand": "leaderlive"
+    },
+    {
+     "domain": "home-support-ledgerlive-login.pages.dev",
+     "score": 7.238,
+     "name": "home-support-ledgerlive-login.pages.dev",
+     "brand": "support"
+    },
+    {
+     "domain": "auth-ledgr-live-login.pages.dev",
+     "score": 7.188,
+     "name": "auth-ledgr-live-login.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "desktop-eu-ledgger-live.pages.dev",
+     "score": 7.147,
+     "name": "desktop-eu-ledgger-live.pages.dev",
+     "brand": "tdesktop"
+    },
+    {
+     "domain": "morlavi-gld-zelmavi-a2x4fc74.pages.dev",
+     "score": 7.124,
+     "name": "morlavi-gld-zelmavi-a2x4fc74.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sso-ledgr-live-login-auth.pages.dev",
+     "score": 7.11,
+     "name": "sso-ledgr-live-login-auth.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "xelzani-gld-zartemi-c9t6dk24.pages.dev",
+     "score": 7.106,
+     "name": "xelzani-gld-zartemi-c9t6dk24.pages.dev",
+     "brand": "artemis"
+    },
+    {
+     "domain": "morlita-gld-zelmavi-a8x9fc58.pages.dev",
+     "score": 7.101,
+     "name": "morlita-gld-zelmavi-a8x9fc58.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "start-cloud-faq-ledger.pages.dev",
+     "score": 7.096,
+     "name": "start-cloud-faq-ledger.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "norzeta-gld-lentari-p7t2fq83.pages.dev",
+     "score": 7.088,
+     "name": "norzeta-gld-lentari-p7t2fq83.pages.dev",
+     "brand": "lenta"
+    },
+    {
+     "domain": "ledger-live-ash-ahm.pages.dev",
+     "score": 7.062,
+     "name": "ledger-live-ash-ahm.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "dravora-gld-fentari-r2t4hp53.pages.dev",
+     "score": 7.013,
+     "name": "dravora-gld-fentari-r2t4hp53.pages.dev",
+     "brand": "drayvora"
+    },
+    {
+     "domain": "berzani-gld-zentavi-c2t9dk48.pages.dev",
+     "score": 6.999,
+     "name": "berzani-gld-zentavi-c2t9dk48.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "update-ledge-guide-start.pages.dev",
+     "score": 6.979,
+     "name": "update-ledge-guide-start.pages.dev",
+     "brand": "start"
+    },
+    {
+     "domain": "app-ledgrelive-en-us.pages.dev",
+     "score": 6.97,
+     "name": "app-ledgrelive-en-us.pages.dev",
+     "brand": "relive"
+    },
+    {
+     "domain": "en-support-ledgr-live.pages.dev",
+     "score": 6.934,
+     "name": "en-support-ledgr-live.pages.dev",
+     "brand": "support"
+    },
+    {
+     "domain": "qelmavi-gld-zentora-r3t1dp97.pages.dev",
+     "score": 6.917,
+     "name": "qelmavi-gld-zentora-r3t1dp97.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "help-ledger-en-us.pages.dev",
+     "score": 6.895,
+     "name": "help-ledger-en-us.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "morzeta-gld-felquni-r9t2dp74.pages.dev",
+     "score": 6.888,
+     "name": "morzeta-gld-felquni-r9t2dp74.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "wallet-ledgre-en-us.pages.dev",
+     "score": 6.859,
+     "name": "wallet-ledgre-en-us.pages.dev",
+     "brand": "wallet"
+    },
+    {
+     "domain": "morlavi-gld-zarqumi-r3t5dp91.pages.dev",
+     "score": 6.858,
+     "name": "morlavi-gld-zarqumi-r3t5dp91.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "isk-ledger-wallet.pages.dev",
+     "score": 6.844,
+     "name": "isk-ledger-wallet.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "wel-ledger-live-wallt.pages.dev",
+     "score": 6.839,
+     "name": "wel-ledger-live-wallt.pages.dev",
+     "brand": "ledger"
+    },
+    {
+     "domain": "bermora-gld-zentari-c8t4fq95.pages.dev",
+     "score": 6.835,
+     "name": "bermora-gld-zentari-c8t4fq95.pages.dev",
+     "brand": "zentri"
+    }
+   ],
+   "own domains only": [
+    {
+     "domain": "pl11118.top",
+     "score": 6.536,
+     "name": "allegro.coppel.pl11118.top",
+     "brand": "allegro"
+    },
+    {
+     "domain": "gi8vn12.com",
+     "score": 5.881,
+     "name": "allegrolokalne.gi8vn12.com",
+     "brand": "allegro"
+    },
+    {
+     "domain": "ckqutv.cc",
+     "score": 5.447,
+     "name": "mydpd.ckqutv.cc",
+     "brand": "mydpd"
+    },
+    {
+     "domain": "secure-my-ledger.com",
+     "score": 5.405,
+     "name": "secure-my-ledger.com",
+     "brand": "ledger"
+    },
+    {
+     "domain": "track-ej.com",
+     "score": 5.262,
+     "name": "aramex.track-ej.com",
+     "brand": "aramex"
+    },
+    {
+     "domain": "track-ef.com",
+     "score": 5.244,
+     "name": "aramex.track-ef.com",
+     "brand": "aramex"
+    },
+    {
+     "domain": "onlinesupport-ledger.com",
+     "score": 5.243,
+     "name": "onlinesupport-ledger.com",
+     "brand": "ledger"
+    },
+    {
+     "domain": "track-eh.com",
+     "score": 5.234,
+     "name": "aramex.track-eh.com",
+     "brand": "aramex"
+    },
+    {
+     "domain": "track-ek.com",
+     "score": 5.226,
+     "name": "aramex.track-ek.com",
+     "brand": "aramex"
+    },
+    {
+     "domain": "track-es.com",
+     "score": 5.128,
+     "name": "aramex.track-es.com",
+     "brand": "aramex"
+    },
+    {
+     "domain": "coinbase-secured.com",
+     "score": 5.122,
+     "name": "c67b0c24-27dd-4c22-88d1-d2616db49038.coinbase-secured.com",
+     "brand": "coinbase"
+    },
+    {
+     "domain": "id83083.cfd",
+     "score": 4.839,
+     "name": "moneygram-61411864.id83083.cfd",
+     "brand": "moneygram"
+    },
+    {
+     "domain": "reqgergqerg.icu",
+     "score": 4.64,
+     "name": "t-mobile.reqgergqerg.icu",
+     "brand": "t-mobile"
+    },
+    {
+     "domain": "ellerca.com",
+     "score": 4.558,
+     "name": "allegro.ellerca.com",
+     "brand": "allegro"
+    },
+    {
+     "domain": "atualizacaoempresarialpj.digital",
+     "score": 4.54,
+     "name": "atualizacaoempresarialpj.digital",
+     "brand": "pressria"
+    },
+    {
+     "domain": "office-equipments.shop",
+     "score": 4.521,
+     "name": "section-179-deduction-calculator.office-equipments.shop",
+     "brand": "section"
+    },
+    {
+     "domain": "use-ledger-ai.com",
+     "score": 4.49,
+     "name": "accounts.use-ledger-ai.com",
+     "brand": "ledger"
+    },
+    {
+     "domain": "n-p-s-whatsapp.com.cn",
+     "score": 4.478,
+     "name": "n-p-s-whatsapp.com.cn",
+     "brand": "whatsapp"
+    },
+    {
+     "domain": "r-s-t-whatsapp.com.cn",
+     "score": 4.435,
+     "name": "r-s-t-whatsapp.com.cn",
+     "brand": "whatsapp"
+    },
+    {
+     "domain": "armazon.help",
+     "score": 4.429,
+     "name": "www.siwfwmyt.profundis-wildcard-d57cb5199c1ce9ee46d1ea94dd750d6c.ameriabank.armazon.help",
+     "brand": "ameriabank"
+    },
+    {
+     "domain": "trend-micro-trend.sbs",
+     "score": 4.427,
+     "name": "schwab-charles.sbs.trend-micro-trend.sbs",
+     "brand": "schwab"
+    },
+    {
+     "domain": "kavzxcu-helpobrazovhelpobrazovhelpobrazov-helpobrazov.click",
+     "score": 4.41,
+     "name": "ivanovo.kavzxcu-helpobrazovhelpobrazovhelpobrazov-helpobrazov.click",
+     "brand": "ivanovo"
+    },
+    {
+     "domain": "s-t-u-whatsapp.com.cn",
+     "score": 4.393,
+     "name": "s-t-u-whatsapp.com.cn",
+     "brand": "whatsapp"
+    },
+    {
+     "domain": "ledger-all-models.live",
+     "score": 4.366,
+     "name": "td-commercial.ca.ledger-all-models.live",
+     "brand": "ledger"
+    },
+    {
+     "domain": "salapi.pl",
+     "score": 4.364,
+     "name": "www.allegro.salapi.pl",
+     "brand": "allegro"
+    },
+    {
+     "domain": "microsoft-falcon.net",
+     "score": 4.339,
+     "name": "dataprotection-microsoft.ingress.seas.microsoft-falcon.net",
+     "brand": null
+    },
+    {
+     "domain": "r-a-k-whatsapp.com.cn",
+     "score": 4.329,
+     "name": "r-a-k-whatsapp.com.cn",
+     "brand": "whatsapp"
+    },
+    {
+     "domain": "supportapple-findmy.com",
+     "score": 4.296,
+     "name": "supportapple-findmy.com",
+     "brand": "apple"
+    },
+    {
+     "domain": "uh-mods.win",
+     "score": 4.292,
+     "name": "vault-migration-verify.uh-mods.win",
+     "brand": "migration"
+    },
+    {
+     "domain": "microsoftonline-p-int.com",
+     "score": 4.29,
+     "name": "login.microsoftonline-p-int.com",
+     "brand": "microsoftonline-p"
+    },
+    {
+     "domain": "p6-x9f3-a7n2-q8v5r-1t6m.biz",
+     "score": 4.171,
+     "name": "p6-x9f3-a7n2-q8v5r-1t6m.biz",
+     "brand": null
+    },
+    {
+     "domain": "int-azure-api.net",
+     "score": 4.142,
+     "name": "ff-activation-6b2f3fb3c0904a0c8c7e88d6-eastus-01.regional.preview.int-azure-api.net",
+     "brand": null
+    },
+    {
+     "domain": "bannner-21.cfd",
+     "score": 4.064,
+     "name": "mysql.654c5fffs.com2582-48bf-9f9d-b2a8ece553d3.bannner-21.cfd",
+     "brand": "mysql"
+    },
+    {
+     "domain": "support-apple-findmy.com",
+     "score": 4.022,
+     "name": "support-apple-findmy.com",
+     "brand": "support"
+    },
+    {
+     "domain": "bsstag.com",
+     "score": 4.022,
+     "name": "automation-rengg-reg-mobile.bsstag.com",
+     "brand": "t-mobile"
+    },
+    {
+     "domain": "chatgpt-team.site",
+     "score": 4.007,
+     "name": "mymobile-ge-1446.chatgpt-team.site",
+     "brand": null
+    },
+    {
+     "domain": "microsoftonline-int.com",
+     "score": 3.984,
+     "name": "login.microsoftonline-int.com",
+     "brand": "microsoftonline"
+    },
+    {
+     "domain": "actualizar-pago-netflix.com",
+     "score": 3.975,
+     "name": "actualizar-pago-netflix.com",
+     "brand": "netflix"
+    },
+    {
+     "domain": "251321-trezor.io",
+     "score": 3.955,
+     "name": "251321-trezor.io",
+     "brand": "trezor"
+    },
+    {
+     "domain": "moneyhub-ledgerkeeper.sbs",
+     "score": 3.94,
+     "name": "moneyhub-ledgerkeeper.sbs",
+     "brand": "rkeeper"
+    },
+    {
+     "domain": "zulunity.cloud",
+     "score": 3.934,
+     "name": "allegra-web-excel-proposals.zulunity.cloud",
+     "brand": "excel"
+    },
+    {
+     "domain": "belmareth-violetdappledlight.click",
+     "score": 3.926,
+     "name": "belmareth-violetdappledlight.click",
+     "brand": "apple"
+    },
+    {
+     "domain": "uupvault.org",
+     "score": 3.915,
+     "name": "auth--f-scf-documentation-5183.uupvault.org",
+     "brand": "documenta"
+    },
+    {
+     "domain": "ledger-help.com",
+     "score": 3.897,
+     "name": "ledger-help.com",
+     "brand": "ledger"
+    },
+    {
+     "domain": "328234838193491-cloud.co.uk",
+     "score": 3.887,
+     "name": "collectingguns.328234838193491-cloud.co.uk",
+     "brand": "collecting"
+    },
+    {
+     "domain": "phone-ledger.com",
+     "score": 3.877,
+     "name": "phone-ledger.com",
+     "brand": "ledger"
+    },
+    {
+     "domain": "facebook-security-verify-access-step60.ph",
+     "score": 3.875,
+     "name": "paulweiss.facebook-security-verify-access-step60.ph",
+     "brand": "paulweiss"
+    },
+    {
+     "domain": "mbusiness-suite.com",
+     "score": 3.874,
+     "name": "verify-details-your-account.mbusiness-suite.com",
+     "brand": "details"
+    },
+    {
+     "domain": "unibanco-pj-empresas.com",
+     "score": 3.873,
+     "name": "www.unibanco-pj-empresas.com",
+     "brand": "banco"
+    },
+    {
+     "domain": "auth-connect-mailportal.com",
+     "score": 3.868,
+     "name": "outlook.auth-connect-mailportal.com",
+     "brand": "outlook"
+    }
+   ]
+  },
+  "20261210": {
+   "with hosting": [
+    {
+     "domain": "sp19ct-zuno-biz-kavi-relo.pages.dev",
+     "score": 10.635,
+     "name": "sp19ct-zuno-biz-kavi-relo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-mura-biz-zavi-kelo.pages.dev",
+     "score": 10.407,
+     "name": "sp19ct-mura-biz-zavi-kelo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-puri-biz-nelo-ravi.pages.dev",
+     "score": 10.21,
+     "name": "sp19ct-puri-biz-nelo-ravi.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp10ct10-gavlek-biz-vumero.pages.dev",
+     "score": 10.188,
+     "name": "sp10ct10-gavlek-biz-vumero.pages.dev",
+     "brand": "gavle"
+    },
+    {
+     "domain": "sp19ct-zaro-biz-kemi-vuno.pages.dev",
+     "score": 10.066,
+     "name": "sp19ct-zaro-biz-kemi-vuno.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-kavun-biz-zalvo-murex.pages.dev",
+     "score": 10.03,
+     "name": "sp18ct-kavun-biz-zalvo-murex.pages.dev",
+     "brand": "kalvo"
+    },
+    {
+     "domain": "sp18ct-tavik-biz-zunel-vemro.pages.dev",
+     "score": 10.011,
+     "name": "sp18ct-tavik-biz-zunel-vemro.pages.dev",
+     "brand": "vetro"
+    },
+    {
+     "domain": "sp10ct10-rurnak-biz-vulavo.pages.dev",
+     "score": 9.988,
+     "name": "sp10ct10-rurnak-biz-vulavo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp10ct10-burvak-biz-zumari.pages.dev",
+     "score": 9.986,
+     "name": "sp10ct10-burvak-biz-zumari.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-vunel-biz-mavro-kelix.pages.dev",
+     "score": 9.985,
+     "name": "sp18ct-vunel-biz-mavro-kelix.pages.dev",
+     "brand": "makro"
+    },
+    {
+     "domain": "sp19ct-zaro-biz-rumi-pelo.pages.dev",
+     "score": 9.965,
+     "name": "sp19ct-zaro-biz-rumi-pelo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp10ct10-kavvek-biz-lumuri.pages.dev",
+     "score": 9.948,
+     "name": "sp10ct10-kavvek-biz-lumuri.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-kelix-biz-zarek-vulno.pages.dev",
+     "score": 9.927,
+     "name": "sp18ct-kelix-biz-zarek-vulno.pages.dev",
+     "brand": "helix"
+    },
+    {
+     "domain": "sp19ct-tavi-biz-kuno-melo.pages.dev",
+     "score": 9.882,
+     "name": "sp19ct-tavi-biz-kuno-melo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-mavex-biz-vunor-zelri.pages.dev",
+     "score": 9.879,
+     "name": "sp18ct-mavex-biz-vunor-zelri.pages.dev",
+     "brand": "tavex"
+    },
+    {
+     "domain": "su0z1-hp9-5m96-wvz11-11-10-2026-aa.pages.dev",
+     "score": 9.846,
+     "name": "su0z1-hp9-5m96-wvz11-11-10-2026-aa.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-muni-biz-selo-raka.pages.dev",
+     "score": 9.801,
+     "name": "sp19ct-muni-biz-selo-raka.pages.dev",
+     "brand": "uni-ubi"
+    },
+    {
+     "domain": "sp18ct-kavem-biz-vunel-zarvi.pages.dev",
+     "score": 9.798,
+     "name": "sp18ct-kavem-biz-vunel-zarvi.pages.dev",
+     "brand": "zarvin"
+    },
+    {
+     "domain": "sp18ct-tavun-biz-ravex-zumro.pages.dev",
+     "score": 9.791,
+     "name": "sp18ct-tavun-biz-ravex-zumro.pages.dev",
+     "brand": "zomro"
+    },
+    {
+     "domain": "sp18ct-zelix-biz-navor-kemri.pages.dev",
+     "score": 9.791,
+     "name": "sp18ct-zelix-biz-navor-kemri.pages.dev",
+     "brand": "navtor"
+    },
+    {
+     "domain": "sp19ct-nemi-biz-laro-kavi.pages.dev",
+     "score": 9.741,
+     "name": "sp19ct-nemi-biz-laro-kavi.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-zunor-biz-varek-nelvi.pages.dev",
+     "score": 9.729,
+     "name": "sp18ct-zunor-biz-varek-nelvi.pages.dev",
+     "brand": "felvi"
+    },
+    {
+     "domain": "phnetflix-clone-orbit-helpdesk-web-tech-tech-logindesk.ph",
+     "score": 9.729,
+     "name": "aramexdelivery-allegrolokalnie.phnetflix-clone-orbit-helpdesk-web-tech-tech-logindesk.ph",
+     "brand": "allegrolokalnie"
+    },
+    {
+     "domain": "sp19ct-vuno-biz-nelo-maki.pages.dev",
+     "score": 9.709,
+     "name": "sp19ct-vuno-biz-nelo-maki.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-vunex-biz-zalun-kavro.pages.dev",
+     "score": 9.701,
+     "name": "sp18ct-vunex-biz-zalun-kavro.pages.dev",
+     "brand": "zalan"
+    },
+    {
+     "domain": "sp19ct-tuno-biz-lavi-zeko.pages.dev",
+     "score": 9.694,
+     "name": "sp19ct-tuno-biz-lavi-zeko.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-nurev-biz-kavun-zelri.pages.dev",
+     "score": 9.663,
+     "name": "sp18ct-nurev-biz-kavun-zelri.pages.dev",
+     "brand": "nureh"
+    },
+    {
+     "domain": "146-190-36-149.cpanel.site",
+     "score": 9.619,
+     "name": "www.corubacgt.login.microsoftonline-billing-verification-secured-help.146-190-36-149.cpanel.site",
+     "brand": "microsoftonline"
+    },
+    {
+     "domain": "sp10ct10-turlek-biz-zuremi.pages.dev",
+     "score": 9.597,
+     "name": "sp10ct10-turlek-biz-zuremi.pages.dev",
+     "brand": "turek"
+    },
+    {
+     "domain": "tendrix-vorsin-biz-19a-jelvox-mirval-sp20ct12.pages.dev",
+     "score": 9.592,
+     "name": "tendrix-vorsin-biz-19a-jelvox-mirval-sp20ct12.pages.dev",
+     "brand": "hendrix"
+    },
+    {
+     "domain": "sp19ct-vako-biz-rumi-telo.pages.dev",
+     "score": 9.59,
+     "name": "sp19ct-vako-biz-rumi-telo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-puno-biz-zemi-karo.pages.dev",
+     "score": 9.564,
+     "name": "sp19ct-puno-biz-zemi-karo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-pavi-biz-leno-zura.pages.dev",
+     "score": 9.564,
+     "name": "sp19ct-pavi-biz-leno-zura.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-turo-biz-keli-mavo.pages.dev",
+     "score": 9.551,
+     "name": "sp19ct-turo-biz-keli-mavo.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-zeli-biz-muno-rava.pages.dev",
+     "score": 9.522,
+     "name": "sp19ct-zeli-biz-muno-rava.pages.dev",
+     "brand": "mundo-r"
+    },
+    {
+     "domain": "sp18ct-kavix-biz-zunel-torev.pages.dev",
+     "score": 9.489,
+     "name": "sp18ct-kavix-biz-zunel-torev.pages.dev",
+     "brand": "toreva"
+    },
+    {
+     "domain": "sp19ct-meko-biz-vano-zeli.pages.dev",
+     "score": 9.466,
+     "name": "sp19ct-meko-biz-vano-zeli.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-zaro-biz-meli-puna.pages.dev",
+     "score": 9.445,
+     "name": "sp19ct-zaro-biz-meli-puna.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-vako-biz-peli-mura.pages.dev",
+     "score": 9.423,
+     "name": "sp19ct-vako-biz-peli-mura.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "167-71-143-126.cpanel.site",
+     "score": 9.413,
+     "name": "www.hwww.notexistsjwognuzy.login.microsoftonline-billing-verification-secured-help.167-71-143-126.cpanel.site",
+     "brand": "microsoftonline"
+    },
+    {
+     "domain": "sp19ct-lavo-biz-puno-zeka.pages.dev",
+     "score": 9.406,
+     "name": "sp19ct-lavo-biz-puno-zeka.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp19ct-vemo-biz-kuno-raki.pages.dev",
+     "score": 9.348,
+     "name": "sp19ct-vemo-biz-kuno-raki.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-mavun-biz-zalri-torek.pages.dev",
+     "score": 9.338,
+     "name": "sp18ct-mavun-biz-zalri-torek.pages.dev",
+     "brand": "wtorek"
+    },
+    {
+     "domain": "sp18ct-kavun-biz-torva-nexil.pages.dev",
+     "score": 9.311,
+     "name": "sp18ct-kavun-biz-torva-nexil.pages.dev",
+     "brand": "toreva"
+    },
+    {
+     "domain": "sp10ct10-surnak-biz-qavuro.pages.dev",
+     "score": 9.307,
+     "name": "sp10ct10-surnak-biz-qavuro.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "ke7y8-128-v30b-h1u7f-11-10-2026-aa.pages.dev",
+     "score": 9.303,
+     "name": "ke7y8-128-v30b-h1u7f-11-10-2026-aa.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-vulma-biz-karen-zorex.pages.dev",
+     "score": 9.298,
+     "name": "sp18ct-vulma-biz-karen-zorex.pages.dev",
+     "brand": "forex"
+    },
+    {
+     "domain": "sp19ct-vani-biz-reko-mura.pages.dev",
+     "score": 9.259,
+     "name": "sp19ct-vani-biz-reko-mura.pages.dev",
+     "brand": null
+    },
+    {
+     "domain": "sp18ct-vurko-biz-nalex-tazun.pages.dev",
+     "score": 9.254,
+     "name": "sp18ct-vurko-biz-nalex-tazun.pages.dev",
+     "brand": "nadex"
+    },
+    {
+     "domain": "c3vci-h6n-feva-s36pw-11-10-2026-aa.pages.dev",
+     "score": 9.253,
+     "name": "c3vci-h6n-feva-s36pw-11-10-2026-aa.pages.dev",
+     "brand": null
+    }
+   ],
+   "own domains only": [
+    {
+     "domain": "phnetflix-clone-orbit-helpdesk-web-tech-tech-logindesk.ph",
+     "score": 9.729,
+     "name": "aramexdelivery-allegrolokalnie.phnetflix-clone-orbit-helpdesk-web-tech-tech-logindesk.ph",
+     "brand": "allegrolokalnie"
+    },
+    {
+     "domain": "coinbase-notify-verify-secure.net.ph",
+     "score": 7.103,
+     "name": "coinbase-notify-verify-secure.net.ph",
+     "brand": "coinbase"
+    },
+    {
+     "domain": "xyznetflix-clone-orbit-helpdesk-auth-token-verify.ph",
+     "score": 6.977,
+     "name": "banka.tcnb.xyznetflix-clone-orbit-helpdesk-auth-token-verify.ph",
+     "brand": "token"
+    },
+    {
+     "domain": "dk-zamowienie920745.top",
+     "score": 6.506,
+     "name": "allegro.douglasitaly.dk-zamowienie920745.top",
+     "brand": "allegro"
+    },
+    {
+     "domain": "netflix-client-web-update-team-tech-support.ph",
+     "score": 6.379,
+     "name": "netflix-client-web-update-team-tech-support.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "phrswr31v-whatsapp.com.ph",
+     "score": 6.294,
+     "name": "65432facebook-security-reset-contact-im-team-im-team.phrswr31v-whatsapp.com.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "netflix-customer-support-desk-team.ph",
+     "score": 6.251,
+     "name": "www.netflix-customer-support-desk-team.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "8765432facebook-account-verification-status-update.com.ph",
+     "score": 6.236,
+     "name": "8765432facebook-account-verification-status-update.com.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "pl32285.top",
+     "score": 6.208,
+     "name": "allegro.galaxus.pl32285.top",
+     "brand": "allegro"
+    },
+    {
+     "domain": "netflix-client-web-update-support-customer.ph",
+     "score": 6.046,
+     "name": "netflix-client-web-update-support-customer.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "whatsapp-inbox-verify-supportlinenow.com.ph",
+     "score": 5.939,
+     "name": "whatsapp-inbox-verify-supportlinenow.com.ph",
+     "brand": "whatsapp"
+    },
+    {
+     "domain": "65432facebook-account-verification-status-update.com.ph",
+     "score": 5.936,
+     "name": "65432facebook-account-verification-status-update.com.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "netflix-clone-auth-web-verify-portal-portal.ph",
+     "score": 5.892,
+     "name": "netflix-clone-auth-web-verify-portal-portal.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "coinbase-notify-support-check.net.ph",
+     "score": 5.872,
+     "name": "coinbase-notify-support-check.net.ph",
+     "brand": "coinbase"
+    },
+    {
+     "domain": "765432facebook-account-verification-status-update.com.ph",
+     "score": 5.843,
+     "name": "765432facebook-account-verification-status-update.com.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "8331202-coinbase.com",
+     "score": 5.825,
+     "name": "5b4f274d-f144-418e-b36a-7f441776a305.8331202-coinbase.com",
+     "brand": "coinbase"
+    },
+    {
+     "domain": "facebook-account-verify-login-update-support.com.ph",
+     "score": 5.702,
+     "name": "www.facebook-account-verify-login-update-support.com.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "coinbase-mail-update-verify.com.ph",
+     "score": 5.641,
+     "name": "coinbase-mail-update-verify.com.ph",
+     "brand": "coinbase"
+    },
+    {
+     "domain": "netflix-client-web-service-account.ph",
+     "score": 5.622,
+     "name": "www.netflix-client-web-service-account.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "facebook-client-verify-update-microservice-team-contact-ph.ph",
+     "score": 5.571,
+     "name": "facebook-client-verify-update-microservice-team-contact-ph.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "instagram-follow-fix-support-ledger-fix-guide.ph",
+     "score": 5.557,
+     "name": "www.instagram-follow-fix-support-ledger-fix-guide.ph",
+     "brand": "instagram"
+    },
+    {
+     "domain": "coinbase-notify-secure-alert.net.ph",
+     "score": 5.463,
+     "name": "coinbase-notify-secure-alert.net.ph",
+     "brand": "coinbase"
+    },
+    {
+     "domain": "facebook-client-verify-team-microservice-update-contact-team-ph.ph",
+     "score": 5.456,
+     "name": "facebook-client-verify-team-microservice-update-contact-team-ph.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "facebook-client-verify-team-microservice-contact-update-team-ph.ph",
+     "score": 5.428,
+     "name": "facebook-client-verify-team-microservice-contact-update-team-ph.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "facebook-client-verify-team-microservice-contact-update-ph.ph",
+     "score": 5.394,
+     "name": "facebook-client-verify-team-microservice-contact-update-ph.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "netflix-clone-help-account-desk-auth.ph",
+     "score": 5.392,
+     "name": "netflix-clone-help-account-desk-auth.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "7facebook-client-verify-team-microservice-update-team.ph",
+     "score": 5.378,
+     "name": "7facebook-client-verify-team-microservice-update-team.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "netflix-clone-auth-web-verify-portal-web.ph",
+     "score": 5.367,
+     "name": "netflix-clone-auth-web-verify-portal-web.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "facebook-account-verification-secure-check-update.com.ph",
+     "score": 5.348,
+     "name": "facebook-account-verification-secure-check-update.com.ph",
+     "brand": "secure-check"
+    },
+    {
+     "domain": "facebook-client-verify-team-microservice-update-team.ph",
+     "score": 5.34,
+     "name": "facebook-client-verify-team-microservice-update-team.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "facebook-client-verify-team-microservice-contact-update-team.ph",
+     "score": 5.324,
+     "name": "facebook-client-verify-team-microservice-contact-update-team.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "9876facebook-client-verification-update-team-contact-ph.ph",
+     "score": 5.269,
+     "name": "www.9876facebook-client-verification-update-team-contact-ph.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "coinbase-mail-verification-secure.com.ph",
+     "score": 5.265,
+     "name": "coinbase-mail-verification-secure.com.ph",
+     "brand": "coinbase"
+    },
+    {
+     "domain": "coinbase-mail-verification-update.com.ph",
+     "score": 5.258,
+     "name": "coinbase-mail-verification-update.com.ph",
+     "brand": "coinbase"
+    },
+    {
+     "domain": "eq-track-au.com",
+     "score": 5.252,
+     "name": "aramex.eq-track-au.com",
+     "brand": "aramex"
+    },
+    {
+     "domain": "netflix-client-web-support.ph",
+     "score": 5.236,
+     "name": "www.netflix-client-web-support.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "5432facebook-account-verification-status-update.com.ph",
+     "score": 5.23,
+     "name": "5432facebook-account-verification-status-update.com.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "netflix-clone-auth-web-verify-portal-service.ph",
+     "score": 5.23,
+     "name": "netflix-clone-auth-web-verify-portal-service.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "netflix-clone-auth-web-verify-portal.ph",
+     "score": 5.225,
+     "name": "netflix-clone-auth-web-verify-portal.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "6543binance-blockwithdrawal-update-verify-ssl-verify.ph",
+     "score": 5.213,
+     "name": "6543binance-blockwithdrawal-update-verify-ssl-verify.ph",
+     "brand": "binance"
+    },
+    {
+     "domain": "netflix-clone-auth-desk-tech-verify-login.ph",
+     "score": 5.204,
+     "name": "netflix-clone-auth-desk-tech-verify-login.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "facebook-client-verify-update-microservice-team-update-team.ph",
+     "score": 5.204,
+     "name": "facebook-client-verify-update-microservice-team-update-team.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "ro-verify-whatsapp.com.ph",
+     "score": 5.2,
+     "name": "www.ro-verify-whatsapp.com.ph",
+     "brand": "whatsapp"
+    },
+    {
+     "domain": "instagramverifysupportteam-secure.com.ph",
+     "score": 5.189,
+     "name": "www.instagramverifysupportteam-secure.com.ph",
+     "brand": "instagram"
+    },
+    {
+     "domain": "netflix-clone-help-account-desk-help.ph",
+     "score": 5.17,
+     "name": "netflix-clone-help-account-desk-help.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "facebook-account-verify-login-access-support.com.ph",
+     "score": 5.135,
+     "name": "facebook-account-verify-login-access-support.com.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "facebook-account-verify-login-alert-support.com.ph",
+     "score": 5.068,
+     "name": "facebook-account-verify-login-alert-support.com.ph",
+     "brand": "facebook"
+    },
+    {
+     "domain": "netflix-clone-auth-verify-tech-desk-login.ph",
+     "score": 5.04,
+     "name": "netflix-clone-auth-verify-tech-desk-login.ph",
+     "brand": "auth-verify"
+    },
+    {
+     "domain": "netflix-clone-admin-web-update-tech-desk-login-verify.ph",
+     "score": 5.04,
+     "name": "netflix-clone-admin-web-update-tech-desk-login-verify.ph",
+     "brand": "netflix"
+    },
+    {
+     "domain": "netflix-clone-auth-login-tech-desk-verify.ph",
+     "score": 5.028,
+     "name": "netflix-clone-auth-login-tech-desk-verify.ph",
+     "brand": "netflix"
+    }
+   ]
+  }
+ }
+}
