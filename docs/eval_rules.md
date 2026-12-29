@@ -97,6 +97,9 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
 - Theta is the score and the hash of the K-th domain together, compared in that order. It is taken for
   each detector on each replayed day (1, 2 and 3 January). Other days use the median of the three; the
   smallest and the largest are the sensitivity.
+- **Quiet days**: if a replay day has fewer than 500 own domains or fewer than 2,000 domains at or above
+  FirstCert's floor of 2.80, that is said beside the result, and the floor is that day's cut in the measure
+  concerned: every domain at or above it counts as having a place.
 - The cut is K x c in both measures, and the result for plain K is always shown beside it. c is the
   coverage: the share of evaluation domains whose earliest certificate carries an SCT from a log that
   FirstCert reads (sycamore2027h1, parcelyard2027h1). It is measured from the SCTs embedded in those
