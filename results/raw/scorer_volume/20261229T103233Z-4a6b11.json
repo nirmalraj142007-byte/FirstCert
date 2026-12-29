@@ -1,0 +1,27 @@
+{
+ "kind": "scorer_volume",
+ "run_id": "20261229T103233Z-4a6b11",
+ "env": "local",
+ "git_sha": "349d9e7a8e16bee7bd71fdc66e18fdafead134f1",
+ "scorer": "scorer-v3",
+ "scorer_sha256": "4f095358b5668c59fab40f28530554c514f512e02efcee34e0f6345193855f0e",
+ "floor": 2.8,
+ "least_domains_a_day": 3000,
+ "least_own_domains_a_day": 2000,
+ "slices": {
+  "20261210": {
+   "domains_in_6_hours": 3923,
+   "own_domains_in_6_hours": 545,
+   "domains_a_day": 15692,
+   "own_domains_a_day": 2180,
+   "enough": true
+  },
+  "20261226": {
+   "domains_in_6_hours": 2683,
+   "own_domains_in_6_hours": 276,
+   "domains_a_day": 10732,
+   "own_domains_a_day": 1104,
+   "enough": false
+  }
+ }
+}
