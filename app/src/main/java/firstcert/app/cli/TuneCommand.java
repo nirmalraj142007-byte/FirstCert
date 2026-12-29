@@ -215,7 +215,7 @@ final class TuneCommand {
           Set<Integer> brands = new HashSet<>();
           v.domains().stream()
               .limit(VariantChoice.DOMAINS)
-              .forEach(d -> brands.add(d.match().brandId()));
+              .forEach(d -> brands.add(d.requireMatch().brandId()));
           out.println(
               "first %d domains\tdifferent brands %d\tpositives %s"
                   .formatted(VariantChoice.DOMAINS, brands.size(), hits.get(w)));
@@ -226,7 +226,7 @@ final class TuneCommand {
                 "%d\t%.3f\t%s\t%s%n",
                 i + 1,
                 d.score(),
-                index.watchlist().brands().get(d.match().brandId()).label(),
+                index.watchlist().brands().get(d.requireMatch().brandId()).label(),
                 d.registrable());
           }
         });
@@ -279,7 +279,7 @@ final class TuneCommand {
     lines.add(
         "place,score,registrable,name,brand,brand_rank,type,distance,matched_text,log,entry,ct_time");
     for (AlertCandidate a : alerts) {
-      Brand b = index.watchlist().brands().get(a.match().brandId());
+      Brand b = index.watchlist().brands().get(a.requireMatch().brandId());
       // No field can hold a comma: names, labels and matched texts are normalized.
       lines.add(
           String.join(
@@ -290,8 +290,8 @@ final class TuneCommand {
               a.name(),
               b.label(),
               Integer.toString(b.trancoRank()),
-              a.match().type().name(),
-              Integer.toString(a.match().distance()),
+              a.requireMatch().type().name(),
+              Integer.toString(a.requireMatch().distance()),
               a.skeleton().substring(a.spanStart(), a.spanEnd()),
               a.log(),
               Long.toString(a.entryIndex()),

@@ -68,7 +68,7 @@ public final class PipelineFixtures {
         Long.toString(a.ctTimeMillis()),
         a.name(),
         a.registrable(),
-        a.match().toString(),
+        a.requireMatch().toString(),
         Double.toString(a.score()));
   }
 

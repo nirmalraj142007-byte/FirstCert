@@ -225,6 +225,22 @@ class ApiServerIT {
   }
 
   @Test
+  void anAlertWithoutABrandHasNoMatch() throws Exception {
+    long id = TestDb.newJob();
+    TestDb.execute(
+        "INSERT INTO alerts (job_id, leaf_hash, log_id, entry_idx, ct_time, ct_day, name,"
+            + " registrable, brand_id, score) VALUES ("
+            + id
+            + ", '\\x01', 1, 7, '1990-06-06T12:00:00Z', '1990-06-06', 'a.b.com', 'b.com', -1, 2.5)");
+    JsonNode a = items("/api/alerts?day=1990-06-06").get(0);
+    assertEquals("a.b.com", a.get("name").asText());
+    for (String field : List.of("brand", "match_type", "span")) {
+      assertTrue(a.has(field) && a.get(field).isNull(), field);
+    }
+    assertEquals(2.5, a.get("score").asDouble());
+  }
+
+  @Test
   void theNewestJobThatHasAlertsOfTheDayAnswers() throws Exception {
     String path = "/api/alerts?day=" + day + "&limit=1";
     long first = items(path).get(0).get("id").asLong();

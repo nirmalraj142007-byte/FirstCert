@@ -7,6 +7,7 @@ import com.sun.net.httpserver.HttpHandler;
 import firstcert.app.db.AlertQueries;
 import firstcert.app.db.AlertQueries.AlertRow;
 import firstcert.app.db.DbException;
+import firstcert.core.match.MatchType;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -150,8 +151,13 @@ final class AlertsHandler implements HttpHandler {
       o.put("skeleton", a.skeleton());
       o.put("registrable", a.registrable());
       o.put("brand", a.brand());
-      o.put("match_type", a.matchType().name());
-      o.putArray("span").add(a.spanStart()).add(a.spanEnd());
+      MatchType type = a.matchType();
+      if (type == null) {
+        o.putNull("match_type").putNull("span");
+      } else {
+        o.put("match_type", type.name());
+        o.putArray("span").add(a.spanStart()).add(a.spanEnd());
+      }
       o.put("score", a.score());
     }
     return body;

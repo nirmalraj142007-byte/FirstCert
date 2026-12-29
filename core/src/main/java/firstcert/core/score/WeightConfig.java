@@ -69,9 +69,36 @@ public record WeightConfig(
     serviceLabels = Set.copyOf(serviceLabels);
   }
 
-  /** Whether a configuration file is of this kind. */
-  static boolean isOne(Path json) {
-    return ScorerConfig.parse(json, ScorerConfig.read(json)).has("model");
+  /** The word lists that a configuration of v2 or v3 names, and the limit that goes with them. */
+  record Lists(
+      Set<String> keywords,
+      Map<String, Set<MatchClass>> suppressed,
+      Set<String> ordinaryWords,
+      Set<String> serviceLabels,
+      int approxMinBrandLength,
+      List<byte[]> files) {
+
+    static Lists read(Path json, JsonNode root) {
+      List<byte[]> files = new ArrayList<>();
+      for (String field :
+          List.of("keywordsFile", "stopwordsFile", "ordinaryWordsFile", "serviceLabelsFile")) {
+        files.add(ScorerConfig.read(json.resolveSibling(ScorerConfig.text(root, field))));
+      }
+      JsonNode approxMin = root.path("approxMinBrandLength");
+      ScorerConfig.check(
+          approxMin.isInt() && approxMin.intValue() >= 0, "bad approxMinBrandLength");
+      return new Lists(
+          ScorerConfig.words(files.get(0), ScorerConfig.KEYWORD),
+          ScorerConfig.suppressed(files.get(1)),
+          ScorerConfig.words(files.get(2), ScorerConfig.LABEL_TEXT),
+          ScorerConfig.words(files.get(3), SERVICE_LABEL),
+          approxMin.intValue(),
+          files);
+    }
+
+    void addTo(Hasher hash) {
+      files.forEach(f -> hash.putInt(f.length).putBytes(f));
+    }
   }
 
   /**
@@ -84,14 +111,10 @@ public record WeightConfig(
     JsonNode root = ScorerConfig.parse(json, config);
     ScorerConfig.check(
         ScorerConfig.text(root, "model").equals("logistic-regression"), "unknown model");
-    List<byte[]> files = new ArrayList<>();
-    for (String field :
-        List.of("keywordsFile", "stopwordsFile", "ordinaryWordsFile", "serviceLabelsFile")) {
-      files.add(ScorerConfig.read(json.resolveSibling(ScorerConfig.text(root, field))));
-    }
+    Lists lists = Lists.read(json, root);
     Hasher hash = Hashing.sha256().newHasher().putInt(WeightScorer.RULES_VERSION);
     hash.putInt(config.length).putBytes(config);
-    files.forEach(f -> hash.putInt(f.length).putBytes(f));
+    lists.addTo(hash);
 
     Map<MatchClass, Double> matchClass = new EnumMap<>(MatchClass.class);
     for (MatchClass c : MatchClass.values()) {
@@ -108,8 +131,6 @@ public record WeightConfig(
     }
     List<Double> lengths = weights(root.path("labelLength"), "weights");
     ScorerConfig.check(lengths.size() == upTo.size() + 1, "bad labelLength.weights");
-    JsonNode approxMin = root.path("approxMinBrandLength");
-    ScorerConfig.check(approxMin.isInt() && approxMin.intValue() >= 0, "bad approxMinBrandLength");
     double floor = weight(root, "scoreFloor");
     ScorerConfig.check(floor > 0, "scoreFloor must be above 0");
     return new WeightConfig(
@@ -125,12 +146,12 @@ public record WeightConfig(
         weight(root, "otherBrands"),
         table(root, "suffixes"),
         weight(root, "otherSuffixes"),
-        ScorerConfig.suppressed(files.get(1)),
-        ScorerConfig.words(files.get(2), ScorerConfig.LABEL_TEXT),
-        approxMin.intValue(),
+        lists.suppressed(),
+        lists.ordinaryWords(),
+        lists.approxMinBrandLength(),
         floor,
-        ScorerConfig.words(files.get(0), ScorerConfig.KEYWORD),
-        ScorerConfig.words(files.get(3), SERVICE_LABEL),
+        lists.keywords(),
+        lists.serviceLabels(),
         hash.hash().toString());
   }
 
@@ -138,7 +159,7 @@ public record WeightConfig(
     return ScorerConfig.words(ScorerConfig.read(file), SERVICE_LABEL);
   }
 
-  private static double weight(JsonNode node, String field) {
+  static double weight(JsonNode node, String field) {
     JsonNode v = node.path(field);
     ScorerConfig.check(v.isNumber(), "missing number " + field);
     return v.doubleValue();

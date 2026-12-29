@@ -27,6 +27,19 @@ class StdoutSinkTest {
   }
 
   @Test
+  void anAlertWithoutABrandHasNoMatch() {
+    ByteArrayOutputStream buf = new ByteArrayOutputStream();
+    new StdoutSink(new PrintStream(buf, false, StandardCharsets.UTF_8), watchlist())
+        .accept(
+            tile(new AlertCandidate("log", 7, new byte[] {1}, 9, "a.b", "a.b", "a.b", null, 2)));
+    assertEquals(
+        "{'log':'log','entry_index':7,'leaf_hash':'01','ct_time_millis':9,'name':'a.b',"
+                .replace('\'', '"')
+            + "'registrable':'a.b','brand':null,'score':2.0}\n".replace('\'', '"'),
+        buf.toString(StandardCharsets.UTF_8));
+  }
+
+  @Test
   void aClosedPipeIsAnError() {
     OutputStream closed =
         new OutputStream() {

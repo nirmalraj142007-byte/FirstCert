@@ -62,6 +62,17 @@ describe('AlertsPage', () => {
     expect(await highlight(container)).toEqual({ before, marked: 'paypal', after })
   })
 
+  it('shows an alert without a brand', async () => {
+    stubFetch(200, {
+      items: [alert({ name: 'xk3-f9.shop', brand: null, match_type: null, span: null, score: 5 })],
+    })
+    const { container } = open()
+    expect(await screen.findByRole('cell', { name: 'no brand' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'xk3-f9.shop' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '—' })).toBeInTheDocument()
+    expect(container.querySelector('mark')).toBeNull()
+  })
+
   it('shows the name and highlights inside what it looks like', async () => {
     stubFetch(200, {
       items: [alert({ name: 'xn--pypal-4ve.com', skeleton: 'paypal.com', span: [0, 6] })],

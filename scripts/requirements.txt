@@ -1,12 +1,18 @@
-# For scripts/regen.py, and numpy also for scripts/train_scorer.py. All pinned: another version may draw the SVG differently.
+# For scripts/regen.py; numpy also for scripts/train_scorer.py; numpy and scikit-learn for
+# scripts/scorer_v3.py (training only). All pinned: another version may draw the SVG differently.
 contourpy==1.4.0
 cycler==0.12.1
 fonttools==4.69.1
+joblib==1.6.0
 kiwisolver==1.5.1
 matplotlib==3.11.2
+narwhals==2.31.0
 numpy==2.5.5
 packaging==26.4
 pillow==13.0.0
 pyparsing==3.3.4
 python-dateutil==4.0.0
+scikit-learn==1.10.0
+scipy==1.18.1
+threadpoolctl==3.8.0
 tzdata==2026.6

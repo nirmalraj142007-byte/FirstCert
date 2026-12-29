@@ -7,6 +7,7 @@ import firstcert.core.normalize.Normalized;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.normalize.Normalizer;
 import firstcert.core.normalize.Rejected;
+import firstcert.core.score.ScoredMatch;
 import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
 import java.io.PrintStream;
@@ -18,8 +19,8 @@ import java.util.Set;
 
 /**
  * {@code match <name>}: prints the brands found in a name, one per line: type, brand, label, span,
- * edit distance (d=0 for EXACT), score, microseconds. The time is that of the whole lookup, not of
- * the one match.
+ * edit distance (d=0 for EXACT), score, microseconds. Scorer v3 rates only the best match. The time
+ * is that of the whole lookup, not of the one match.
  */
 final class MatchCommand {
   private static final int WARMUP = 5_000;
@@ -43,16 +44,22 @@ final class MatchCommand {
     BrandIndex index = index(a);
 
     List<Match> matches = index.match(name);
+    List<ScoredMatch> ratings = JobSupport.scorer(a, index).rate(name, matches);
     if (matches.isEmpty()) {
       boolean listed = index.isTrancoDomain(name.registrable());
-      out.println("NO_MATCH\t" + name.registrable() + (listed ? "\tis on the Tranco list" : ""));
+      String score = ratings.isEmpty() ? "" : "\t" + score(ratings.getFirst());
+      out.println(
+          "NO_MATCH\t" + name.registrable() + (listed ? "\tis on the Tranco list" : "") + score);
       return;
     }
     String micros = String.format(Locale.ROOT, "%.2f", medianNanos(index, name) / 1e3);
     String[] labels = name.skeleton().split("\\.", -1);
-    double[] scores = JobSupport.scorer(a, index).scores(name, matches);
-    for (int i = 0; i < scores.length; i++) {
-      Match m = matches.get(i);
+    for (ScoredMatch s : ratings) {
+      Match m = s.match();
+      if (m == null) {
+        out.println("NO_BRAND\t" + name.registrable() + "\t" + score(s));
+        continue;
+      }
       out.println(
           String.join(
               "\t",
@@ -61,9 +68,13 @@ final class MatchCommand {
               labels[m.labelIndex()],
               m.start() + "-" + m.end(),
               "d=" + m.distance(),
-              String.format(Locale.ROOT, "score=%.3f", scores[i]),
+              score(s),
               micros + " us"));
     }
+  }
+
+  private static String score(ScoredMatch s) {
+    return String.format(Locale.ROOT, "score=%.3f", s.score());
   }
 
   /** The index file given with --index, or else an index built from --watchlist. */

@@ -61,6 +61,11 @@ public final class Scorer implements NameScorer {
   }
 
   @Override
+  public List<ScoredMatch> rate(NormalizedName n, List<Match> matches) {
+    return ScoredMatch.each(matches, scores(n, matches));
+  }
+
+  /** The score of each of a name's matches, in their order; 0 for a match that is ignored. */
   public double[] scores(NormalizedName n, List<Match> matches) {
     double[] scores = new double[matches.size()];
     if (scores.length == 0) {

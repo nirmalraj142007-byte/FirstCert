@@ -89,8 +89,10 @@ function AlertTable({ items }: { items: Alert[] }) {
               <td className="px-3 py-2 font-mono break-all">
                 <Name alert={a} />
               </td>
-              <td className="px-3 py-2">{a.brand}</td>
-              <td className="px-3 py-2">{a.match_type}</td>
+              <td className="px-3 py-2">
+                {a.brand ?? <span className="text-slate-500">no brand</span>}
+              </td>
+              <td className="px-3 py-2">{a.match_type ?? '—'}</td>
               <td className="px-3 py-2 text-right">{a.score === null ? '—' : a.score.toFixed(3)}</td>
             </tr>
           ))}
@@ -114,7 +116,9 @@ function Name({ alert }: { alert: Alert }) {
   )
 }
 
-function Highlight({ text, span: [start, end] }: { text: string; span: [number, number] }) {
+function Highlight({ text, span }: { text: string; span: [number, number] | null }) {
+  if (span === null) return <span>{text}</span>
+  const [start, end] = span
   return (
     <span>
       {text.slice(0, start)}

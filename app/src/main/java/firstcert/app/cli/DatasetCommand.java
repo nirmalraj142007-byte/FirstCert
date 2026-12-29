@@ -3,11 +3,16 @@ package firstcert.app.cli;
 import firstcert.app.eval.DomainScores;
 import firstcert.app.eval.FeatureFile;
 import firstcert.app.eval.FloorRule;
+import firstcert.app.eval.ListingTable;
 import firstcert.app.eval.Listings;
+import firstcert.app.eval.PieceFile;
+import firstcert.app.eval.SliceDomains;
 import firstcert.app.eval.SliceNames;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.FeatureExtractor;
+import firstcert.core.score.PieceFeatures;
 import firstcert.core.score.ScorerConfig;
+import firstcert.core.score.WeightConfig;
 import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
 import java.io.IOException;
@@ -20,9 +25,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * {@code dataset}: the files that scorer v2 is trained with and that the detectors are compared
- * with (docs/DECISIONS.md, amendment 3). They hold domains of restricted feeds: keep them under
- * {@code build/}, never publish them. Only totals are printed.
+ * {@code dataset}: the files that scorers v2 and v3 are trained with and that the detectors are
+ * compared with (docs/DECISIONS.md, amendments 3 and 4). They hold domains of restricted feeds:
+ * keep them under {@code build/}, never publish them. Only totals are printed.
  */
 final class DatasetCommand {
   /** Six hours of both logs have about 5 million different names. */
@@ -45,9 +50,13 @@ final class DatasetCommand {
         case "features" -> features(a, threads, out);
         case "scores" -> scores(a, threads, out);
         case "floor" -> floor(a, threads, out);
+        case "listing-table" -> listingTable(a, out);
+        case "domains" -> domains(a, threads, out);
+        case "pieces" -> pieces(a, threads, out);
         default ->
             throw new Args.UsageException(
-                "dataset needs a subcommand: names | listings | features | scores | floor");
+                "dataset needs a subcommand: names | listings | features | scores | floor"
+                    + " | listing-table | domains | pieces");
       }
     } catch (IOException e) {
       throw new UncheckedIOException("dataset " + sub + " failed", e);
@@ -70,6 +79,38 @@ final class DatasetCommand {
             Path.of(a.required("feeds-private")),
             TrancoList.read(Watchlist.load(json).trancoFile(json)),
             dir));
+  }
+
+  private static void listingTable(Args a, PrintStream out) throws IOException {
+    Path json = Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST));
+    out.println(
+        "hosts\t"
+            + ListingTable.write(
+                Path.of(a.required("feeds-public")),
+                Path.of(a.required("feeds-private")),
+                Path.of(a.required("openphish")),
+                TrancoList.read(Watchlist.load(json).trancoFile(json)),
+                Path.of(a.required("out"))));
+  }
+
+  private static void domains(Args a, int threads, PrintStream out) throws IOException {
+    int domains =
+        SliceDomains.write(
+            TuneCommand.slices(Path.of(a.required("slice"))), threads, Path.of(a.required("out")));
+    out.println("domains\t" + domains);
+  }
+
+  private static void pieces(Args a, int threads, PrintStream out) throws IOException {
+    BrandIndex index = MatchCommand.index(a);
+    WeightConfig lists = WeightConfig.load(Path.of(a.get("lists", "config/scorer-v2.json")));
+    long names =
+        PieceFile.write(
+            index,
+            PieceFeatures.forTraining(lists, index.watchlist()),
+            Path.of(a.required("names")),
+            threads,
+            Path.of(a.required("out")));
+    out.println("names\t" + names);
   }
 
   private static void features(Args a, int threads, PrintStream out) throws IOException {

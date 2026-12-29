@@ -53,6 +53,17 @@ public final class FeatureExtractor {
         watchlist);
   }
 
+  /** With the word lists of a v2 configuration. */
+  static FeatureExtractor of(WeightConfig config, Watchlist watchlist) {
+    return new FeatureExtractor(
+        config.keywords(),
+        config.serviceLabels(),
+        config.suppressed(),
+        config.ordinaryWords(),
+        config.approxMinBrandLength(),
+        watchlist);
+  }
+
   /** The features of each match, in their order; null for a match that is always ignored. */
   public @Nullable MatchFeatures[] of(NormalizedName n, List<Match> matches) {
     @Nullable MatchFeatures[] out = new MatchFeatures[matches.size()];
@@ -104,6 +115,10 @@ public final class FeatureExtractor {
 
   /** The registrable label, the last one, is never a service label. */
   private boolean isService(String[] labels, int i) {
-    return i < labels.length - 1 && serviceLabels.contains(labels[i]);
+    return i < labels.length - 1 && isServiceLabel(labels[i]);
+  }
+
+  boolean isServiceLabel(String subdomainLabel) {
+    return serviceLabels.contains(subdomainLabel);
   }
 }

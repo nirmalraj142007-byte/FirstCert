@@ -4,6 +4,7 @@ import firstcert.app.db.Db;
 import firstcert.app.db.FencedCommitException;
 import firstcert.app.db.MatchCodes;
 import firstcert.app.db.WorkUnit;
+import firstcert.core.match.Match;
 import firstcert.ct.MalformedEntryException;
 import firstcert.ct.TileClient;
 import java.nio.ByteBuffer;
@@ -11,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -48,13 +50,18 @@ public final class JdbcAlertSink implements AlertSink {
   private static final Comparator<AlertCandidate> PREFERENCE =
       Comparator.comparingDouble(AlertCandidate::score)
           .reversed()
-          .thenComparing(a -> a.match().type())
-          .thenComparingInt(a -> a.match().distance())
+          .thenComparing(
+              AlertCandidate::match,
+              Comparator.nullsLast(
+                  Comparator.comparing(Match::type).thenComparingInt(Match::distance)))
           .thenComparingLong(AlertCandidate::entryIndex)
-          .thenComparingInt(a -> a.match().labelIndex())
-          .thenComparingInt(a -> a.match().start())
+          .thenComparing(
+              AlertCandidate::match,
+              Comparator.nullsLast(
+                  Comparator.comparingInt(Match::labelIndex).thenComparingInt(Match::start)))
           .thenComparing(AlertCandidate::name)
-          .thenComparingInt(a -> a.match().end());
+          .thenComparing(
+              AlertCandidate::match, Comparator.nullsLast(Comparator.comparingInt(Match::end)));
 
   private final Db db;
   private final WorkUnit unit;
@@ -141,7 +148,7 @@ public final class JdbcAlertSink implements AlertSink {
   /**
    * One certificate can match a brand in several names and ways. Keeps the highest score, then
    * EXACT over TYPO over APPROX, then the smallest distance, the lowest label index, the lowest
-   * start and the first name in alphabetical order.
+   * start and the first name in alphabetical order. Alerts without a brand count as one brand.
    */
   public static Collection<AlertCandidate> onePerCertificateAndBrand(List<AlertCandidate> alerts) {
     Map<CertificateAndBrand, AlertCandidate> kept = new LinkedHashMap<>();
@@ -149,7 +156,7 @@ public final class JdbcAlertSink implements AlertSink {
         .sorted(PREFERENCE)
         .forEach(a ->
             kept.putIfAbsent(
-                new CertificateAndBrand(ByteBuffer.wrap(a.leafHash()), a.match().brandId()), a));
+                new CertificateAndBrand(ByteBuffer.wrap(a.leafHash()), a.brandId()), a));
     return kept.values();
   }
 
@@ -177,10 +184,11 @@ public final class JdbcAlertSink implements AlertSink {
         s.setString(7, a.name());
         s.setString(8, a.skeleton().equals(a.name()) ? null : a.skeleton());
         s.setString(9, a.registrable());
-        s.setInt(10, a.match().brandId());
-        s.setShort(11, MatchCodes.code(a.match().type()));
-        s.setShort(12, (short) a.spanStart());
-        s.setShort(13, (short) a.spanEnd());
+        s.setInt(10, a.brandId());
+        Match match = a.match();
+        s.setObject(11, match == null ? null : MatchCodes.code(match.type()), Types.SMALLINT);
+        s.setObject(12, match == null ? null : (short) a.spanStart(), Types.SMALLINT);
+        s.setObject(13, match == null ? null : (short) a.spanEnd(), Types.SMALLINT);
         s.setFloat(14, (float) a.score());
         s.setLong(15, unit.epoch());
         s.setString(16, unit.owner());

@@ -472,11 +472,11 @@ public final class Tuner {
         return;
       }
       for (AlertCandidate a : JdbcAlertSink.onePerCertificateAndBrand(matches)) {
-        count(byType.get(log), a.match().type());
+        count(byType.get(log), a.requireMatch().type());
         switch (detail) {
           case NONE, CLASSES -> {}
           case TOKENS -> {
-            if (a.match().type() != MatchType.EXACT) {
+            if (a.requireMatch().type() != MatchType.EXACT) {
               String token = a.skeleton().substring(a.spanStart(), a.spanEnd());
               count(byToken, token);
             }

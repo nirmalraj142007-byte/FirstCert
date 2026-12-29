@@ -11,10 +11,11 @@ export interface Alert {
   /** What the name looks like; null when that is the name itself. */
   skeleton: string | null
   registrable: string
-  brand: string
-  match_type: MatchType
+  /** Null for a name that is suspicious without a brand; then there is no match type or span. */
+  brand: string | null
+  match_type: MatchType | null
   /** Offsets of the matched part in `skeleton`, or in `name` when `skeleton` is null. */
-  span: [number, number]
+  span: [number, number] | null
   score: number | null
 }
 

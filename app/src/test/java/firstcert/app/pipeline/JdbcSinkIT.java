@@ -64,7 +64,7 @@ class JdbcSinkIT {
     long distinct =
         all.alerts.stream()
             .filter(a -> a.score() >= FLOOR)
-            .map(a -> List.of(ByteBuffer.wrap(a.leafHash()), a.match().brandId()))
+            .map(a -> List.of(ByteBuffer.wrap(a.leafHash()), a.brandId()))
             .distinct()
             .count();
     assertEquals(all.alerts.size(), stats.alerts());
@@ -325,6 +325,45 @@ class JdbcSinkIT {
           List.of("b-paypa1.example.com 0.6", "c-paypal.example.com 0.1"),
           TestDb.query("SELECT name, score FROM alerts WHERE job_id = ? ORDER BY name", j));
     }
+  }
+
+  /** The UNIQUE key would let two NULLs pass, so alerts without a brand have the id -1. */
+  @Test
+  void oneAlertWithoutABrandPerCertificate() {
+    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    AlertCandidate brand = withScore(alert("a-paypal.example.com", 1), 0.4);
+    AlertCandidate low = withoutBrand(withScore(alert("b.example.com", 1), 0.5));
+    AlertCandidate high = withoutBrand(withScore(alert("c.example.com", 1), 0.7));
+    AlertCandidate other = withoutBrand(withScore(alert("d.example.com", 2), 0.2));
+    AlertCandidate below = withoutBrand(withScore(alert("e.example.com", 3), 0.05));
+    new JdbcAlertSink(TestDb.DB, unit, FLOOR)
+        .commit(START, START + 1024, List.of(low, brand, high, other, below), List.of());
+    List<String> expected =
+        List.of(
+            "a-paypal.example.com 3 1 t",
+            "c.example.com -1 null f",
+            "d.example.com -1 null f");
+    String stored =
+        "SELECT name, brand_id, match_type, coalesce(span_start, span_end) IS NOT NULL FROM alerts"
+            + " WHERE job_id = ? ORDER BY name";
+    assertEquals(expected, TestDb.query(stored, job));
+    // The same certificate again, from another log or after a restart.
+    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM + 4, TO + 4), FLOOR)
+        .commit(START + 1024, START + 2048, List.of(high, other), List.of());
+    assertEquals(expected, TestDb.query(stored, job));
+  }
+
+  private static AlertCandidate withoutBrand(AlertCandidate a) {
+    return new AlertCandidate(
+        a.log(),
+        a.entryIndex(),
+        a.leafHash(),
+        a.ctTimeMillis(),
+        a.name(),
+        a.skeleton(),
+        a.registrable(),
+        null,
+        a.score());
   }
 
   private static AlertCandidate withScore(AlertCandidate a, double score) {

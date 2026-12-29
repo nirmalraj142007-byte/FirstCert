@@ -3,6 +3,7 @@ package firstcert.app.pipeline;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import firstcert.core.match.Match;
 import firstcert.core.watchlist.Watchlist;
 import java.io.PrintStream;
 import java.util.HexFormat;
@@ -48,12 +49,17 @@ public final class StdoutSink implements AlertSink {
     o.put("ct_time_millis", a.ctTimeMillis());
     o.put("name", a.name());
     o.put("registrable", a.registrable());
-    o.put("type", a.match().type().name());
-    o.put("brand", watchlist.brands().get(a.match().brandId()).label());
-    o.put("label_index", a.match().labelIndex());
-    o.put("start", a.match().start());
-    o.put("end", a.match().end());
-    o.put("distance", a.match().distance());
+    Match match = a.match();
+    if (match == null) {
+      o.putNull("brand");
+    } else {
+      o.put("type", match.type().name());
+      o.put("brand", watchlist.brands().get(match.brandId()).label());
+      o.put("label_index", match.labelIndex());
+      o.put("start", match.start());
+      o.put("end", match.end());
+      o.put("distance", match.distance());
+    }
     o.put("score", (float) a.score()); // as precise as in the database
     try {
       return MAPPER.writeValueAsString(o);

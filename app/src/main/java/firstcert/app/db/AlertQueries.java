@@ -18,6 +18,8 @@ public final class AlertQueries {
   /**
    * One stored alert.
    *
+   * @param brand null for a name that is suspicious without a brand; then there is no match type
+   *     and no span either
    * @param spanStart offset into {@code skeleton}, or into {@code name} when that is null
    * @param score null in jobs from before alerts were scored
    */
@@ -31,10 +33,10 @@ public final class AlertQueries {
       String name,
       @Nullable String skeleton,
       String registrable,
-      String brand,
-      MatchType matchType,
-      int spanStart,
-      int spanEnd,
+      @Nullable String brand,
+      @Nullable MatchType matchType,
+      @Nullable Integer spanStart,
+      @Nullable Integer spanEnd,
       @Nullable Float score) {}
 
   // The job is the newest one that has alerts on the day, not simply the newest job.
@@ -44,7 +46,7 @@ public final class AlertQueries {
              a.registrable, b.label, a.match_type, a.span_start, a.span_end, a.score
       FROM alerts a
       JOIN jobs j ON j.job_id = a.job_id
-      JOIN brands b ON b.watchlist_sha = j.watchlist_sha AND b.brand_id = a.brand_id
+      LEFT JOIN brands b ON b.watchlist_sha = j.watchlist_sha AND b.brand_id = a.brand_id
       JOIN logs l ON l.log_id = a.log_id
       WHERE a.job_id = (
               SELECT n.job_id FROM jobs n
@@ -102,6 +104,8 @@ public final class AlertQueries {
   private static AlertRow row(ResultSet r) throws SQLException {
     float score = r.getFloat(13);
     boolean unscored = r.wasNull();
+    short type = r.getShort(10);
+    boolean withoutBrand = r.wasNull();
     return new AlertRow(
         r.getLong(1),
         r.getBytes(2),
@@ -112,9 +116,9 @@ public final class AlertQueries {
         r.getString(7),
         r.getString(8),
         r.getString(9),
-        MatchCodes.type(r.getShort(10)),
-        r.getInt(11),
-        r.getInt(12),
+        withoutBrand ? null : MatchCodes.type(type),
+        withoutBrand ? null : r.getInt(11),
+        withoutBrand ? null : r.getInt(12),
         unscored ? null : score);
   }
 }

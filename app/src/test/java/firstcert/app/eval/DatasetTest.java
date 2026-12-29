@@ -1,14 +1,21 @@
 package firstcert.app.eval;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import firstcert.app.eval.Listings.Counts;
 import firstcert.app.eval.Positives.Feed;
 import firstcert.app.eval.Tuner.Slice;
 import firstcert.app.pipeline.PipelineFixtures;
+import firstcert.core.normalize.Normalized;
+import firstcert.core.normalize.NormalizedName;
+import firstcert.core.normalize.Normalizer;
 import firstcert.core.score.FeatureExtractor;
+import firstcert.core.score.PieceFeatures;
+import firstcert.core.score.WeightConfig;
 import firstcert.core.watchlist.TrancoList;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -18,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -212,6 +220,106 @@ class DatasetTest {
       }
     }
     assertEquals(2, exact);
+  }
+
+  @Test
+  void theTableOfListings() throws IOException {
+    feed(
+        "public",
+        "phishunt",
+        row("a.x.com", "2026-12-09T00:00:00Z"),
+        row("a.x.com", "2026-12-08T00:00:00Z"),
+        row("ct-only.com", "2026-05-01T00:00:00Z", FIRST_POLL, "true"),
+        row("popular.org", "2026-05-01T00:00:00Z"));
+    feed("public", "certpl");
+    feed("private", "phishtank", row("bad.vercel.app", "2026-12-10T00:00:00Z"));
+    feed("private", "phishstats");
+    Files.createDirectories(dir.resolve("private/data/phishstats_titles"));
+    // Our polls of OpenPhish do not count.
+    feed("private", "openphish", row("polled.com", "", FIRST_POLL, ""));
+    Path history = dir.resolve("openphish.tsv");
+    Files.write(
+        history,
+        List.of(
+            "first.net\t1970-01-01T00:00:09Z\t",
+            "www.x.com\t1970-01-01T00:00:20Z\t1970-01-01T00:00:08Z",
+            "192.0.2.1\t1970-01-01T00:00:20Z\t1970-01-01T00:00:08Z"));
+    Path csv = dir.resolve("list.csv.gz");
+    try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(csv))) {
+      out.write("1,popular.org\r\n".getBytes(StandardCharsets.UTF_8));
+    }
+    Path out = dir.resolve("listings.tsv");
+    assertEquals(
+        Map.of(Feed.PHISHUNT, 2, Feed.PHISHTANK, 1, Feed.OPENPHISH, 2),
+        ListingTable.write(
+            dir.resolve("public"), dir.resolve("private"), history, TrancoList.read(csv), out));
+    long eighth = Instant.parse("2026-12-08T00:00:00Z").toEpochMilli();
+    long tenth = Instant.parse("2026-12-10T00:00:00Z").toEpochMilli();
+    long may = Instant.parse("2026-05-01T00:00:00Z").toEpochMilli();
+    assertEquals(
+        List.of(
+            "bad.vercel.app\tbad.vercel.app\tPHISHTANK\t" + tenth + "\t" + tenth + "\t0\t1",
+            "first.net\tfirst.net\tOPENPHISH\t9000\t0\t0\t0",
+            "popular.org\tpopular.org\tPHISHUNT\t" + may + "\t" + may + "\t1\t0",
+            "x.com\ta.x.com\tPHISHUNT\t" + eighth + "\t" + eighth + "\t0\t0",
+            "x.com\twww.x.com\tOPENPHISH\t20000\t8000\t0\t0"),
+        Files.readAllLines(out));
+  }
+
+  @Test
+  void theFirstEntryOfEveryDomain() throws IOException {
+    Slice slice =
+        slice(
+            List.of(
+                List.of("a.com", "x.vercel.app"), List.of("b.a.com", "c.org"), List.of("c.org")));
+    Path out = dir.resolve("domains.tsv");
+    assertEquals(3, SliceDomains.write(List.of(slice), 2, out));
+    long t = FROM.toEpochMilli();
+    assertEquals(
+        List.of(
+            "a.com\t" + t + "\t0", "c.org\t" + (t + 60_000) + "\t0", "x.vercel.app\t" + t + "\t1"),
+        Files.readAllLines(out));
+  }
+
+  @Test
+  void theFeaturesOfEveryLineInOrder() throws IOException {
+    PieceFeatures features =
+        PieceFeatures.forTraining(
+            WeightConfig.load(Path.of("../config/scorer-v2.json")),
+            PipelineFixtures.INDEX.watchlist());
+    List<String> lines =
+        new ArrayList<>(List.of("a.com\ta.com", "a.com\twww.a.com", "a.com\tx.a.com"));
+    lines.add("b.com\tnot a name");
+    for (int i = 0; i < 12_000; i++) {
+      lines.add("d" + i + ".net\tpaypal.d" + i + ".net");
+    }
+    Path names = dir.resolve("names.tsv");
+    Files.write(names, lines);
+    Path out = dir.resolve("pieces.bin");
+    assertEquals(12_002, PieceFile.write(PipelineFixtures.INDEX, features, names, 3, out));
+
+    ByteBuffer counts =
+        ByteBuffer.wrap(Files.readAllBytes(dir.resolve("pieces.bin.counts")))
+            .order(ByteOrder.LITTLE_ENDIAN);
+    ByteBuffer values = ByteBuffer.wrap(Files.readAllBytes(out)).order(ByteOrder.LITTLE_ENDIAN);
+    Normalizer normalizer = new Normalizer();
+    for (int i = 0; i < lines.size(); i++) {
+      int count = counts.getInt();
+      if (i == 1 || i == 3) { // the same features as the line before it, and no name
+        assertEquals(0, count);
+        continue;
+      }
+      NormalizedName n =
+          assertInstanceOf(Normalized.class, normalizer.normalize(lines.get(i).split("\t", -1)[1]))
+              .name();
+      int[] expected = features.of(n, PipelineFixtures.INDEX.match(n)).features();
+      int[] given = new int[count];
+      for (int k = 0; k < count; k++) {
+        given[k] = values.getInt();
+      }
+      assertArrayEquals(expected, given);
+    }
+    assertFalse(counts.hasRemaining() || values.hasRemaining());
   }
 
   @Test

@@ -6,6 +6,7 @@ import firstcert.core.normalize.Normalized;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.normalize.Normalizer;
 import firstcert.core.score.NameScorer;
+import firstcert.core.score.ScoredMatch;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -31,7 +32,7 @@ public final class CertificateMatcher {
    */
   public record Names(int searched, int rejected) {}
 
-  /** A name and its matches. */
+  /** A name and its matches, which can be none. */
   private record Found(NormalizedName name, List<Match> matches) {}
 
   /** The matches in the names of one certificate. They do not depend on the scorer. */
@@ -54,7 +55,7 @@ public final class CertificateMatcher {
     }
   }
 
-  /** Adds every match in the names of a log entry to {@code out}, also those that score 0. */
+  /** Adds what the scorer rates the names of a log entry with to {@code out}, also with 0. */
   public Names match(
       String log,
       long entryIndex,
@@ -77,16 +78,13 @@ public final class CertificateMatcher {
       if (!(normalizer.normalize(s) instanceof Normalized(NormalizedName n))) {
         rejected++;
       } else if (seen.add(n.ascii())) {
-        List<Match> matches = index.match(n);
-        if (!matches.isEmpty()) {
-          found.add(new Found(n, matches));
-        }
+        found.add(new Found(n, index.match(n)));
       }
     }
     return new Search(seen.size(), rejected, found);
   }
 
-  /** Adds the matches of a search with their scores to {@code out}, also those that score 0. */
+  /** Adds what the scorer rates the names of a search with to {@code out}, also with 0. */
   public void score(
       String log,
       long entryIndex,
@@ -96,8 +94,7 @@ public final class CertificateMatcher {
       List<AlertCandidate> out) {
     for (Found f : search.found) {
       NormalizedName n = f.name();
-      double[] scores = scorer.scores(n, f.matches());
-      for (int i = 0; i < scores.length; i++) {
+      for (ScoredMatch s : scorer.rate(n, f.matches())) {
         out.add(
             new AlertCandidate(
                 log,
@@ -107,8 +104,8 @@ public final class CertificateMatcher {
                 n.ascii(),
                 n.skeleton(),
                 n.registrable(),
-                f.matches().get(i),
-                scores[i]));
+                s.match(),
+                s.score()));
       }
     }
   }

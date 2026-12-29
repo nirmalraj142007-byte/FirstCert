@@ -6,3 +6,4 @@ ct/src/test/resources/fuzz-seeds/** -text
 # Copied byte for byte from the original
 baselines/phishing-catcher/LICENSE -text
 baselines/phishing-catcher/suffixes.dat -text
+*.weights binary

@@ -1,29 +1,37 @@
 package firstcert.core.score;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import firstcert.core.match.Match;
 import firstcert.core.normalize.NormalizedName;
 import firstcert.core.watchlist.Watchlist;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 
-/** Tells how much the matches of a name look like phishing. Implementations are thread-safe. */
-public sealed interface NameScorer permits Scorer, WeightScorer {
+/** Tells how much a name looks like phishing. Implementations are thread-safe. */
+public sealed interface NameScorer permits Scorer, WeightScorer, PieceScorer {
 
   /**
-   * The scorer that a configuration file describes: {@link WeightScorer} if it names a model,
-   * otherwise {@link Scorer}.
+   * The scorer that a configuration file describes: {@link PieceScorer} or {@link WeightScorer} by
+   * the model it names, {@link Scorer} if it names none.
    *
    * @param watchlist the one of the index that gives the matches
    */
   static NameScorer load(Path json, Watchlist watchlist) {
-    return WeightConfig.isOne(json)
-        ? new WeightScorer(WeightConfig.load(json), watchlist)
-        : new Scorer(ScorerConfig.load(json), watchlist);
+    JsonNode model = ScorerConfig.parse(json, ScorerConfig.read(json)).path("model");
+    if (model.isMissingNode()) {
+      return new Scorer(ScorerConfig.load(json), watchlist);
+    }
+    return model.asText().equals(PieceConfig.MODEL)
+        ? new PieceScorer(PieceConfig.load(json), watchlist)
+        : new WeightScorer(WeightConfig.load(json), watchlist);
   }
 
-  /** The score of each of a name's matches, in their order; 0 for a match that is ignored. */
-  double[] scores(NormalizedName n, List<Match> matches);
+  /**
+   * What an alert for the name can say, each with a score; 0 is not suspicious. V1 and v2 rate
+   * every match and nothing else. v3 gives at most one, that of the best match or, for a name
+   * without one that counts, one without a match.
+   */
+  List<ScoredMatch> rate(NormalizedName n, List<Match> matches);
 
   /** Alerts with a lower score are not stored. */
   double scoreFloor();
@@ -31,8 +39,12 @@ public sealed interface NameScorer permits Scorer, WeightScorer {
   /** Identifies the configuration with its word lists and the rules, in hex. */
   String sha256();
 
-  /** The score of a name: the highest one of its matches, or 0 without a match. */
+  /** The score of a name: the highest one it is rated with, or 0 without any. */
   default double score(NormalizedName n, List<Match> matches) {
-    return Arrays.stream(scores(n, matches)).max().orElse(0);
+    double highest = 0;
+    for (ScoredMatch s : rate(n, matches)) {
+      highest = Math.max(highest, s.score());
+    }
+    return highest;
   }
 }

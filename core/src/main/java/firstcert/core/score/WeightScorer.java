@@ -29,14 +29,7 @@ public final class WeightScorer implements NameScorer {
    */
   public WeightScorer(WeightConfig config, Watchlist watchlist) {
     this.config = config;
-    this.features =
-        new FeatureExtractor(
-            config.keywords(),
-            config.serviceLabels(),
-            config.suppressed(),
-            config.ordinaryWords(),
-            config.approxMinBrandLength(),
-            watchlist);
+    this.features = FeatureExtractor.of(config, watchlist);
     this.brands = new double[watchlist.brands().size()];
     for (Brand b : watchlist.brands()) {
       brands[b.id()] = config.brands().getOrDefault(b.label(), config.otherBrands());
@@ -44,6 +37,11 @@ public final class WeightScorer implements NameScorer {
   }
 
   @Override
+  public List<ScoredMatch> rate(NormalizedName n, List<Match> matches) {
+    return ScoredMatch.each(matches, scores(n, matches));
+  }
+
+  /** The score of each of a name's matches, in their order; 0 for a match that is ignored. */
   public double[] scores(NormalizedName n, List<Match> matches) {
     return Arrays.stream(features.of(n, matches))
         .mapToDouble(f -> f == null || f.suppressed() ? 0 : Math.max(0, sum(f)))
