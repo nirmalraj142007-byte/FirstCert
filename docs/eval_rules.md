@@ -55,13 +55,14 @@ It is reported in two groups that do not overlap:
 
 The numbers for both groups together are shown beside them.
 
-Every headline number has two more beside it: **own domains** and **hosting**, the domains whose public
-suffix is in the private part of the Public Suffix List, such as vercel.app.
+The headline counts all evaluation domains. Every headline number has two more beside it: **own domains**
+and **hosting**, the domains whose public suffix is in the private part of the Public Suffix List, such as
+vercel.app.
 
-Rules 1 and 2 need no certificates. If more than 3,000 domains of a group meet them, only a random 3,000
-are looked up (rules 3 and 4) and evaluated: `random.Random(20270103).sample(sorted(domains), 3000)` in
-Python 3.12, for the main group and the CERT Polska group each. crt.sh is too slow for more. The number
-before the draw is reported.
+Rules 1 and 2 need no certificates. If more than 3,000 domains of the main group meet them, only a random
+3,000 are looked up (rules 3 and 4) and evaluated; of the CERT Polska group 1,000:
+`random.Random(20270103).sample(sorted(domains), limit)` in Python 3.12, for each group. crt.sh is too slow
+for more. The number before the draw is reported.
 
 ## Lead time
 
@@ -73,11 +74,18 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
   score of its alerts on that day. K counts these domains, not alerts, names or certificates.
 - Equal scores are ordered by the SHA-256 of `firstcert-tie-break-v1:` + registrable domain (ASCII,
   lowercase), the smaller hash first, for every detector alike.
-- K = 500 a day for each detector.
+- There are two measures, with the same rules for cut and theta (amendment 5):
+  - **Main list**, the headline: K = 500 a day for each detector. The 500 places of FirstCert go to own
+    domains only; it leaves out hosting before ranking, so every evaluation domain on hosting is missed.
+  - **Second measure**: K = 2,000 alerts a day for each detector, with FirstCert's full ranking, hosting
+    included. An alert is one place, so one registrable domain a day.
+- The other detectors keep their normal ranking, hosting included, in both measures. Each is also shown at 500
+  with FirstCert's own-domains-only filter.
+- The number of alerts a day is always printed beside a percentage.
 - Theta is the score and the hash of the K-th domain together, compared in that order. It is taken for
   each detector on each replayed day (1, 2 and 3 January). Other days use the median of the three; the
   smallest and the largest are the sensitivity.
-- The headline cut is K x c, and the result for plain K = 500 is always shown beside it. c is the
+- The cut is K x c in both measures, and the result for plain K is always shown beside it. c is the
   coverage: the share of evaluation domains whose earliest certificate carries an SCT from a log that
   FirstCert reads (sycamore2027h1, parcelyard2027h1). It is measured from the SCTs embedded in those
   certificates; phase 24 does this and uses it.
@@ -100,7 +108,7 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
 
 For the replayed days (1, 2 and 3 January), so that recall is not the only number:
 
-- Of the first 500 domains of each detector on each day: the share that Google Safe Browsing or any of the
+- Of the first 500 domains of each detector on each day (for FirstCert the main list): the share that Google Safe Browsing or any of the
   five feeds lists by 15 January 23:59. Safe Browsing is asked about `http://<domain>/` and the name that
   gave the domain its place. It is still no listing source for recall. Only shares are published.
 - 50 random names of each detector, drawn from its 1,500 places on the three days (seed 20270103), each with

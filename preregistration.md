@@ -25,3 +25,8 @@
   - Scorer v3: a linear model over hashed pieces of a name, its suffix, its shape and its best brand match; it scores names without a brand too. It becomes the scorer if it catches more than v2 among the first 125 domains over both slices and not fewer on own domains; otherwise the owner decides.
   - OpenPhish listing times come from the commits of its public repository instead of our polls.
   - Added to docs/eval_rules.md: own domains and hosting beside every headline number; at most 3,000 certificate lookups a group, drawn at random; a quality check of each detector's first 500. Exact wording: docs/DECISIONS.md, 2026-12-28, amendment 4.
+- Amendment 5 (2026-12-29): it follows the rehearsal of amendment 4 (run 20261229T000644Z-48ed1a: v3 caught 2 of 45 test domains in the first 125 places, 6 of 35 own domains when hosting takes no places, 12 of 45 in the first 500 places) and was written knowing that result, before the window opens. Only January can test it. The predictions above are not changed.
+  - Scorer v3, exactly as rehearsed, is the scorer. Its 500 daily places go to own domains only. The headline still counts all evaluation domains, hosting included, with own domains and hosting beside it.
+  - Second measure: 2,000 alerts a day with v3's full ranking, hosting included, and the same K x c rule. The alert count is always printed beside a percentage.
+  - Other tools keep their normal ranking in both measures and are also shown at 500 with the own-domains-only filter.
+  - At most 3,000 certificate lookups for the main group and 1,000 for CERT Polska. Exact wording: docs/DECISIONS.md, 2026-12-29, amendment 5, and docs/eval_rules.md.
