@@ -339,10 +339,7 @@ class JdbcSinkIT {
     new JdbcAlertSink(TestDb.DB, unit, FLOOR)
         .commit(START, START + 1024, List.of(low, brand, high, other, below), List.of());
     List<String> expected =
-        List.of(
-            "a-paypal.example.com 3 1 t",
-            "c.example.com -1 null f",
-            "d.example.com -1 null f");
+        List.of("a-paypal.example.com 3 1 t", "c.example.com -1 null f", "d.example.com -1 null f");
     String stored =
         "SELECT name, brand_id, match_type, coalesce(span_start, span_end) IS NOT NULL FROM alerts"
             + " WHERE job_id = ? ORDER BY name";
