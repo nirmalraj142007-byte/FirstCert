@@ -81,7 +81,7 @@ Current phase: 11, not frozen. Amendment 4 (scorer v3) stopped by its own rule: 
 | 8 | 2026-12-25 / 2026-12-26 | 2.0 | ~1.3 (est.) | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | pass |
 | 9 | 2026-12-27 / 2026-12-28 | 2.0 | ~0.8 (est.) | 9: typo matching with symmetric deletes | pass |
 | 10 | 2026-12-28 | 2.0 | ~0.4 (est.) | 10: approximate containment, tiers, scoring | pass |
-| 11 | 2026-12-28 / 2026-12-29 | 2.0 | ~5.0 (est.) | 11: tuning, evaluation rules, freeze | checks pass; v3 and freeze open (owner) |
+| 11 | 2026-12-28 / 2026-12-29 | 2.0 | ~4.8 (est.) | 11: tuning, evaluation rules, freeze | checks pass; v3 and freeze open (owner) |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
