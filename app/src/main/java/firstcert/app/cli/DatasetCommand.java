@@ -8,6 +8,7 @@ import firstcert.app.eval.Listings;
 import firstcert.app.eval.PieceFile;
 import firstcert.app.eval.SliceDomains;
 import firstcert.app.eval.SliceNames;
+import firstcert.app.eval.StoredDomains;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.FeatureExtractor;
 import firstcert.core.score.PieceFeatures;
@@ -53,10 +54,11 @@ final class DatasetCommand {
         case "listing-table" -> listingTable(a, out);
         case "domains" -> domains(a, threads, out);
         case "pieces" -> pieces(a, threads, out);
+        case "stored-domains" -> storedDomains(a, threads, out);
         default ->
             throw new Args.UsageException(
                 "dataset needs a subcommand: names | listings | features | scores | floor"
-                    + " | listing-table | domains | pieces");
+                    + " | listing-table | domains | pieces | stored-domains");
       }
     } catch (IOException e) {
       throw new UncheckedIOException("dataset " + sub + " failed", e);
@@ -97,6 +99,18 @@ final class DatasetCommand {
     int domains =
         SliceDomains.write(
             TuneCommand.slices(Path.of(a.required("slice"))), threads, Path.of(a.required("out")));
+    out.println("domains\t" + domains);
+  }
+
+  private static void storedDomains(Args a, int threads, PrintStream out) throws IOException {
+    BrandIndex index = MatchCommand.index(a);
+    int domains =
+        StoredDomains.write(
+            index,
+            JobSupport.scorer(a, index),
+            TuneCommand.slices(Path.of(a.required("slice"))),
+            threads,
+            Path.of(a.required("out")));
     out.println("domains\t" + domains);
   }
 

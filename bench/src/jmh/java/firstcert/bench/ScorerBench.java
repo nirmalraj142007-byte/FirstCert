@@ -39,7 +39,7 @@ public class ScorerBench {
   // JMH runs in the bench module's directory.
   private static final Path ROOT = Path.of("..");
 
-  @Param({"scorer-v1.json", "scorer-v2.json"})
+  @Param({"scorer-v1.json", "scorer-v2.json", "scorer-v3.json"})
   public String scorer = "";
 
   private record Found(NormalizedName name, List<Match> matches) {}

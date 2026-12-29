@@ -184,6 +184,7 @@ class WeightScorerTest {
     Watchlist w = index.watchlist();
     assertInstanceOf(Scorer.class, NameScorer.load(Path.of("../config/scorer-v1.json"), w));
     assertInstanceOf(WeightScorer.class, NameScorer.load(Path.of("../config/scorer-v2.json"), w));
+    assertInstanceOf(PieceScorer.class, NameScorer.load(Path.of("../config/scorer-v3.json"), w));
     WeightConfig v2 = WeightConfig.load(Path.of("../config/scorer-v2.json"));
     assertNotNull(v2.brands());
     assertTrue(v2.serviceLabels().contains("autodiscover"));

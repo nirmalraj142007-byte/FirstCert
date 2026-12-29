@@ -29,7 +29,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
+import java.util.stream.Collectors;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -279,6 +281,32 @@ class DatasetTest {
         List.of(
             "a.com\t" + t + "\t0", "c.org\t" + (t + 60_000) + "\t0", "x.vercel.app\t" + t + "\t1"),
         Files.readAllLines(out));
+  }
+
+  @Test
+  void oneCertificateStoresOneDomainOfABrand() throws IOException {
+    // Both logins match the same brands, so the certificate stores the better one only.
+    Slice slice =
+        slice(
+            List.of(
+                List.of("paypal-login.com", "paypalx.net", "unlisted.example"),
+                List.of("paypal-login.org")));
+    Path out = dir.resolve("stored.tsv");
+    int domains =
+        StoredDomains.write(
+            PipelineFixtures.INDEX, PipelineFixtures.SCORER, List.of(slice), 2, out);
+    Map<String, String[]> found =
+        Files.readAllLines(out).stream()
+            .map(l -> l.split("\t", -1))
+            .collect(Collectors.toMap(f -> f[0], f -> f));
+    assertEquals(domains, found.size());
+    for (String kept : List.of("paypal-login.com", "paypal-login.org")) {
+      String[] f = Objects.requireNonNull(found.get(kept));
+      assertEquals(f[1], f[2], kept);
+    }
+    String[] lost = Objects.requireNonNull(found.get("paypalx.net"));
+    assertTrue(Double.parseDouble(lost[1]) >= PipelineFixtures.SCORER.scoreFloor());
+    assertEquals("", lost[2]);
   }
 
   @Test

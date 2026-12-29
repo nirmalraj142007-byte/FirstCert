@@ -9,6 +9,7 @@ import numpy as np
 import rehearsal_tables
 import rehearse
 import scorer_v3 as v3
+import stored_domains
 import volume_check
 
 DAY = v3.DAY
@@ -137,6 +138,16 @@ class Volume(unittest.TestCase):
         self.assertTrue(enough(500, 250))
         self.assertFalse(enough(500, 249))
         self.assertFalse(enough(499, 251))
+
+
+class Stored(unittest.TestCase):
+    def test_counts_the_first_domains_without_a_stored_alert(self):
+        best = {"a.example": 9.0, "b.example": 8.0, "c.example": 7.0, "d.example": 6.0}
+        stored = {"a.example": 9.0, "c.example": 5.0}
+        self.assertEqual({"places": 3, "lost": 1, "stored_with_a_lower_score": 1},
+                         stored_domains.lost(best, stored, 3))
+        self.assertEqual({"places": 4, "lost": 2, "stored_with_a_lower_score": 1},
+                         stored_domains.lost(best, stored, 500))
 
 
 class Rehearsal(unittest.TestCase):
