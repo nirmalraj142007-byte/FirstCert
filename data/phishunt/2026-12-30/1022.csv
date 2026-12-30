@@ -1,0 +1,6 @@
+host,url_sha256,first_seen,polled_at,scheduled_at,ct_only,company,source_version
+allegrolokainie.order3194.shop,d020ec36cdcd970fe848f1b3ecdf884220b6cad07cad67d3c5e66672608f0016,2026-12-30T04:01:38Z,2026-12-30T10:36:55Z,2026-12-30T10:22:00Z,false,allegro,"Wed, 30 Dec 2026 10:36:56 GMT"
+allegrolokalnie.order3194.shop,9784c4e86021e1be9c6a5fc8b20db952a9a8cf26b51806aa6159deaf9b4c6107,2026-12-30T04:01:46Z,2026-12-30T10:36:55Z,2026-12-30T10:22:00Z,false,allegro,"Wed, 30 Dec 2026 10:36:56 GMT"
+adminapi.kucoinu.com,3b1b0bab9abd1e68ed320238b5d9f9977af10613f7c893bf15b0bc59a68fd088,2026-12-30T04:05:14Z,2026-12-30T10:36:55Z,2026-12-30T10:22:00Z,false,kucoin,"Wed, 30 Dec 2026 10:36:56 GMT"
+admin.kucoinu.com,6f03601df49d8827c818602da83543245a155fb4f87b164e9ef018b127437e07,2026-12-30T04:07:39Z,2026-12-30T10:36:55Z,2026-12-30T10:22:00Z,false,kucoin,"Wed, 30 Dec 2026 10:36:56 GMT"
+apple-icloudfind.info,93480590326888da6b4e583f901ad0d91da58f8d098d0c68c5b905ea497f1c04,2026-12-30T05:29:03Z,2026-12-30T10:36:55Z,2026-12-30T10:22:00Z,false,apple,"Wed, 30 Dec 2026 10:36:56 GMT"
