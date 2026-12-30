@@ -9,4 +9,10 @@ package firstcert.app.pipeline;
  * @param alerts alerts the sink accepted
  * @param millis wall-clock time
  */
-public record RunStats(long entries, long rejected, long alerts, long millis) {}
+public record RunStats(long entries, long rejected, long alerts, long millis) {
+  /** Both runs together, one after the other. */
+  RunStats plus(RunStats o) {
+    return new RunStats(
+        entries + o.entries, rejected + o.rejected, alerts + o.alerts, millis + o.millis);
+  }
+}

@@ -3,6 +3,7 @@ package firstcert.app.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import firstcert.app.coord.Lease;
 import firstcert.app.pipeline.PipelineFixtures;
 import firstcert.app.pipeline.TestDb;
 import java.util.List;
@@ -12,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class LeasesMigrationIT {
   @Test
   void progressStaysInsideTheUnit() {
-    WorkUnit unit = TestDb.unit(TestDb.newJob(), PipelineFixtures.FROM, PipelineFixtures.FROM + 2);
+    Lease unit = TestDb.unit(TestDb.newJob(), PipelineFixtures.FROM, PipelineFixtures.FROM + 2);
     String update = "UPDATE work_units SET done_upto = %s WHERE unit_id = " + unit.unitId();
     for (String progress : List.of("start_idx - 1", "end_idx + 1")) {
       assertThrows(DbException.class, () -> TestDb.execute(update.formatted(progress)));

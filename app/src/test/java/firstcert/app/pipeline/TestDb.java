@@ -1,11 +1,12 @@
 package firstcert.app.pipeline;
 
 import firstcert.app.config.Config;
+import firstcert.app.coord.Lease;
+import firstcert.app.coord.LeaseRepository;
 import firstcert.app.db.Db;
 import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.Kind;
 import firstcert.app.db.JobStore.Provenance;
-import firstcert.app.db.WorkUnit;
 import firstcert.app.results.RunInfo;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -27,6 +28,7 @@ public final class TestDb {
 
   public static final Db DB = open();
   public static final JobStore STORE = new JobStore(DB);
+  public static final LeaseRepository LEASES = new LeaseRepository(DB, Duration.ofSeconds(10));
   public static final Provenance PROVENANCE =
       new Provenance(
           PipelineFixtures.INDEX.watchlist(),
@@ -39,6 +41,11 @@ public final class TestDb {
   /** A new pool on the same database, for tests that close it. */
   public static Db openSeparate() {
     return Db.open(CONFIG, false, Duration.ofSeconds(1));
+  }
+
+  /** As the command line opens it. */
+  public static Db openForHeartbeats() {
+    return Db.openForHeartbeats(CONFIG);
   }
 
   private static Config start() {
@@ -69,9 +76,9 @@ public final class TestDb {
     return STORE.createJob(Kind.REPLAY, PROVENANCE);
   }
 
-  /** The unit of a job for these tiles of the fixture log. */
-  public static WorkUnit unit(long job, long fromTile, long toTile) {
-    return STORE.openUnit(job, STORE.logId(PipelineFixtures.LOG), fromTile * 256, toTile * 256);
+  /** A unit without an expiry for these tiles of the fixture log. */
+  public static Lease unit(long job, long fromTile, long toTile) {
+    return LEASES.openLocal(job, STORE.logId(PipelineFixtures.LOG), fromTile * 256, toTile * 256);
   }
 
   public static void execute(String sql) {
@@ -108,11 +115,11 @@ public final class TestDb {
     return Long.parseLong(query(sql, args).getFirst());
   }
 
-  static long alerts(long job) {
+  public static long alerts(long job) {
     return number("SELECT count(*) FROM alerts WHERE job_id = ?", job);
   }
 
-  static long doneUpto(WorkUnit unit) {
+  public static long doneUpto(Lease unit) {
     return number("SELECT done_upto FROM work_units WHERE unit_id = ?", unit.unitId());
   }
 }

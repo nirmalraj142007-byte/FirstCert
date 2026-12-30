@@ -68,6 +68,21 @@ public final class Pipeline {
    *     received some of the results by then
    */
   public RunStats run(TileSource src, LogInfo log, long fromTile, long toTile, AlertSink sink) {
+    return run(src, log, fromTile, toTile, sink, new CompletableFuture<>());
+  }
+
+  /**
+   * Like {@link #run(TileSource, LogInfo, long, long, AlertSink)}, and stops when told to.
+   *
+   * @param stop completing it ends the run with {@link Reason#STOPPED}
+   */
+  public RunStats run(
+      TileSource src,
+      LogInfo log,
+      long fromTile,
+      long toTile,
+      AlertSink sink,
+      CompletableFuture<Void> stop) {
     if (fromTile < 0 || toTile < fromTile) {
       throw new IllegalArgumentException("bad tile range " + fromTile + " to " + toTile);
     }
@@ -75,6 +90,10 @@ public final class Pipeline {
     BlockingQueue<FetchedTile> queue = new ArrayBlockingQueue<>(QUEUE_TILES);
     // Keeps only its first completion, so failures caused by stopping do not hide the real one.
     CompletableFuture<Void> outcome = new CompletableFuture<>();
+    CompletableFuture<Boolean> stopping =
+        stop.thenApply(v ->
+            outcome.completeExceptionally(
+                new PipelineException(Reason.STOPPED, "run on " + log.name(), null)));
     EntryProcessor processor =
         new EntryProcessor(
             matcher,
@@ -99,6 +118,7 @@ public final class Pipeline {
       }
       throw new IllegalStateException("only PipelineExceptions are reported", e);
     } finally {
+      stopping.cancel(false);
       awaitStop(fetcher.stop(), processor.stop());
     }
     long requested = (toTile - fromTile) * TileClient.FULL_WIDTH;

@@ -1,16 +1,17 @@
 package firstcert.app.cli;
 
 import firstcert.app.config.Config;
+import firstcert.app.coord.Heartbeater;
+import firstcert.app.coord.JobPlanner;
 import firstcert.app.db.Db;
 import firstcert.app.db.JobStore;
-import firstcert.app.db.JobStore.Kind;
+import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.db.JobStore.ReplayJob;
-import firstcert.app.db.WorkUnit;
 import firstcert.app.pipeline.Pipeline;
+import firstcert.app.pipeline.ReplayWorker;
 import firstcert.app.pipeline.RunStats;
 import firstcert.app.pipeline.StdoutSink;
-import firstcert.app.pipeline.UnitRunner;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
 import firstcert.ct.FileTileSource;
@@ -21,7 +22,9 @@ import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -106,7 +109,7 @@ final class ReplayCommand {
         stats.millis());
   }
 
-  /** Runs the range as the only work unit of a new job. */
+  /** Works on a job for the range until it is finished; null if an earlier run has done that. */
   private static @Nullable RunStats replayJob(
       Pipeline pipeline,
       TileSource source,
@@ -120,22 +123,32 @@ final class ReplayCommand {
     try (Db db = Db.open(config, true)) {
       JobStore store = new JobStore(db);
       short logId = store.logId(log);
-      long start = Math.multiplyExact(from, (long) TileClient.FULL_WIDTH);
-      long end = Math.multiplyExact(to, (long) TileClient.FULL_WIDTH);
-      Optional<ReplayJob> earlier =
-          reuse ? store.findReplay(provenance, logId, start, end) : Optional.empty();
+      List<LogRange> range =
+          List.of(
+              new LogRange(
+                  logId,
+                  Math.multiplyExact(from, (long) TileClient.FULL_WIDTH),
+                  Math.multiplyExact(to, (long) TileClient.FULL_WIDTH)));
+      Optional<ReplayJob> earlier = reuse ? store.findReplay(provenance, range) : Optional.empty();
       long job =
-          earlier.isPresent() ? earlier.get().jobId() : store.createJob(Kind.REPLAY, provenance);
+          earlier.isPresent()
+              ? earlier.get().jobId()
+              : JobPlanner.createReplayJob(db, provenance, range);
       out.println("job\t" + job);
       if (earlier.isPresent() && earlier.get().finished()) {
         LOG.info("job {} has replayed this range already, nothing to do", job);
         return null;
       }
-      // An unfinished job continues from the progress of its unit.
-      WorkUnit unit = store.openUnit(job, logId, start, end);
-      RunStats stats = new UnitRunner(pipeline, db).run(source, log, unit);
-      store.finishJob(job);
-      return stats;
+      // An unfinished job goes on with the units that are open.
+      try (Db heartbeats = Db.openForHeartbeats(config);
+          Heartbeater heartbeater =
+              new Heartbeater(
+                  JobSupport.leases(heartbeats, config),
+                  Duration.ofSeconds(config.heartbeatSeconds()))) {
+        return new ReplayWorker(
+                pipeline, store, JobSupport.leases(db, config), heartbeater, config.workerId())
+            .run(job, source, Map.of(logId, log));
+      }
     }
   }
 }

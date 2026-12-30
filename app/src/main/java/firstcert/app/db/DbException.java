@@ -16,12 +16,12 @@ public final class DbException extends RuntimeException {
 
   private final Reason reason;
 
-  DbException(Reason reason, String message) {
+  public DbException(Reason reason, String message) {
     super(reason + ": " + message);
     this.reason = reason;
   }
 
-  DbException(Reason reason, String message, Throwable cause) {
+  public DbException(Reason reason, String message, Throwable cause) {
     super(reason + ": " + message, cause);
     this.reason = reason;
   }

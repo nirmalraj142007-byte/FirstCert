@@ -61,6 +61,10 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   the private files under `build/scorer-v2/` for training v2 and for `scripts/compare_detectors.py`, the one test of amendment 3.
   `ListingTable`, `SliceDomains`, `PieceFile` make those under `build/scorer-v3/` for `scripts/rehearse.py` (amendment 4);
   `StoredDomains` counts domains above the floor without a stored alert (none since V5).
+- `app/coord`: `JobPlanner`, `LeaseRepository`, `Heartbeater`, `Lease`. Only PostgreSQL's clock decides who may claim a
+  unit; only the epoch decides who may commit, so a late commit counts if nobody has claimed the unit since. All writes of
+  progress, alerts and rejected entries go through `LeaseRepository.commit`; never write them elsewhere, never retry a
+  fenced commit. Units of a tail have owner `local`, epoch 0 and no expiry. `ReplayWorker` (in `pipeline`) runs a job.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by
@@ -97,7 +101,7 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
   long-running loops check for a stopped run and do not rely on the interrupt alone.
 - Database: all writes go through `Db.transaction`. `done_upto` (exclusive) moves only in the
   transaction that stores the alerts, conditioned on lease epoch and previous `done_upto`; on
-  `FencedCommitException` drop the unit. Applied migrations are never edited: add a new `V<n>__`.
+  `FencedCommitException` drop the unit. `alerts` has one row per job, detector, certificate, brand and registrable domain. Applied migrations are never edited: add a new `V<n>__`.
 - Tests that need PostgreSQL use `TestDb` (Testcontainers, `postgres:17`) and a job of their own.
 - Summaries and charts in `results/` come only from `results/raw` through `scripts/regen.py`
   (`make results`; CI runs `make results-check`). Commit before `make bench-quick`.

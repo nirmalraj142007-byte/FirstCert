@@ -14,6 +14,11 @@ public final class Db implements AutoCloseable {
   private static final int MAX_CONNECTIONS = 10;
   private static final Duration DEFAULT_WAIT = Duration.ofSeconds(30);
 
+  private static final Duration HEARTBEAT_WAIT = Duration.ofSeconds(2);
+
+  /** Longer than the query timeout, which ends a slow statement without breaking the connection. */
+  private static final String HEARTBEAT_SOCKET_SECONDS = "3";
+
   private final HikariDataSource pool;
 
   private Db(HikariDataSource pool) {
@@ -36,14 +41,35 @@ public final class Db implements AutoCloseable {
    * @param connectionWait how long a transaction waits for a connection before it fails
    */
   public static Db open(Config c, boolean migrate, Duration connectionWait) {
+    HikariConfig h = settings(c, "firstcert", MAX_CONNECTIONS, connectionWait);
+    h.addDataSourceProperty("reWriteBatchedInserts", "true");
+    return open(c, h, migrate);
+  }
+
+  /**
+   * One connection of its own for heartbeats, so that other transactions cannot hold them up. It
+   * never waits long, not even for a network that has gone silent.
+   */
+  public static Db openForHeartbeats(Config c) {
+    HikariConfig h = settings(c, "firstcert-heartbeats", 1, HEARTBEAT_WAIT);
+    h.setValidationTimeout(HEARTBEAT_WAIT.toMillis() / 2);
+    h.addDataSourceProperty("connectTimeout", HEARTBEAT_SOCKET_SECONDS);
+    h.addDataSourceProperty("socketTimeout", HEARTBEAT_SOCKET_SECONDS);
+    return open(c, h, false);
+  }
+
+  private static HikariConfig settings(Config c, String pool, int connections, Duration wait) {
     HikariConfig h = new HikariConfig();
-    h.setPoolName("firstcert");
+    h.setPoolName(pool);
     h.setJdbcUrl(c.dbUrl());
     h.setUsername(c.dbUser());
     h.setPassword(c.dbPassword());
-    h.setMaximumPoolSize(MAX_CONNECTIONS);
-    h.setConnectionTimeout(connectionWait.toMillis());
-    h.addDataSourceProperty("reWriteBatchedInserts", "true");
+    h.setMaximumPoolSize(connections);
+    h.setConnectionTimeout(wait.toMillis());
+    return h;
+  }
+
+  private static Db open(Config c, HikariConfig h, boolean migrate) {
     HikariDataSource pool = null;
     try {
       pool = new HikariDataSource(h);

@@ -86,7 +86,7 @@ class ApiServerIT {
 
   private static long replay() {
     long id = TestDb.newJob();
-    new UnitRunner(new Pipeline(INDEX, SCORER, 8, 4), TestDb.DB)
+    new UnitRunner(new Pipeline(INDEX, SCORER, 8, 4), TestDb.LEASES)
         .run(TILE_FILES, LOG, TestDb.unit(id, FROM, TO));
     return id;
   }

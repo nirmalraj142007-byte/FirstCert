@@ -1,6 +1,8 @@
 package firstcert.app.cli;
 
 import firstcert.app.config.Config;
+import firstcert.app.coord.LeaseRepository;
+import firstcert.app.db.Db;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.results.RunInfo;
 import firstcert.core.match.BrandIndex;
@@ -13,6 +15,7 @@ import java.nio.file.Path;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.HexFormat;
 
 /** Shared helpers for the subcommands that write jobs to the database. */
@@ -34,6 +37,10 @@ final class JobSupport {
   /** The scorer of --scorer, for the watchlist of the index. */
   static NameScorer scorer(Args a, BrandIndex index) {
     return NameScorer.load(Path.of(a.get("scorer", DEFAULT_SCORER)), index.watchlist());
+  }
+
+  static LeaseRepository leases(Db db, Config config) {
+    return new LeaseRepository(db, Duration.ofSeconds(config.leaseSeconds()));
   }
 
   static byte[] sha256(Path file) {

@@ -1,10 +1,10 @@
 package firstcert.app.pipeline;
 
-import firstcert.app.db.Db;
+import firstcert.app.coord.Lease;
+import firstcert.app.coord.LeaseRepository;
 import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.Kind;
 import firstcert.app.db.JobStore.Provenance;
-import firstcert.app.db.WorkUnit;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.ct.Checkpoint;
 import firstcert.ct.CtFetchException;
@@ -21,6 +21,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Follows a log from its current checkpoint on. Every five seconds it reads the checkpoint, and the
  * full tiles that are new since the last one become one work unit.
+ *
+ * <p>For a single node: the units have no expiry, so no other worker ever claims them.
  *
  * <p>A log that is briefly unavailable does not end the run: the unit continues from its stored
  * progress at the next checkpoint. Every poll logs how far the tail is behind.
@@ -75,6 +77,7 @@ public final class LiveTail {
 
   private final UnitRunner runner;
   private final JobStore store;
+  private final LeaseRepository leases;
   private final TileSource source;
   private final Function<LogInfo, Checkpoint> checkpoints;
   private final LogInfo log;
@@ -87,24 +90,27 @@ public final class LiveTail {
    */
   public LiveTail(
       Pipeline pipeline,
-      Db db,
+      JobStore store,
+      LeaseRepository leases,
       TileSource source,
       Function<LogInfo, Checkpoint> checkpoints,
       LogInfo log,
       Provenance provenance) {
-    this(pipeline, db, source, checkpoints, log, provenance, Ticker.SYSTEM);
+    this(pipeline, store, leases, source, checkpoints, log, provenance, Ticker.SYSTEM);
   }
 
   LiveTail(
       Pipeline pipeline,
-      Db db,
+      JobStore store,
+      LeaseRepository leases,
       TileSource source,
       Function<LogInfo, Checkpoint> checkpoints,
       LogInfo log,
       Provenance provenance,
       Ticker ticker) {
-    this.runner = new UnitRunner(pipeline, db);
-    this.store = new JobStore(db);
+    this.runner = new UnitRunner(pipeline, leases);
+    this.store = store;
+    this.leases = leases;
     this.source = source;
     this.checkpoints = checkpoints;
     this.log = log;
@@ -136,7 +142,9 @@ public final class LiveTail {
       throw new PipelineException(Reason.INTERRUPTED, "tail of " + log.name(), e);
     }
     Summary summary = run.finish();
-    store.finishJob(run.jobId);
+    if (!store.finishJob(run.jobId)) {
+      throw new IllegalStateException("job " + run.jobId + " has units that are not done");
+    }
     return summary;
   }
 
@@ -159,7 +167,7 @@ public final class LiveTail {
     private long maxLag;
 
     /** The unit in work and why it is not done yet. */
-    private @Nullable WorkUnit unit;
+    private @Nullable Lease unit;
 
     private @Nullable RuntimeException lastFailure;
 
@@ -203,12 +211,12 @@ public final class LiveTail {
     }
 
     private void work() {
-      WorkUnit u = unit;
+      Lease u = unit;
       if (u == null) {
         if (lag() == 0) {
           return;
         }
-        u = store.openUnit(jobId, logId, savedUpto, fullUpto());
+        u = leases.openLocal(jobId, logId, savedUpto, fullUpto());
         unit = u;
       }
       try {
@@ -219,7 +227,7 @@ public final class LiveTail {
         }
         LOG.warn("unit {} is not done, trying again: {}", u.unitId(), String.valueOf(e.getCause()));
         lastFailure = e;
-        WorkUnit rest = store.openUnit(jobId, logId, u.startIdx(), u.endIdx());
+        Lease rest = leases.openLocal(jobId, logId, u.startIdx(), u.endIdx());
         unit = rest;
         savedUpto = rest.doneUpto();
         return;

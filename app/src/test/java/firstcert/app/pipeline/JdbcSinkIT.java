@@ -9,11 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import firstcert.app.coord.JobPlanner;
+import firstcert.app.coord.Lease;
 import firstcert.app.db.DbException;
 import firstcert.app.db.FencedCommitException;
+import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.db.JobStore.ReplayJob;
-import firstcert.app.db.WorkUnit;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.app.pipeline.PipelineFixtures.CollectingSink;
 import firstcert.core.match.Match;
@@ -51,12 +53,12 @@ class JdbcSinkIT {
 
   private final Pipeline pipeline =
       new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 8, 4);
-  private final UnitRunner runner = new UnitRunner(pipeline, TestDb.DB);
+  private final UnitRunner runner = new UnitRunner(pipeline, TestDb.LEASES);
   private final long job = TestDb.newJob();
 
   @Test
   void aReplayStoresOneAlertPerCertificateBrandAndDomain() {
-    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    Lease unit = TestDb.unit(job, FROM, TO);
     RunStats stats = runner.run(TILE_FILES, LOG, unit);
 
     CollectingSink all = new CollectingSink();
@@ -92,31 +94,40 @@ class JdbcSinkIT {
   }
 
   @Test
-  void aFinishedReplayIsFoundAgainByRangeWatchlistAndScorer() {
+  void aReplayIsFoundByItsWholeRangeOfEveryLogItsWatchlistAndItsScorer() {
     Provenance same = TestDb.PROVENANCE;
-    short log = TestDb.STORE.logId(LOG);
-    // A range that no other test replays.
-    long start = START + 256;
-    WorkUnit unit = TestDb.STORE.openUnit(job, log, start, END);
-    assertEquals(
-        Optional.of(new ReplayJob(job, false)), TestDb.STORE.findReplay(same, log, start, END));
+    // Logs that no other test uses, and three units for the first one.
+    LogRange first = new LogRange((short) 901, 256, 256 + 150 * 256);
+    LogRange second = new LogRange((short) 902, 0, 512);
+    long both = JobPlanner.createReplayJob(TestDb.DB, same, List.of(first, second));
+    assertEquals(Optional.of(new ReplayJob(both, false)), find(same, first, second));
+    assertEquals(Optional.of(new ReplayJob(both, false)), find(same, second, first));
+    assertEquals(Optional.empty(), find(same, first));
+    assertEquals(Optional.empty(), find(same, second));
+    assertEquals(Optional.empty(), find(same, first, second, new LogRange((short) 903, 0, 256)));
+    assertEquals(Optional.empty(), find(same, first, new LogRange((short) 902, 0, 256))); // shorter
+    assertEquals(Optional.empty(), find(same, new LogRange((short) 901, 256, 65 * 256), second));
 
-    runner.run(TILE_FILES, LOG, unit);
-    TestDb.STORE.finishJob(job);
-    TestDb.unit(TestDb.newJob(), FROM + 1, TO); // a newer one that did not finish
-    assertEquals(
-        Optional.of(new ReplayJob(job, true)), TestDb.STORE.findReplay(same, log, start, END));
-    assertEquals(Optional.empty(), TestDb.STORE.findReplay(same, log, start, END + 256));
+    // A finished job is preferred to a newer one that is not.
+    assertEquals(false, TestDb.STORE.finishJob(both));
+    TestDb.execute("UPDATE work_units SET state = 'done' WHERE job_id = " + both);
+    assertEquals(true, TestDb.STORE.finishJob(both));
+    JobPlanner.createReplayJob(TestDb.DB, same, List.of(first, second));
+    assertEquals(Optional.of(new ReplayJob(both, true)), find(same, first, second));
 
     Provenance otherScorer = new Provenance(same.watchlist(), null, new byte[32], same.run());
-    assertEquals(Optional.empty(), TestDb.STORE.findReplay(otherScorer, log, start, END));
+    assertEquals(Optional.empty(), find(otherScorer, first, second));
     Watchlist w = same.watchlist();
     Watchlist fewer = new Watchlist(w.brands().subList(0, 9), "TEST", w.trancoFileSha256());
     Provenance otherWatchlist = new Provenance(fewer, null, same.scorerSha(), same.run());
-    assertEquals(Optional.empty(), TestDb.STORE.findReplay(otherWatchlist, log, start, END));
+    assertEquals(Optional.empty(), find(otherWatchlist, first, second));
     // Jobs from before alerts were scored: this one and the unfinished one.
-    TestDb.execute("UPDATE jobs SET scorer_sha = NULL WHERE job_id >= " + job);
-    assertEquals(Optional.empty(), TestDb.STORE.findReplay(same, log, start, END));
+    TestDb.execute("UPDATE jobs SET scorer_sha = NULL WHERE job_id >= " + both);
+    assertEquals(Optional.empty(), find(same, first, second));
+  }
+
+  private static Optional<ReplayJob> find(Provenance p, LogRange... ranges) {
+    return TestDb.STORE.findReplay(p, List.of(ranges));
   }
 
   @Test
@@ -124,7 +135,7 @@ class JdbcSinkIT {
     runner.run(TILE_FILES, LOG, TestDb.unit(job, FROM, TO));
     List<String> before = rows(job);
 
-    WorkUnit again = TestDb.unit(job, FROM, TO);
+    Lease again = TestDb.unit(job, FROM, TO);
     assertEquals(END, again.doneUpto());
     assertEquals(0, runner.run(TILE_FILES, LOG, again).entries());
     assertEquals(before, rows(job));
@@ -133,13 +144,13 @@ class JdbcSinkIT {
   /** Here every alert is inserted a second time, and only the unique key stops it. */
   @Test
   void replayingAfterAResetAddsNothing() {
-    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    Lease unit = TestDb.unit(job, FROM, TO);
     runner.run(TILE_FILES, LOG, unit);
     List<String> before = rows(job);
     assertTrue(!before.isEmpty());
 
     TestDb.execute("UPDATE work_units SET done_upto = start_idx WHERE unit_id = " + unit.unitId());
-    WorkUnit reset = TestDb.unit(job, FROM, TO);
+    Lease reset = TestDb.unit(job, FROM, TO);
     assertEquals(START, reset.doneUpto());
     assertEquals(256 * (TO - FROM), runner.run(TILE_FILES, LOG, reset).entries());
     assertEquals(before, rows(job));
@@ -148,7 +159,8 @@ class JdbcSinkIT {
 
   @Test
   void theStoredAlertsDoNotDependOnTiming() {
-    new UnitRunner(new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 1, 1), TestDb.DB)
+    new UnitRunner(
+            new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 1, 1), TestDb.LEASES)
         .run(TILE_FILES, LOG, TestDb.unit(job, FROM, TO));
     for (int i = 0; i < 5; i++) {
       long other = TestDb.newJob();
@@ -159,9 +171,9 @@ class JdbcSinkIT {
 
   @Test
   void aCommitWithAnotherEpochIsFenced() {
-    WorkUnit unit = TestDb.unit(job, FROM, TO);
-    WorkUnit other = withEpoch(unit, 1);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, other, FLOOR);
+    Lease unit = TestDb.unit(job, FROM, TO);
+    Lease other = withEpoch(unit, 1);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, other, FLOOR);
     assertThrows(
         FencedCommitException.class,
         () -> sink.commit(START, START + 1024, List.of(alert("paypal-a.com", 1)), List.of()));
@@ -179,8 +191,8 @@ class JdbcSinkIT {
 
   @Test
   void aCommitFromOldProgressIsFenced() {
-    WorkUnit unit = TestDb.unit(job, FROM, TO);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit, FLOOR);
+    Lease unit = TestDb.unit(job, FROM, TO);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, unit, FLOOR);
     sink.commit(START, START + 1024, List.of(alert("paypal-a.com", 1)), List.of());
     assertThrows(
         FencedCommitException.class,
@@ -192,8 +204,8 @@ class JdbcSinkIT {
   /** PostgreSQL itself refuses one of the alerts, after others of the batch went in. */
   @Test
   void aFailedInsertChangesNeitherProgressNorAlerts() {
-    WorkUnit unit = TestDb.unit(job, FROM, TO);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit, FLOOR);
+    Lease unit = TestDb.unit(job, FROM, TO);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, unit, FLOOR);
     sink.commit(START, START + 1024, List.of(alert("paypal-first.com", 1)), List.of());
     TestDb.execute(
         "ALTER TABLE alerts ADD CONSTRAINT refused CHECK (name <> 'paypal-refused.com')");
@@ -233,7 +245,7 @@ class JdbcSinkIT {
           }
           return PipelineFixtures.ENDLESS.fetch(log, tile, width);
         };
-    WorkUnit unit = TestDb.unit(job, 0, tiles);
+    Lease unit = TestDb.unit(job, 0, tiles);
     AtomicLong entries = new AtomicLong();
     Thread run =
         Thread.ofPlatform()
@@ -266,7 +278,7 @@ class JdbcSinkIT {
     for (int i = 0; i < 24; i++) {
       Collections.shuffle(alerts);
       long j = TestDb.newJob();
-      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO), FLOOR)
+      new JdbcAlertSink(TestDb.LEASES, TestDb.unit(j, FROM, TO), FLOOR)
           .commit(START, START + 1024, alerts, List.of());
       assertEquals(
           List.of("paypal-a.example.com 0 6"),
@@ -287,7 +299,7 @@ class JdbcSinkIT {
             List.of(near, far),
             List.of(far, near))) {
       long j = TestDb.newJob();
-      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO), FLOOR)
+      new JdbcAlertSink(TestDb.LEASES, TestDb.unit(j, FROM, TO), FLOOR)
           .commit(START, START + 1024, alerts, List.of());
       assertEquals(
           List.of(alerts.contains(exact) ? exact.name() + " 1" : near.name() + " 2"),
@@ -319,7 +331,7 @@ class JdbcSinkIT {
     for (List<AlertCandidate> alerts :
         List.of(List.of(exact, typo, atTheFloor, below), List.of(below, atTheFloor, typo, exact))) {
       long j = TestDb.newJob();
-      new JdbcAlertSink(TestDb.DB, TestDb.unit(j, FROM, TO), FLOOR)
+      new JdbcAlertSink(TestDb.LEASES, TestDb.unit(j, FROM, TO), FLOOR)
           .commit(START, START + 1024, alerts, List.of());
       assertEquals(
           List.of("b-paypa1.example.com 0.6", "c-paypal.example.com 0.1"),
@@ -330,13 +342,13 @@ class JdbcSinkIT {
   /** The UNIQUE key would let two NULLs pass, so alerts without a brand have the id -1. */
   @Test
   void oneAlertWithoutABrandPerCertificateAndDomain() {
-    WorkUnit unit = TestDb.unit(job, FROM, TO);
+    Lease unit = TestDb.unit(job, FROM, TO);
     AlertCandidate brand = withScore(alert("a-paypal.example.com", 1), 0.4);
     AlertCandidate low = withoutBrand(withScore(alert("b.example.com", 1), 0.5));
     AlertCandidate high = withoutBrand(withScore(alert("c.example.com", 1), 0.7));
     AlertCandidate other = withoutBrand(withScore(alert("d.example.com", 2), 0.2));
     AlertCandidate below = withoutBrand(withScore(alert("e.example.com", 3), 0.05));
-    new JdbcAlertSink(TestDb.DB, unit, FLOOR)
+    new JdbcAlertSink(TestDb.LEASES, unit, FLOOR)
         .commit(START, START + 1024, List.of(low, brand, high, other, below), List.of());
     List<String> expected =
         List.of("a-paypal.example.com 3 1 t", "c.example.com -1 null f", "d.example.com -1 null f");
@@ -345,7 +357,7 @@ class JdbcSinkIT {
             + " WHERE job_id = ? ORDER BY name";
     assertEquals(expected, TestDb.query(stored, job));
     // The same certificate again, from another log or after a restart.
-    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM + 4, TO + 4), FLOOR)
+    new JdbcAlertSink(TestDb.LEASES, TestDb.unit(job, FROM + 4, TO + 4), FLOOR)
         .commit(START + 1024, START + 2048, List.of(high, other), List.of());
     assertEquals(expected, TestDb.query(stored, job));
   }
@@ -353,7 +365,7 @@ class JdbcSinkIT {
   /** Three suspicious domains in one certificate: each can be the phishing site. */
   @Test
   void everyDomainOfACertificateIsStored() {
-    WorkUnit unit = TestDb.unit(job, FROM, TO + 3);
+    Lease unit = TestDb.unit(job, FROM, TO + 3);
     List<AlertCandidate> alerts = new ArrayList<>();
     for (String domain : List.of("one.com", "two.net", "three.org")) {
       alerts.add(ofDomain(withoutBrand(withScore(alert("low." + domain, 1), 0.3)), domain));
@@ -362,7 +374,7 @@ class JdbcSinkIT {
     // The same for a brand that is in two of the domains.
     alerts.add(ofDomain(alert("paypal.one.com", 1), "one.com"));
     alerts.add(ofDomain(alert("paypal.two.net", 1), "two.net"));
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit, FLOOR);
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, unit, FLOOR);
     sink.commit(START, START + 1024, alerts, List.of());
     List<String> expected =
         List.of(
@@ -432,7 +444,7 @@ class JdbcSinkIT {
     AlertCandidate a =
         new AlertCandidate(
             LOG.name(), START, new byte[] {1}, 0, n.ascii(), n.skeleton(), n.registrable(), m, 1);
-    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO), FLOOR)
+    new JdbcAlertSink(TestDb.LEASES, TestDb.unit(job, FROM, TO), FLOOR)
         .commit(START, START + 1024, List.of(a, alert("paypal-a.com", 2)), List.of());
     assertEquals(
         List.of(n.ascii() + " www.my-xn.paypal-login.com paypal", "paypal-a.com null paypal"),
@@ -455,7 +467,7 @@ class JdbcSinkIT {
       alerts.add(
           new AlertCandidate(LOG.name(), START, leaf, millis, "a.com", "a.com", "a.com", m, 1));
     }
-    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO), FLOOR)
+    new JdbcAlertSink(TestDb.LEASES, TestDb.unit(job, FROM, TO), FLOOR)
         .commit(START, START + 1024, alerts, List.of());
     assertEquals(
         List.of("null", "null", "1970-01-01", "null"),
@@ -473,7 +485,7 @@ class JdbcSinkIT {
     int intact = cut.fetch(LOG, 0, 256).entries().size();
     assertTrue(intact > 0 && intact < 255);
 
-    WorkUnit unit = TestDb.unit(job, 0, 1);
+    Lease unit = TestDb.unit(job, 0, 1);
     RunStats stats = runner.run(cut, LOG, unit);
     assertEquals(256 - intact, stats.rejected());
     assertEquals(256, TestDb.doneUpto(unit));
@@ -490,7 +502,7 @@ class JdbcSinkIT {
   @Test
   void theDetailOfARejectedEntryIsMadeStorable() {
     String emoji = "\uD83D\uDE00";
-    new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM, TO), FLOOR)
+    new JdbcAlertSink(TestDb.LEASES, TestDb.unit(job, FROM, TO), FLOOR)
         .commit(
             START,
             START + 1024,
@@ -513,12 +525,16 @@ class JdbcSinkIT {
   }
 
   @Test
-  void anUnfinishedUnitCannotBeMarkedDone() {
-    WorkUnit unit = TestDb.unit(job, FROM, TO);
-    assertThrows(FencedCommitException.class, () -> TestDb.STORE.finishUnit(unit));
-    assertEquals(
-        List.of("leased"),
-        TestDb.query("SELECT state FROM work_units WHERE unit_id = ?", unit.unitId()));
+  void theCommitThatReachesTheEndMakesTheUnitDone() {
+    Lease unit = TestDb.unit(job, FROM, TO);
+    String state = "SELECT state FROM work_units WHERE unit_id = ?";
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, unit, FLOOR);
+    sink.commit(START, START + 1024, List.of(), List.of());
+    assertEquals(List.of("leased"), TestDb.query(state, unit.unitId()));
+    assertEquals(false, TestDb.STORE.finishJob(job));
+    sink.commit(START + 1024, END, List.of(), List.of());
+    assertEquals(List.of("done"), TestDb.query(state, unit.unitId()));
+    assertEquals(true, TestDb.STORE.finishJob(job));
   }
 
   @Test
@@ -550,9 +566,9 @@ class JdbcSinkIT {
     return PipelineFixtures.INDEX.watchlist().brands().get(id).label();
   }
 
-  private static WorkUnit withEpoch(WorkUnit u, long epoch) {
-    return new WorkUnit(
-        u.unitId(), u.jobId(), u.logId(), u.startIdx(), u.endIdx(), u.doneUpto(), u.owner(), epoch);
+  private static Lease withEpoch(Lease u, long epoch) {
+    return new Lease(
+        u.unitId(), u.jobId(), u.logId(), u.startIdx(), u.endIdx(), u.doneUpto(), epoch, u.owner());
   }
 
   private static AlertCandidate alert(String name, int certificate) {

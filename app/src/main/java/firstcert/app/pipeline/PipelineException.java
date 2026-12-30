@@ -16,6 +16,8 @@ public final class PipelineException extends RuntimeException {
     SINK_FAILED,
     /** The thread that called {@code run} was interrupted. */
     INTERRUPTED,
+    /** The caller asked the run to stop, because the unit's lease is lost. */
+    STOPPED,
     /** Entries were lost or counted twice. */
     WRONG_TOTAL
   }

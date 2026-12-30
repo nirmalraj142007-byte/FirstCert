@@ -2,6 +2,7 @@ package firstcert.app.cli;
 
 import firstcert.app.config.Config;
 import firstcert.app.db.Db;
+import firstcert.app.db.JobStore;
 import firstcert.app.pipeline.LiveTail;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.core.match.BrandIndex;
@@ -70,7 +71,8 @@ final class TailCommand {
       LiveTail.Summary s =
           new LiveTail(
                   pipeline,
-                  db,
+                  new JobStore(db),
+                  JobSupport.leases(db, config),
                   new HttpTileSource(client),
                   client::fetchCheckpoint,
                   log,

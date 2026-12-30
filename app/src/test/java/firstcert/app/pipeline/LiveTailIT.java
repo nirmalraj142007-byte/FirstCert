@@ -50,7 +50,8 @@ class LiveTailIT {
     LiveTail tail =
         new LiveTail(
             new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 8, 4),
-            TestDb.DB,
+            TestDb.STORE,
+            TestDb.LEASES,
             source,
             log -> {
               long size = treeSizes[pollSeconds.size()];

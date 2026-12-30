@@ -1,0 +1,354 @@
+package firstcert.app.coord;
+
+import firstcert.app.db.Db;
+import firstcert.app.db.DbException;
+import firstcert.app.db.FencedCommitException;
+import firstcert.app.db.MatchCodes;
+import firstcert.app.pipeline.AlertCandidate;
+import firstcert.app.pipeline.Rejected;
+import firstcert.core.match.Match;
+import firstcert.ct.MalformedEntryException;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Who works on which unit, and the only place that writes the progress of units, alerts and
+ * rejected entries. Thread-safe.
+ *
+ * <p>Two rules keep workers apart. Only PostgreSQL's clock decides when a lease has run out and the
+ * unit may be claimed again. And every claim raises the unit's epoch, which every commit compares:
+ * a worker that lost its unit without noticing, however late it wakes up, changes nothing. An
+ * expired lease alone does not stop a commit, as long as nobody has claimed the unit since.
+ */
+public final class LeaseRepository {
+  /** Owner and epoch of units that a single node processes without leases. */
+  private static final String LOCAL_OWNER = "local";
+
+  private static final long LOCAL_EPOCH = 0;
+
+  /** For the statements that only touch one unit. A heartbeat has to fail well within a lease. */
+  static final int UNIT_TIMEOUT_SECONDS = 2;
+
+  private static final int COMMIT_TIMEOUT_SECONDS = 30;
+
+  private static final int MAX_DETAIL = 200;
+
+  /** 9999-12-31T23:59:59.999Z. */
+  private static final long MAX_MILLIS = 253_402_300_799_999L;
+
+  private final Db db;
+  private final Duration lease;
+
+  /**
+   * @param lease how long a claim or heartbeat keeps the unit
+   */
+  public LeaseRepository(Db db, Duration lease) {
+    if (!lease.isPositive()) {
+      throw new IllegalArgumentException("a lease must last some time, got " + lease);
+    }
+    this.db = db;
+    this.lease = lease;
+  }
+
+  Duration duration() {
+    return lease;
+  }
+
+  /**
+   * Takes the first unit of the job that is pending or whose lease has run out, with a new epoch.
+   * Never waits for another worker. Empty if there is no such unit now; units that others hold may
+   * still come back.
+   */
+  public Optional<Lease> claim(long jobId, String workerId) {
+    return db.transaction(c -> {
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              UPDATE work_units
+              SET owner = ?, lease_epoch = lease_epoch + 1,
+                  lease_expires_at = now() + make_interval(secs => ?), state = 'leased',
+                  updated_at = now()
+              WHERE unit_id = (
+                SELECT unit_id FROM work_units
+                WHERE job_id = ?
+                  AND (state = 'pending' OR (state = 'leased' AND lease_expires_at < now()))
+                ORDER BY unit_id LIMIT 1
+                FOR UPDATE SKIP LOCKED)
+              RETURNING unit_id, job_id, log_id, start_idx, end_idx, done_upto, lease_epoch, owner
+              """)) {
+        s.setQueryTimeout(UNIT_TIMEOUT_SECONDS);
+        s.setString(1, workerId);
+        s.setDouble(2, seconds());
+        s.setLong(3, jobId);
+        try (ResultSet r = s.executeQuery()) {
+          return r.next() ? Optional.of(lease(r)) : Optional.empty();
+        }
+      }
+    });
+  }
+
+  private double seconds() {
+    return lease.toMillis() / 1000.0;
+  }
+
+  private static Lease lease(ResultSet r) throws SQLException {
+    return new Lease(
+        r.getLong(1),
+        r.getLong(2),
+        r.getShort(3),
+        r.getLong(4),
+        r.getLong(5),
+        r.getLong(6),
+        r.getLong(7),
+        r.getString(8));
+  }
+
+  /**
+   * The unit of a live job for the entries {@code startIdx} (inclusive) to {@code endIdx}
+   * (exclusive), held by this node. It has no expiry, so {@link #claim} never takes it. An existing
+   * unit is returned with its progress, a missing one is created.
+   */
+  public Lease openLocal(long jobId, short logId, long startIdx, long endIdx) {
+    return db.transaction(c -> {
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              INSERT INTO work_units
+                (job_id, log_id, start_idx, end_idx, done_upto, owner, lease_epoch, state)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 'leased')
+              ON CONFLICT (job_id, log_id, start_idx) DO NOTHING
+              """)) {
+        s.setQueryTimeout(UNIT_TIMEOUT_SECONDS);
+        s.setLong(1, jobId);
+        s.setShort(2, logId);
+        s.setLong(3, startIdx);
+        s.setLong(4, endIdx);
+        s.setLong(5, startIdx);
+        s.setString(6, LOCAL_OWNER);
+        s.setLong(7, LOCAL_EPOCH);
+        s.executeUpdate();
+      }
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              SELECT unit_id, end_idx, done_upto FROM work_units
+              WHERE job_id = ? AND log_id = ? AND start_idx = ?
+              """)) {
+        s.setQueryTimeout(UNIT_TIMEOUT_SECONDS);
+        s.setLong(1, jobId);
+        s.setShort(2, logId);
+        s.setLong(3, startIdx);
+        try (ResultSet r = s.executeQuery()) {
+          r.next();
+          if (r.getLong(2) != endIdx) {
+            throw new DbException(
+                DbException.Reason.CONFLICTING_ROW,
+                "unit " + r.getLong(1) + " ends at " + r.getLong(2) + ", not at " + endIdx);
+          }
+          // Always the local epoch, never the stored one: a unit that a worker has claimed must
+          // stay fenced against this process.
+          return new Lease(
+              r.getLong(1), jobId, logId, startIdx, endIdx, r.getLong(3), LOCAL_EPOCH, LOCAL_OWNER);
+        }
+      }
+    });
+  }
+
+  /**
+   * Keeps the unit for another lease from now on.
+   *
+   * @return false if another worker has claimed the unit; the lease is lost for good
+   */
+  public boolean heartbeat(Lease l) {
+    return db.transaction(c -> {
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              UPDATE work_units
+              SET lease_expires_at = now() + make_interval(secs => ?), updated_at = now()
+              WHERE unit_id = ? AND lease_epoch = ? AND owner = ?
+              """)) {
+        s.setQueryTimeout(UNIT_TIMEOUT_SECONDS);
+        s.setDouble(1, seconds());
+        s.setLong(2, l.unitId());
+        s.setLong(3, l.epoch());
+        s.setString(4, l.owner());
+        return s.executeUpdate() == 1;
+      }
+    });
+  }
+
+  /** Lets the next {@link #claim} take the unit at once. Does nothing if it is done or lost. */
+  public void release(Lease l) {
+    db.transaction(c -> {
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              UPDATE work_units SET lease_expires_at = now(), updated_at = now()
+              WHERE unit_id = ? AND lease_epoch = ? AND state = 'leased'
+              """)) {
+        s.setQueryTimeout(UNIT_TIMEOUT_SECONDS);
+        s.setLong(1, l.unitId());
+        s.setLong(2, l.epoch());
+        return s.executeUpdate();
+      }
+    });
+  }
+
+  /**
+   * Moves the progress of the unit and stores what the entries in between gave, in one transaction.
+   * The unit is done when the progress reaches its end.
+   *
+   * @param alerts at most one for each certificate, brand and registrable domain; any that the job
+   *     has already are left out
+   * @throws IllegalArgumentException if the progress would not move forward or leave the unit
+   * @throws FencedCommitException if the unit has another epoch or progress by now; nothing was
+   *     written, and trying again can never succeed
+   */
+  public void commit(
+      Lease l,
+      long oldDoneUpto,
+      long newDoneUpto,
+      List<AlertCandidate> alerts,
+      List<Rejected> rejected) {
+    if (newDoneUpto <= oldDoneUpto || newDoneUpto > l.endIdx()) {
+      throw new IllegalArgumentException(
+          "progress from " + oldDoneUpto + " to " + newDoneUpto + " in " + l);
+    }
+    db.transaction(c -> {
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              UPDATE work_units
+              SET done_upto = ?, state = CASE WHEN ? = end_idx THEN 'done' ELSE 'leased' END,
+                  updated_at = now()
+              WHERE unit_id = ? AND lease_epoch = ? AND done_upto = ?
+              """)) {
+        s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
+        s.setLong(1, newDoneUpto);
+        s.setLong(2, newDoneUpto);
+        s.setLong(3, l.unitId());
+        s.setLong(4, l.epoch());
+        s.setLong(5, oldDoneUpto);
+        if (s.executeUpdate() == 0) {
+          throw new FencedCommitException(l.unitId(), l.epoch());
+        }
+      }
+      insertAlerts(c, l, alerts);
+      insertRejected(c, l, rejected);
+      return true;
+    });
+  }
+
+  private static void insertAlerts(Connection c, Lease l, List<AlertCandidate> alerts)
+      throws SQLException {
+    if (alerts.isEmpty()) {
+      return;
+    }
+    try (PreparedStatement s =
+        c.prepareStatement(
+            """
+            INSERT INTO alerts (job_id, leaf_hash, log_id, entry_idx, ct_time, ct_day, name,
+                                skeleton, registrable, brand_id, match_type, span_start, span_end,
+                                score, epoch, committed_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT DO NOTHING
+            """)) {
+      s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
+      for (AlertCandidate a : alerts) {
+        OffsetDateTime time = ctTime(a.ctTimeMillis());
+        s.setLong(1, l.jobId());
+        s.setBytes(2, a.leafHash());
+        s.setShort(3, l.logId());
+        s.setLong(4, a.entryIndex());
+        s.setObject(5, time);
+        s.setObject(6, time == null ? null : time.toLocalDate());
+        s.setString(7, a.name());
+        s.setString(8, a.skeleton().equals(a.name()) ? null : a.skeleton());
+        s.setString(9, a.registrable());
+        s.setInt(10, a.brandId());
+        Match match = a.match();
+        s.setObject(11, match == null ? null : MatchCodes.code(match.type()), Types.SMALLINT);
+        s.setObject(12, match == null ? null : (short) a.spanStart(), Types.SMALLINT);
+        s.setObject(13, match == null ? null : (short) a.spanEnd(), Types.SMALLINT);
+        s.setFloat(14, (float) a.score());
+        s.setLong(15, l.epoch());
+        s.setString(16, l.owner());
+        s.addBatch();
+      }
+      s.executeBatch();
+    }
+  }
+
+  /** The log chooses the time freely, and PostgreSQL cannot store every 64-bit value. */
+  private static @Nullable OffsetDateTime ctTime(long millis) {
+    return millis < 0 || millis > MAX_MILLIS
+        ? null
+        : Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC);
+  }
+
+  /** One row for every entry index. */
+  private static void insertRejected(Connection c, Lease l, List<Rejected> rejected)
+      throws SQLException {
+    if (rejected.isEmpty()) {
+      return;
+    }
+    try (PreparedStatement s =
+        c.prepareStatement(
+            """
+            INSERT INTO rejected_entries (job_id, log_id, entry_idx, reason, detail)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT DO NOTHING
+            """)) {
+      s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
+      for (Rejected r : rejected) {
+        String detail = storable(r.detail());
+        for (int i = 0; i < r.count(); i++) {
+          s.setLong(1, l.jobId());
+          s.setShort(2, l.logId());
+          s.setLong(3, r.entryIndex() + i);
+          s.setShort(4, code(r.reason()));
+          s.setString(5, detail);
+          s.addBatch();
+        }
+      }
+      s.executeBatch();
+    }
+  }
+
+  /** Text that PostgreSQL accepts: no NUL, no half surrogate pairs, at most 200 characters. */
+  private static String storable(String s) {
+    // The round trip through UTF-8 replaces unpaired surrogates.
+    return new String(s.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8)
+        .codePoints()
+        .filter(ch -> ch != 0)
+        .limit(MAX_DETAIL)
+        .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+        .toString();
+  }
+
+  // The codes are stored (see V2__alerts.sql): never change one.
+
+  private static short code(MalformedEntryException.Reason reason) {
+    return switch (reason) {
+      case TRUNCATED -> 1;
+      case BAD_ENTRY_TYPE -> 2;
+      case OVERSIZED -> 3;
+      case BAD_LENGTH -> 4;
+      case BAD_CERTIFICATE -> 5;
+      case BAD_DER -> 6;
+      case TOO_MANY_NAMES -> 7;
+    };
+  }
+}

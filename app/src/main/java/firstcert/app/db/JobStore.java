@@ -1,10 +1,10 @@
 package firstcert.app.db;
 
-import firstcert.app.db.DbException.Reason;
 import firstcert.app.results.RunInfo;
 import firstcert.core.watchlist.Brand;
 import firstcert.core.watchlist.Watchlist;
 import firstcert.ct.LogList.LogInfo;
+import firstcert.ct.TileClient;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -12,17 +12,13 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** Reads and writes logs, watchlists, jobs and the work units of a single node. Thread-safe. */
+/** Reads and writes logs, watchlists and jobs. Thread-safe. */
 public final class JobStore {
-  /** Owner and lease epoch of units that are processed without a coordinator. */
-  static final String LOCAL_OWNER = "local";
-
-  static final long LOCAL_EPOCH = 0;
-
   /** Why a job runs. */
   public enum Kind {
     LIVE,
@@ -40,7 +36,23 @@ public final class JobStore {
   public record Provenance(
       Watchlist watchlist, byte @Nullable [] indexSha, byte[] scorerSha, RunInfo run) {}
 
-  /** A replay job of one range. */
+  /**
+   * The entries {@code startIdx} (inclusive) to {@code endIdx} (exclusive) of a log: at least one
+   * tile, and full tiles only.
+   */
+  public record LogRange(short logId, long startIdx, long endIdx) {
+    public LogRange {
+      if (startIdx < 0
+          || endIdx <= startIdx
+          || startIdx % TileClient.FULL_WIDTH != 0
+          || endIdx % TileClient.FULL_WIDTH != 0) {
+        throw new IllegalArgumentException(
+            "not a range of full tiles: " + startIdx + " to " + endIdx + " of log " + logId);
+      }
+    }
+  }
+
+  /** A replay job found by what it covers. */
   public record ReplayJob(long jobId, boolean finished) {}
 
   private final Db db;
@@ -101,27 +113,30 @@ public final class JobStore {
 
   /** Creates a job, and stores the watchlist if it is new. */
   public long createJob(Kind kind, Provenance p) {
+    return db.transaction(c -> insertJob(c, kind, p));
+  }
+
+  /** {@link #createJob} as a part of the caller's transaction. */
+  public static long insertJob(Connection c, Kind kind, Provenance p) throws SQLException {
     byte[] watchlistSha = p.watchlist().sha256();
-    return db.transaction(c -> {
-      saveWatchlist(c, p.watchlist(), watchlistSha);
-      try (PreparedStatement s =
-          c.prepareStatement(
-              """
-              INSERT INTO jobs (kind, watchlist_sha, index_sha, scorer_sha, git_sha, env)
-              VALUES (?, ?, ?, ?, ?, ?) RETURNING job_id
-              """)) {
-        s.setString(1, kind.name().toLowerCase(Locale.ROOT));
-        s.setBytes(2, watchlistSha);
-        s.setBytes(3, p.indexSha());
-        s.setBytes(4, p.scorerSha());
-        s.setString(5, p.run().gitSha());
-        s.setString(6, p.run().env());
-        try (ResultSet r = s.executeQuery()) {
-          r.next();
-          return r.getLong(1);
-        }
+    saveWatchlist(c, p.watchlist(), watchlistSha);
+    try (PreparedStatement s =
+        c.prepareStatement(
+            """
+            INSERT INTO jobs (kind, watchlist_sha, index_sha, scorer_sha, git_sha, env)
+            VALUES (?, ?, ?, ?, ?, ?) RETURNING job_id
+            """)) {
+      s.setString(1, kind.name().toLowerCase(Locale.ROOT));
+      s.setBytes(2, watchlistSha);
+      s.setBytes(3, p.indexSha());
+      s.setBytes(4, p.scorerSha());
+      s.setString(5, p.run().gitSha());
+      s.setString(6, p.run().env());
+      try (ResultSet r = s.executeQuery()) {
+        r.next();
+        return r.getLong(1);
       }
-    });
+    }
   }
 
   private static void saveWatchlist(Connection c, Watchlist w, byte[] sha) throws SQLException {
@@ -157,28 +172,39 @@ public final class JobStore {
   }
 
   /**
-   * The local replay job that covers exactly this range of the log with this watchlist and scorer
+   * The replay job whose units together cover exactly these ranges, with this watchlist and scorer
    * configuration: a finished one if there is any, else the newest. The index file and the version
    * of FirstCert are not compared.
    */
-  public Optional<ReplayJob> findReplay(Provenance p, short logId, long startIdx, long endIdx) {
+  public Optional<ReplayJob> findReplay(Provenance p, List<LogRange> ranges) {
     byte[] watchlistSha = p.watchlist().sha256();
     return db.transaction(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """
-              SELECT j.job_id, j.finished_at IS NOT NULL
-              FROM jobs j JOIN work_units u ON u.job_id = j.job_id
-              WHERE j.kind = 'replay' AND j.watchlist_sha = ? AND j.scorer_sha = ?
-                AND u.owner = ? AND u.log_id = ? AND u.start_idx = ? AND u.end_idx = ?
+              WITH wanted AS (
+                SELECT * FROM unnest(?::smallint[], ?::bigint[], ?::bigint[])
+                  AS w (log_id, start_idx, end_idx)
+              ), covered AS (
+                SELECT j.job_id, j.finished_at, u.log_id, min(u.start_idx) AS start_idx,
+                       max(u.end_idx) AS end_idx, sum(u.end_idx - u.start_idx) AS entries
+                FROM jobs j JOIN work_units u ON u.job_id = j.job_id
+                WHERE j.kind = 'replay' AND j.watchlist_sha = ? AND j.scorer_sha = ?
+                GROUP BY j.job_id, u.log_id
+              )
+              SELECT c.job_id, c.finished_at IS NOT NULL
+              FROM covered c LEFT JOIN wanted w
+                ON w.log_id = c.log_id AND w.start_idx = c.start_idx AND w.end_idx = c.end_idx
+                  AND c.entries = c.end_idx - c.start_idx
+              GROUP BY c.job_id, c.finished_at
+              HAVING count(*) = count(w.log_id) AND count(*) = (SELECT count(*) FROM wanted)
               ORDER BY 2 DESC, 1 DESC LIMIT 1
               """)) {
-        s.setBytes(1, watchlistSha);
-        s.setBytes(2, p.scorerSha());
-        s.setString(3, LOCAL_OWNER);
-        s.setShort(4, logId);
-        s.setLong(5, startIdx);
-        s.setLong(6, endIdx);
+        s.setArray(1, c.createArrayOf("int2", ranges.stream().map(LogRange::logId).toArray()));
+        s.setArray(2, c.createArrayOf("int8", ranges.stream().map(LogRange::startIdx).toArray()));
+        s.setArray(3, c.createArrayOf("int8", ranges.stream().map(LogRange::endIdx).toArray()));
+        s.setBytes(4, watchlistSha);
+        s.setBytes(5, p.scorerSha());
         try (ResultSet r = s.executeQuery()) {
           return r.next()
               ? Optional.of(new ReplayJob(r.getLong(1), r.getBoolean(2)))
@@ -188,85 +214,23 @@ public final class JobStore {
     });
   }
 
-  /** Records that every unit of the job is done. */
-  public void finishJob(long jobId) {
-    db.transaction(c -> {
-      try (PreparedStatement s =
-          c.prepareStatement("UPDATE jobs SET finished_at = now() WHERE job_id = ?")) {
-        s.setLong(1, jobId);
-        return s.executeUpdate();
-      }
-    });
-  }
-
   /**
-   * The unit of a job for the entries {@code startIdx} (inclusive) to {@code endIdx} (exclusive),
-   * held by this node. An existing unit is returned with its progress, a missing one is created.
+   * Marks the job as finished if every unit of it is done. The first time that is recorded stays.
+   *
+   * @return whether the job is finished
    */
-  public WorkUnit openUnit(long jobId, short logId, long startIdx, long endIdx) {
+  public boolean finishJob(long jobId) {
     return db.transaction(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """
-              INSERT INTO work_units
-                (job_id, log_id, start_idx, end_idx, done_upto, owner, lease_epoch, state)
-              VALUES (?, ?, ?, ?, ?, ?, ?, 'leased')
-              ON CONFLICT (job_id, log_id, start_idx) DO NOTHING
+              UPDATE jobs SET finished_at = coalesce(finished_at, now())
+              WHERE job_id = ? AND NOT EXISTS (
+                SELECT 1 FROM work_units WHERE job_id = ? AND state <> 'done')
               """)) {
         s.setLong(1, jobId);
-        s.setShort(2, logId);
-        s.setLong(3, startIdx);
-        s.setLong(4, endIdx);
-        s.setLong(5, startIdx);
-        s.setString(6, LOCAL_OWNER);
-        s.setLong(7, LOCAL_EPOCH);
-        s.executeUpdate();
-      }
-      try (PreparedStatement s =
-          c.prepareStatement(
-              """
-              SELECT unit_id, end_idx, done_upto FROM work_units
-              WHERE job_id = ? AND log_id = ? AND start_idx = ?
-              """)) {
-        s.setLong(1, jobId);
-        s.setShort(2, logId);
-        s.setLong(3, startIdx);
-        try (ResultSet r = s.executeQuery()) {
-          r.next();
-          if (r.getLong(2) != endIdx) {
-            throw new DbException(
-                Reason.CONFLICTING_ROW,
-                "unit " + r.getLong(1) + " ends at " + r.getLong(2) + ", not at " + endIdx);
-          }
-          // Always the local epoch, never the stored one: a unit that a coordinator has leased
-          // to a node must stay fenced against this process.
-          return new WorkUnit(
-              r.getLong(1), jobId, logId, startIdx, endIdx, r.getLong(3), LOCAL_OWNER, LOCAL_EPOCH);
-        }
-      }
-    });
-  }
-
-  /**
-   * Marks a unit as done.
-   *
-   * @throws FencedCommitException if it is not complete or no longer held at this epoch
-   */
-  public void finishUnit(WorkUnit unit) {
-    db.transaction(c -> {
-      try (PreparedStatement s =
-          c.prepareStatement(
-              """
-              UPDATE work_units SET state = 'done', updated_at = now()
-              WHERE unit_id = ? AND lease_epoch = ? AND done_upto = ? AND end_idx = done_upto
-              """)) {
-        s.setLong(1, unit.unitId());
-        s.setLong(2, unit.epoch());
-        s.setLong(3, unit.endIdx());
-        if (s.executeUpdate() == 0) {
-          throw new FencedCommitException(unit, unit.endIdx());
-        }
-        return true;
+        s.setLong(2, jobId);
+        return s.executeUpdate() == 1;
       }
     });
   }
