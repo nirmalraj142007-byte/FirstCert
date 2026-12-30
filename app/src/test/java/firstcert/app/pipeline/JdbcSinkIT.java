@@ -55,7 +55,7 @@ class JdbcSinkIT {
   private final long job = TestDb.newJob();
 
   @Test
-  void aReplayStoresOneAlertPerCertificateAndBrand() {
+  void aReplayStoresOneAlertPerCertificateBrandAndDomain() {
     WorkUnit unit = TestDb.unit(job, FROM, TO);
     RunStats stats = runner.run(TILE_FILES, LOG, unit);
 
@@ -64,7 +64,7 @@ class JdbcSinkIT {
     long distinct =
         all.alerts.stream()
             .filter(a -> a.score() >= FLOOR)
-            .map(a -> List.of(ByteBuffer.wrap(a.leafHash()), a.brandId()))
+            .map(a -> List.of(ByteBuffer.wrap(a.leafHash()), a.brandId(), a.registrable()))
             .distinct()
             .count();
     assertEquals(all.alerts.size(), stats.alerts());
@@ -329,7 +329,7 @@ class JdbcSinkIT {
 
   /** The UNIQUE key would let two NULLs pass, so alerts without a brand have the id -1. */
   @Test
-  void oneAlertWithoutABrandPerCertificate() {
+  void oneAlertWithoutABrandPerCertificateAndDomain() {
     WorkUnit unit = TestDb.unit(job, FROM, TO);
     AlertCandidate brand = withScore(alert("a-paypal.example.com", 1), 0.4);
     AlertCandidate low = withoutBrand(withScore(alert("b.example.com", 1), 0.5));
@@ -348,6 +348,47 @@ class JdbcSinkIT {
     new JdbcAlertSink(TestDb.DB, TestDb.unit(job, FROM + 4, TO + 4), FLOOR)
         .commit(START + 1024, START + 2048, List.of(high, other), List.of());
     assertEquals(expected, TestDb.query(stored, job));
+  }
+
+  /** Three suspicious domains in one certificate: each can be the phishing site. */
+  @Test
+  void everyDomainOfACertificateIsStored() {
+    WorkUnit unit = TestDb.unit(job, FROM, TO + 3);
+    List<AlertCandidate> alerts = new ArrayList<>();
+    for (String domain : List.of("one.com", "two.net", "three.org")) {
+      alerts.add(ofDomain(withoutBrand(withScore(alert("low." + domain, 1), 0.3)), domain));
+      alerts.add(ofDomain(withoutBrand(withScore(alert("high." + domain, 1), 0.6)), domain));
+    }
+    // The same for a brand that is in two of the domains.
+    alerts.add(ofDomain(alert("paypal.one.com", 1), "one.com"));
+    alerts.add(ofDomain(alert("paypal.two.net", 1), "two.net"));
+    JdbcAlertSink sink = new JdbcAlertSink(TestDb.DB, unit, FLOOR);
+    sink.commit(START, START + 1024, alerts, List.of());
+    List<String> expected =
+        List.of(
+            "high.one.com one.com -1",
+            "high.three.org three.org -1",
+            "high.two.net two.net -1",
+            "paypal.one.com one.com 3",
+            "paypal.two.net two.net 3");
+    String stored = "SELECT name, registrable, brand_id FROM alerts WHERE job_id = ? ORDER BY name";
+    assertEquals(expected, TestDb.query(stored, job));
+    // The key of the table lets no second row in.
+    sink.commit(START + 1024, START + 2048, alerts, List.of());
+    assertEquals(expected, TestDb.query(stored, job));
+  }
+
+  private static AlertCandidate ofDomain(AlertCandidate a, String registrable) {
+    return new AlertCandidate(
+        a.log(),
+        a.entryIndex(),
+        a.leafHash(),
+        a.ctTimeMillis(),
+        a.name(),
+        a.skeleton(),
+        registrable,
+        a.match(),
+        a.score());
   }
 
   private static AlertCandidate withoutBrand(AlertCandidate a) {
@@ -500,7 +541,7 @@ class JdbcSinkIT {
         """
         SELECT detector, encode(leaf_hash, 'hex'), log_id, entry_idx, ct_time, ct_day, name,
                skeleton, registrable, brand_id, match_type, span_start, span_end, score, epoch
-        FROM alerts WHERE job_id = ? ORDER BY leaf_hash, brand_id
+        FROM alerts WHERE job_id = ? ORDER BY leaf_hash, brand_id, registrable
         """,
         job);
   }

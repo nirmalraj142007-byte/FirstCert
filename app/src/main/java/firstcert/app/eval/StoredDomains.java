@@ -16,8 +16,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Which domains of a slice reach the floor, and which of them the database would show: it keeps one
- * alert per certificate and brand, so other domains of the same certificate can be missing.
+ * Which domains of a slice reach the floor, and which of them the database would show. Since it
+ * keeps one alert per certificate, brand and registrable domain, that must be all of them; with one
+ * per certificate and brand some were missing.
  */
 public final class StoredDomains {
   private StoredDomains() {}
@@ -50,7 +51,7 @@ public final class StoredDomains {
                     slice.log(), e.index(), e.leafHash(), e.timeMillis(), e.names(), alerts);
                 alerts.removeIf(a -> a.score() < scorer.scoreFloor());
                 alerts.forEach(a -> best.merge(a.registrable(), a.score(), Math::max));
-                JdbcAlertSink.onePerCertificateAndBrand(alerts)
+                JdbcAlertSink.onePerDomain(alerts)
                     .forEach(a -> stored.merge(a.registrable(), a.score(), Math::max));
               });
           return null;

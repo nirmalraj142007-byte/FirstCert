@@ -60,7 +60,7 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   log entries from 2027-01-01 on. `SliceNames`, `Listings`, `FeatureFile`, `DomainScores`, `FloorRule` (CLI `dataset`) make
   the private files under `build/scorer-v2/` for training v2 and for `scripts/compare_detectors.py`, the one test of amendment 3.
   `ListingTable`, `SliceDomains`, `PieceFile` make those under `build/scorer-v3/` for `scripts/rehearse.py` (amendment 4);
-  `StoredDomains` counts domains that the one alert per certificate and brand hides.
+  `StoredDomains` counts domains above the floor without a stored alert (none since V5).
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by

@@ -17,7 +17,8 @@ import java.util.concurrent.atomic.AtomicLongArray;
 
 /**
  * Rule 4 of tuning for any scorer: the floor goes up from 0.10 in steps of 0.05 until at most
- * 50,000 rows a day are left. A row is the best match of one brand in one log entry.
+ * 50,000 rows a day are left. A row is the best match of one brand and registrable domain in one
+ * log entry.
  */
 public final class FloorRule {
   /** Far above every sum of weights. */
@@ -53,7 +54,7 @@ public final class FloorRule {
                 matcher.match(
                     slice.log(), e.index(), e.leafHash(), e.timeMillis(), e.names(), matches);
                 matches.removeIf(a -> a.score() < floor(0));
-                for (AlertCandidate a : JdbcAlertSink.onePerCertificateAndBrand(matches)) {
+                for (AlertCandidate a : JdbcAlertSink.onePerDomain(matches)) {
                   int step = highestStep(a.score());
                   rows.incrementAndGet(step);
                   best.merge(a.registrable(), step, Math::max);

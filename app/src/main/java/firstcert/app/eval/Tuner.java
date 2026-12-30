@@ -471,7 +471,7 @@ public final class Tuner {
       if (matches.isEmpty()) {
         return;
       }
-      for (AlertCandidate a : JdbcAlertSink.onePerCertificateAndBrand(matches)) {
+      for (AlertCandidate a : JdbcAlertSink.onePerDomain(matches)) {
         count(byType.get(log), a.requireMatch().type());
         switch (detail) {
           case NONE, CLASSES -> {}

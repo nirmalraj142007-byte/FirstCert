@@ -24,7 +24,8 @@ public final class UnitRunner {
    * Processes the unit from its {@code doneUpto} on and marks it as done.
    *
    * @return totals of this run, without what was done before; alerts count every match, of which
-   *     the database keeps the best one per certificate and brand if it reaches the score floor
+   *     the database keeps the best one per certificate, brand and domain if it reaches the score
+   *     floor
    * @throws PipelineException if the run failed; the unit keeps the progress it has made
    */
   public RunStats run(TileSource src, LogInfo log, WorkUnit unit) {

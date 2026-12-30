@@ -46,7 +46,7 @@ public final class JdbcAlertSink implements AlertSink {
   /** 9999-12-31T23:59:59.999Z. */
   private static final long MAX_MILLIS = 253_402_300_799_999L;
 
-  /** Which alert of a certificate and brand is kept; must not depend on thread timing. */
+  /** Which alert of a certificate, brand and domain is kept; must not depend on thread timing. */
   private static final Comparator<AlertCandidate> PREFERENCE =
       Comparator.comparingDouble(AlertCandidate::score)
           .reversed()
@@ -135,28 +135,28 @@ public final class JdbcAlertSink implements AlertSink {
           throw new FencedCommitException(unit, oldDoneUpto);
         }
       }
-      insertAlerts(
-          c,
-          onePerCertificateAndBrand(alerts.stream().filter(a -> a.score() >= scoreFloor).toList()));
+      insertAlerts(c, onePerDomain(alerts.stream().filter(a -> a.score() >= scoreFloor).toList()));
       insertRejected(c, rejected);
       return true;
     });
   }
 
-  private record CertificateAndBrand(ByteBuffer leafHash, int brandId) {}
+  /** As the key of the table, within one job and detector. */
+  private record Key(ByteBuffer leafHash, int brandId, String registrable) {}
 
   /**
-   * One certificate can match a brand in several names and ways. Keeps the highest score, then
-   * EXACT over TYPO over APPROX, then the smallest distance, the lowest label index, the lowest
-   * start and the first name in alphabetical order. Alerts without a brand count as one brand.
+   * One alert per certificate, brand and registrable domain, which can match in several names and
+   * ways. Keeps the highest score, then EXACT over TYPO over APPROX, then the smallest distance,
+   * the lowest label index, the lowest start and the first name in alphabetical order. Alerts
+   * without a brand count as one brand.
    */
-  public static Collection<AlertCandidate> onePerCertificateAndBrand(List<AlertCandidate> alerts) {
-    Map<CertificateAndBrand, AlertCandidate> kept = new LinkedHashMap<>();
+  public static Collection<AlertCandidate> onePerDomain(List<AlertCandidate> alerts) {
+    Map<Key, AlertCandidate> kept = new LinkedHashMap<>();
     alerts.stream()
         .sorted(PREFERENCE)
         .forEach(a ->
             kept.putIfAbsent(
-                new CertificateAndBrand(ByteBuffer.wrap(a.leafHash()), a.brandId()), a));
+                new Key(ByteBuffer.wrap(a.leafHash()), a.brandId(), a.registrable()), a));
     return kept.values();
   }
 

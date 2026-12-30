@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import org.flywaydb.core.Flyway;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** One real PostgreSQL 17 for all integration tests; every test uses jobs of its own. */
@@ -52,6 +53,16 @@ public final class TestDb {
   private static Db open() {
     Db.open(CONFIG, true).close();
     return Db.open(CONFIG, true); // migrating twice must be harmless
+  }
+
+  /** Migrates a schema of its own up to a version, for tests of what a migration does to data. */
+  public static void migrate(String schema, String version) {
+    Flyway.configure()
+        .dataSource(CONFIG.dbUrl(), CONFIG.dbUser(), CONFIG.dbPassword())
+        .schemas(schema)
+        .target(version)
+        .load()
+        .migrate();
   }
 
   public static long newJob() {

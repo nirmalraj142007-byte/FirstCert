@@ -284,8 +284,8 @@ class DatasetTest {
   }
 
   @Test
-  void oneCertificateStoresOneDomainOfABrand() throws IOException {
-    // Both logins match the same brands, so the certificate stores the better one only.
+  void oneCertificateStoresEveryDomainOfABrand() throws IOException {
+    // Both domains of the first certificate match the same brands.
     Slice slice =
         slice(
             List.of(
@@ -300,13 +300,11 @@ class DatasetTest {
             .map(l -> l.split("\t", -1))
             .collect(Collectors.toMap(f -> f[0], f -> f));
     assertEquals(domains, found.size());
-    for (String kept : List.of("paypal-login.com", "paypal-login.org")) {
+    for (String kept : List.of("paypal-login.com", "paypalx.net", "paypal-login.org")) {
       String[] f = Objects.requireNonNull(found.get(kept));
+      assertTrue(Double.parseDouble(f[1]) >= PipelineFixtures.SCORER.scoreFloor());
       assertEquals(f[1], f[2], kept);
     }
-    String[] lost = Objects.requireNonNull(found.get("paypalx.net"));
-    assertTrue(Double.parseDouble(lost[1]) >= PipelineFixtures.SCORER.scoreFloor());
-    assertEquals("", lost[2]);
   }
 
   @Test

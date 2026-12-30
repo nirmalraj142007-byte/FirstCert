@@ -1,6 +1,6 @@
 # State
 
-Current phase: 11, ready for `make freeze`, which only the owner runs. Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it. After the freeze, phase 12 starts with the first open issue below.
+Current phase: 12. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-30 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -26,6 +26,7 @@ Current phase: 11, ready for `make freeze`, which only the owner runs. Scorer v3
 - 11, amendment 3: scorer v2, a logistic regression over features of the name. `firstcert.core.score` (`NameScorer`, `WeightScorer`, `WeightConfig`, `FeatureExtractor`, `MatchFeatures`, `NameWords`), `config/scorer-v2.json`, `stopwords-v3.txt`, `service-labels.txt`; CLI `dataset`; `scripts/train_scorer.py`, `phished_brands.py`, `compare_detectors.py`; `ScorerBench`; command line of the phishing_catcher port. Second slice 2026-12-26 00:00-06:00 UTC in `build/tuning/slice-20261226` (8,507,959 entries, 492 MB). Training run 20261228T160746Z-ae7d34, floor 3.65 (49,316 rows a day). The one test, run 20261228T162904Z-8c7a15: V1 catches 23 of 2,036 test domains, v2 473, phishing_catcher 1, pc_top500 (provisional) 7, dnstwist 1; v2 is the default scorer (R24, R26).
 - 11, amendment 4: scorer v3, a linear model over hashed pieces of a name; it scores names without a brand too. `firstcert.core.score` (`PieceFeatures`, `PieceWeights`, `PieceConfig`, `PieceScorer`, `ScoredMatch`); alerts without a brand (`brand_id` -1, `AlertCandidate.NO_BRAND`; the page shows "no brand"); `scripts/openphish_history.py`, `scorer_v3.py`, `rehearse.py`; `dataset listing-table|domains|pieces`. Rehearsal run 20261229T000644Z-48ed1a: 45 test domains; in the first 125 places v3 catches 2, V1, v2 and the baselines 0. Not chosen, because of the stop rule: there is no `config/scorer-v3.json` (R24, R26).
 - 11, amendment 5: scorer v3 is the default (`config/scorer-v3.json`, `.weights`), training run 20261229T102924Z-5462d3, floor 2.80 by rule 4. Volume run 20261229T103233Z-4a6b11: 2,180 and 1,104 own domains a day above the floor; the second is below the wanted 2,000 and accepted by the owner as an exception. Safety rule for quiet replay days in docs/eval_rules.md. `dataset stored-domains`, `scripts/volume_check.py`, `stored_domains.py`, `rehearsal_tables.py`. The poller saves new domains of hagezi/nrd once a day as hashes in the private repository, from 2026-12-29 on, for a later version only (docs/feeds.md). The alerts page was looked at in headless Edge: 49 live alerts of 2 minutes, 27 without a brand, wide and narrow window, the fixture day, an empty day (R21, R24, R26).
+- 12, first commit: migration V5, one alert per certificate, brand and registrable domain (before: per certificate and brand, which hid other suspicious domains of the same certificate). One-off counts at the floor of 2.80, not results: 0 of 3,923 and 0 of 2,683 domains of the two December slices have no stored alert (before: 30 and 14); 47,828 rows a day (before: 47,520), and rule 4 still gives 2.80 (R7).
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -82,7 +83,7 @@ Current phase: 11, ready for `make freeze`, which only the owner runs. Scorer v3
 | 8 | 2026-12-25 / 2026-12-26 | 2.0 | ~1.3 (est.) | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | pass |
 | 9 | 2026-12-27 / 2026-12-28 | 2.0 | ~0.8 (est.) | 9: typo matching with symmetric deletes | pass |
 | 10 | 2026-12-28 | 2.0 | ~0.4 (est.) | 10: approximate containment, tiers, scoring | pass |
-| 11 | 2026-12-28 / 2026-12-29 | 2.0 | ~6.0 (est.) | 11: tuning, evaluation rules, freeze | checks pass; freeze open (owner) |
+| 11 | 2026-12-28 / 2026-12-29 | 2.0 | ~6.0 (est.) | 11: tuning, evaluation rules, freeze | pass, frozen on 2026-12-30 |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -93,21 +94,13 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 | 2026-12-25 | 15:12 UTC | 15:14 UTC | t4g.small (stopped) | PASS |
 
 ## Open issues
-- **Fix at the start of phase 12: some domains have no stored alert.** `alerts` keeps one row per certificate and brand (`JdbcAlertSink.onePerCertificateAndBrand` and the key of the table), and "no brand" counts as one brand. A certificate with several suspicious domains stores only the best one, so the others can never be caught in the evaluation. Counted on the December slices (run 20261229T111142Z-7e8442), lost of the first places:
-
-  | slice | own domains, first 125 | own domains, first 500 | with hosting, first 500 | with hosting, first 2,000 | all above the floor |
-  |---|---|---|---|---|---|
-  | 2026-12-10 | 0 | 6 | 0 | 12 | 30 of 3,923 |
-  | 2026-12-26 | 1 | 5 of 276 | 3 | 12 | 14 of 2,683 |
-
-  A slice has 6 hours, so 125 and 500 places stand for 500 and 2,000 a day. To do: keep one row per certificate, brand and registrable domain (a new migration for the key, the sink, `FloorRule`), before any replay of January. It is code in `app`, which the freeze does not cover. `FloorRule` counted rows with the old rule; a few more rows than 47,520 a day are to be expected.
 - **What the rehearsal of scorer v3 shows** (run 20261229T000644Z-48ed1a). Hosting sites, almost all on pages.dev, fill its first places. What the rehearsal shows and does not show:
   1. 45 test domains are few: 2 against 0 in the first 125 places proves little; 12 against 0 in the first 500 a little more. In the slice of 26 December only 5 could be tested, because the feeds had only two days to list them.
   2. Most of the first places are names that look machine-made, in a few patterns (`sp19ct-...-biz-...`, `...-gld-...`, `ledger-live-...`). 36 of the 250 first places are listed by a feed at some time; whether the others are phishing is not known.
   3. The brand features add almost nothing (12 against 11 in the first 500 places). Without the hosting sites v3 would catch 6 of 35 own domains in the first 125.
   4. v2 catches none of the 45 even in the first 1,250 places. Its 473 of 2,036 in amendment 3 were host names from the feeds, not certificates.
 - **What phases 22 to 24 must change for amendment 4** (docs/eval_rules.md; the split over the phases is a proposal, compare it with the plan):
-  1. 22, V5 migration: listings need the first OpenPhish commit and the commit before it (worst case), imported with `scripts/openphish_history.py` from the public repository, not from our polls; a flag for hosting (`Normalizer.isPrivateSuffix`) on evaluation domains; tables for the drawn 3,000 and for the labels of the quality check. Anything that joins `alerts` with `brands` needs a LEFT JOIN: `brand_id` -1 has no row there, and `match_type` and the span are NULL.
+  1. 22, V6 migration: listings need the first OpenPhish commit and the commit before it (worst case), imported with `scripts/openphish_history.py` from the public repository, not from our polls; a flag for hosting (`Normalizer.isPrivateSuffix`) on evaluation domains; tables for the drawn 3,000 and for the labels of the quality check. Anything that joins `alerts` with `brands` needs a LEFT JOIN: `brand_id` -1 has no row there, and `match_type` and the span are NULL.
   2. 23, evaluation set and certificate lookups: count the domains that meet rules 1 and 2, then draw at most 3,000 of the main group and 1,000 of CERT Polska (`random.Random(20270103).sample(sorted(domains), limit)`) before any lookup at crt.sh; store the count before the draw.
   3. 24, results: own domains and hosting beside every headline number and for every detector; coverage c from the drawn domains; the two measures of amendment 5 (K = 2,000 with hosting as the main number, K = 500 with own domains only for FirstCert beside it, the alert count at every percentage, the rule for quiet replay days, the note that the main number was changed after the rehearsal, the ratio to the best other detector with its interval); the quality check of the first 2,000 and the first 500 (share listed by 15 January 23:59, 50 names of each detector shuffled for the owner to label without the detector). Save the first 2,000 of each replay day, and the first 500 own domains, with the name that gave the place. Safe Browsing must be asked by 15 January, so the replays of 1 to 3 January have to be ranked before that.
 - **Known limits of scorer v2, no longer the default (test run 20261228T162904Z-8c7a15; no second try on that slice):**
@@ -121,7 +114,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - Scorer V1 (amendment 2, run 20261228T122032Z-e73ce2) found 0 of 53 dev-slice positives with every rank weight; it is kept for comparison.
 - The feed collector's scheduled runs all succeed, but GitHub starts only about 5 a day instead of 96: from 2026-12-25 21:07 to 2026-12-27 23:52 11 scheduled runs, 213 missed slots, gaps of up to 7 hours. Owner decision of 2026-12-28: leave it. PhishStats, phishunt and PhishTank carry their own listing times, so rare polls do not make those less exact; an entry of phishunt or PhishTank that comes and goes between two polls is missed. Only OpenPhish has no times (docs/feeds.md).
 - The evaluation rules are docs/eval_rules.md: OpenPhish times from its public commits (amendment 4), ranking by distinct registrable domain, CERT Polska as its own group.
-- The evaluation migration of phase 22 is V5: V3 holds the scores and V4 the leases.
+- The evaluation migration of phase 22 is V6: V3 holds the scores, V4 the leases, V5 the key of the alerts.
 - The phase that makes the top-500 phished-brand list needs PhishStats titles from 14 to 31 December 2026, which the poller does not store: ask the API with `_where=(date,gt,...)` and the key.
 - The secret `SAFEBROWSING_KEY` works (`key_ok` in every run of the poller, last seen 2026-12-29). Check that the first run after 2027-01-01 says `ok`.
 - Recount new registrable domains on 2026-12-31 from live polls: the evaluation needs at least 300 in 1-15 January. The backfill of 25 December suggests about 30 a day (about 450), before any filter of the evaluation-set rule.

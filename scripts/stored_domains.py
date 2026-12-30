@@ -5,7 +5,8 @@
         --scorer config/scorer-v3.json --slice 20261210=build/tuning/slice \\
         --slice 20261226=build/tuning/slice-20261226
 
-The database keeps one alert per certificate and brand, and "no brand" counts as a brand. --data has
+Since migration V5 the database keeps one alert per certificate, brand and registrable domain, so none
+may be lost; the run of 2026-12-29 is from before, with one per certificate and brand. --data has
 domains-<slice>.tsv, as for scripts/scorer_v3.py. Prints and writes totals only.
 """
 
