@@ -135,3 +135,10 @@ scheduled_at,polled_at,source,status,rows_feed,rows_new,backfill,resolution_s
 2026-12-30T10:22:00Z,2026-12-30T10:36:55Z,certpl,ok,129491,81,false,300
 2026-12-30T10:22:00Z,2026-12-30T10:36:55Z,nrd,skipped_interval,,0,false,86400
 2026-12-30T10:22:00Z,2026-12-30T10:36:55Z,safebrowsing,key_ok,1,,false,
+2026-12-30T17:52:00Z,2026-12-30T18:04:53Z,phishstats,ok,200,37,false,5400
+2026-12-30T17:52:00Z,2026-12-30T18:04:53Z,phishunt,ok,758,24,false,3600
+2026-12-30T17:52:00Z,2026-12-30T18:04:53Z,openphish,ok,300,300,false,43200
+2026-12-30T17:52:00Z,2026-12-30T18:04:53Z,phishtank,ok,39910,43,false,3600
+2026-12-30T17:52:00Z,2026-12-30T18:04:53Z,certpl,ok,129420,165,false,300
+2026-12-30T17:52:00Z,2026-12-30T18:04:53Z,nrd,skipped_interval,,0,false,86400
+2026-12-30T17:52:00Z,2026-12-30T18:04:53Z,safebrowsing,key_ok,1,,false,
