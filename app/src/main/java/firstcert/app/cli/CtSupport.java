@@ -1,5 +1,6 @@
 package firstcert.app.cli;
 
+import firstcert.app.config.Config;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
@@ -23,6 +24,8 @@ import java.util.List;
 final class CtSupport {
   static final String DEFAULT_LOG_LIST = "data/ct/log_list.json";
   static final String DEFAULT_AT = "2027-03-19";
+
+  private static final int MAX_REQUESTS = 8;
 
   private CtSupport() {}
 
@@ -67,18 +70,37 @@ final class CtSupport {
   }
 
   static EntryRange range(TileClient client, TileSource source, LogInfo log, Args a) {
+    return range(client.fetchCheckpoint(log).treeSize(), source, log, a);
+  }
+
+  /** The entries from {@code --from} to {@code --to} in a log of this size. */
+  static EntryRange range(long treeSize, TileSource source, LogInfo log, Args a) {
     Instant from = time(a, "from");
     Instant to = time(a, "to");
     if (!from.isBefore(to)) {
       throw new Args.UsageException("--from must be before --to");
     }
-    TileSearch search = new TileSearch(source, log, client.fetchCheckpoint(log).treeSize());
+    TileSearch search = new TileSearch(source, log, treeSize);
     return new EntryRange(search.firstAtOrAfter(from), search.firstAtOrAfter(to));
+  }
+
+  /** {@code --threads}, the requests to a log at the same time: at most {@value #MAX_REQUESTS}. */
+  static int requests(Args a) {
+    int threads = a.integer("threads", Config.fromEnv(System.getenv()).maxFetchPerLog());
+    if (threads < 1 || threads > MAX_REQUESTS) {
+      throw new Args.UsageException("--threads must be 1 to " + MAX_REQUESTS);
+    }
+    return threads;
   }
 
   /** Tiles over HTTP; a busy or unreachable log is asked again for about half an hour. */
   static TileSource patientSource(TileClient client) {
-    return new RetryingTileSource(new HttpTileSource(client), 35);
+    return patient(new HttpTileSource(client));
+  }
+
+  /** {@link #patientSource} for another source. */
+  static TileSource patient(TileSource source) {
+    return new RetryingTileSource(source, 35);
   }
 
   static TileClient tileClient() {

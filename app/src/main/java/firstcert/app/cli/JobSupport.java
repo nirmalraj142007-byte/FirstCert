@@ -21,6 +21,7 @@ import firstcert.ct.TileSource;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.DigestInputStream;
@@ -61,10 +62,18 @@ final class JobSupport {
     return NameScorer.load(Path.of(a.get("scorer", DEFAULT_SCORER)), watchlist);
   }
 
-  /** The log itself ({@code http}) or saved tiles ({@code fixtures}). */
+  /**
+   * The log itself ({@code http}), or the copy of it at {@code FC_LOG_BASE_URL} if that is set, or
+   * saved tiles ({@code fixtures}).
+   */
   static TileSource tileSource(Args a, String name) {
     return switch (name) {
-      case "http" -> new HttpTileSource(CtSupport.tileClient());
+      case "http" -> {
+        URI base = Config.fromEnv(System.getenv()).logBaseUrl();
+        yield base == null
+            ? new HttpTileSource(CtSupport.tileClient())
+            : HttpTileSource.at(CtSupport.tileClient(), base);
+      }
       case "fixtures" -> new FileTileSource(Path.of(a.get("fixtures-dir", FIXTURES_DIR)));
       default -> throw new Args.UsageException("--source must be fixtures or http, got " + name);
     };

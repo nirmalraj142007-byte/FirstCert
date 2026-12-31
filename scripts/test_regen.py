@@ -71,6 +71,21 @@ class ResultsCheckTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, name):
                 self.check()
 
+    def test_every_raw_file_needs_its_origin(self):
+        good = {"run_id": RUN_ID, "env": "local", "git_sha": "0" * 40, "digest": "ab"}
+        path = self.results / "raw" / "failure" / f"node_kill_local_{RUN_ID}.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(good))
+        self.assertEqual("no results yet", self.check())
+        for wrong in ({"env": "laptop"}, {"git_sha": "0" * 40 + "-dirty"}, {"run_id": "other"}):
+            path.write_text(json.dumps(good | wrong))
+            with self.assertRaisesRegex(SystemExit, next(iter(wrong))):
+                self.check()
+        for missing in ("env", "git_sha", "run_id"):
+            path.write_text(json.dumps({k: v for k, v in good.items() if k != missing}))
+            with self.assertRaisesRegex(SystemExit, missing):
+                self.check()
+
     def test_fails_on_an_env_file_without_its_raw_output(self):
         self.add_raw()
         (self.raw / f"{RUN_ID}.json").unlink()

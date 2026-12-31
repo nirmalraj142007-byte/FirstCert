@@ -87,7 +87,7 @@ public final class LeafDecoder {
    *
    * @throws TileEntryCountException if the tile holds another number of entries
    */
-  static DecodedTile decodeTile(byte[] tile, String log, long tileIndex, int width) {
+  public static DecodedTile decodeTile(byte[] tile, String log, long tileIndex, int width) {
     DecodedTile d = decode(tile, tileIndex * TileClient.FULL_WIDTH, width);
     long actual = d.entries().size() + d.rejected().stream().mapToLong(Rejected::count).sum();
     if (actual != width) {

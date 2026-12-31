@@ -9,12 +9,14 @@ import firstcert.ct.CertNames;
 import firstcert.ct.LeafDecoder;
 import firstcert.ct.LogEntry;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Combinators;
@@ -29,6 +31,7 @@ class NormalizerProperties {
   // Test working directory is the core module.
   private static final Path TILES = Path.of("../ct/src/test/resources/tiles");
   private static final Path SLICE = Path.of("../fixtures/slice");
+  private static final int SLICE_TILES = 20;
 
   private final Normalizer normalizer = new Normalizer();
 
@@ -152,35 +155,40 @@ class NormalizerProperties {
   }
 
   private static List<String> fixtureNames() throws IOException {
-    List<Path> tiles;
-    try (Stream<Path> s = Files.walk(TILES)) {
-      tiles =
-          s.filter(Files::isRegularFile)
-              .filter(p -> p.toString().contains("/tile/data/"))
-              .sorted()
-              .toList();
-    }
     List<String> names = new ArrayList<>();
-    for (Path tile : tiles) {
-      for (LogEntry e : LeafDecoder.decode(Files.readAllBytes(tile), 0).entries()) {
-        CertNames c = CertNames.extract(e);
-        names.addAll(c.dnsNames());
-        c.commonName().ifPresent(names::add);
-      }
+    for (Path tile : dataTiles(TILES)) {
+      addNames(Files.readAllBytes(tile), names);
     }
     return names;
   }
 
-  /** fixtures/slice does not exist yet; if it appears, each line of each file is one name. */
+  private static List<Path> dataTiles(Path dir) throws IOException {
+    try (Stream<Path> s = Files.walk(dir)) {
+      return s.filter(p -> p.toString().contains("/tile/data/"))
+          .filter(p -> !p.toString().endsWith(".tmp"))
+          .filter(Files::isRegularFile)
+          .sorted()
+          .toList();
+    }
+  }
+
+  private static void addNames(byte[] tile, List<String> names) {
+    for (LogEntry e : LeafDecoder.decode(tile, 0).entries()) {
+      CertNames c = CertNames.extract(e);
+      names.addAll(c.dnsNames());
+      c.commonName().ifPresent(names::add);
+    }
+  }
+
+  /** The names in some tiles of fixtures/slice, compressed as {@code fixtures fetch} saves them. */
   private static List<String> sliceNames() throws IOException {
     List<String> names = new ArrayList<>();
     if (Files.isDirectory(SLICE)) {
-      List<Path> files;
-      try (Stream<Path> s = Files.walk(SLICE)) {
-        files = s.filter(Files::isRegularFile).sorted().toList();
-      }
-      for (Path f : files) {
-        Files.readAllLines(f).stream().filter(l -> !l.isBlank()).forEach(names::add);
+      List<Path> tiles = dataTiles(SLICE);
+      for (int i = 0; i < tiles.size(); i += Math.ceilDiv(tiles.size(), SLICE_TILES)) {
+        try (InputStream in = new GZIPInputStream(Files.newInputStream(tiles.get(i)))) {
+          addNames(in.readAllBytes(), names);
+        }
       }
     }
     return names;

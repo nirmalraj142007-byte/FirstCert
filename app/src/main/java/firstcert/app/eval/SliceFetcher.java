@@ -79,39 +79,73 @@ public final class SliceFetcher {
   public Result fetch(Path dir, long from, long to) throws IOException {
     Files.createDirectories(dir);
     int files = files(dir, from, to).size();
-    int todo = 0;
-    long entries = 0;
-    long rejected = 0;
+    List<SliceFile.Totals> written =
+        inChunks(
+            log.name(),
+            threads,
+            from,
+            to,
+            (first, end) -> !Files.exists(file(dir, first, end)),
+            (first, end) -> chunk(dir, first, end));
+    return new Result(
+        files,
+        files - written.size(),
+        written.stream().mapToLong(SliceFile.Totals::entries).sum(),
+        written.stream().mapToLong(SliceFile.Totals::rejected).sum());
+  }
+
+  /** Whether tiles {@code from} (inclusive) to {@code to} (exclusive) still have to be fetched. */
+  @FunctionalInterface
+  public interface Missing {
+    boolean test(long from, long to);
+  }
+
+  /** Downloads tiles {@code from} (inclusive) to {@code to} (exclusive), one after the other. */
+  @FunctionalInterface
+  public interface Chunk<T> {
+    T download(long from, long to) throws IOException;
+  }
+
+  /**
+   * Downloads a range in chunks of at most {@value #CHUNK_TILES} tiles, {@code threads} at the same
+   * time. The first failure stops all of them.
+   *
+   * @return the results of the chunks that were missing, in no order
+   */
+  public static <T> List<T> inChunks(
+      String log, int threads, long from, long to, Missing missing, Chunk<T> chunk) {
+    List<T> results = new ArrayList<>();
     ExecutorService pool =
         Executors.newFixedThreadPool(threads, Thread.ofPlatform().name("fc-slice-", 0).factory());
     try {
-      ExecutorCompletionService<SliceFile.Totals> done = new ExecutorCompletionService<>(pool);
+      ExecutorCompletionService<T> done = new ExecutorCompletionService<>(pool);
+      int chunks = 0;
+      int todo = 0;
       for (long t = from; t < to; t += CHUNK_TILES) {
         long first = t;
         long end = Math.min(to, t + CHUNK_TILES);
-        if (!Files.exists(file(dir, first, end))) {
-          done.submit(() -> chunk(dir, first, end));
+        chunks++;
+        if (missing.test(first, end)) {
+          done.submit(() -> chunk.download(first, end));
           todo++;
         }
       }
-      LOG.info("slice of {}: {} files, {} to download", log.name(), files, todo);
+      LOG.info("slice of {}: {} parts, {} to download", log, chunks, todo);
       for (int i = 1; i <= todo; i++) {
-        SliceFile.Totals totals = done.take().get();
-        entries += totals.entries();
-        rejected += totals.rejected();
-        LOG.info("slice of {}: {} of {} files downloaded", log.name(), i, todo);
+        results.add(done.take().get());
+        LOG.info("slice of {}: {} of {} parts downloaded", log, i, todo);
       }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("interrupted", e);
     } catch (ExecutionException e) {
-      throw new IllegalStateException("download of " + log.name() + " stopped", e.getCause());
+      throw new IllegalStateException("download of " + log + " stopped", e.getCause());
     } finally {
       // Waits for the workers, so that none still writes when the caller tries again.
       pool.shutdownNow();
       pool.close();
     }
-    return new Result(files, files - todo, entries, rejected);
+    return results;
   }
 
   private SliceFile.Totals chunk(Path dir, long from, long to) throws IOException {

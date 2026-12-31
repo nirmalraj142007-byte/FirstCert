@@ -1,8 +1,8 @@
 package firstcert.app.cli;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import firstcert.app.config.Config;
+import firstcert.app.results.ResultFiles;
 import firstcert.app.results.RunInfo;
 import firstcert.ct.Checkpoint;
 import firstcert.ct.CtFetchException;
@@ -17,7 +17,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,8 +37,7 @@ import org.slf4j.MDC;
 /** {@code logs candidates}, {@code logs growth} and {@code logs range}. */
 final class LogsCommand {
   private static final Logger LOG = LoggerFactory.getLogger(LogsCommand.class);
-  private static final ObjectMapper JSON =
-      new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+  private static final ObjectMapper JSON = new ObjectMapper();
 
   private LogsCommand() {}
 
@@ -137,7 +135,7 @@ final class LogsCommand {
     RunInfo run = RunInfo.create(Config.fromEnv(System.getenv()));
     Path dir = Path.of(a.get("out", "results/raw/log_growth"));
     Path csv = dir.resolve(run.runId() + ".csv");
-    Path summary = dir.resolve(run.runId() + ".summary.json");
+    String summary = run.runId() + ".summary.json";
     TileClient client = CtSupport.tileClient();
     Map<String, Series> series = new LinkedHashMap<>();
     logs.forEach(l -> series.put(l.name(), new Series(l)));
@@ -146,7 +144,7 @@ final class LogsCommand {
     try {
       Files.createDirectories(dir);
       out.println("csv:     " + csv);
-      out.println("summary: " + summary);
+      out.println("summary: " + dir.resolve(summary));
       out.flush();
       try (BufferedWriter w =
           Files.newBufferedWriter(csv, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW)) {
@@ -159,7 +157,15 @@ final class LogsCommand {
           }
           w.flush();
           writeSummary(
-              summary, run, started, atText, minutes, intervalSeconds, series, round == rounds);
+              dir,
+              summary,
+              run,
+              started,
+              atText,
+              minutes,
+              intervalSeconds,
+              series,
+              round == rounds);
         }
       }
     } catch (IOException e) {
@@ -206,20 +212,17 @@ final class LogsCommand {
   }
 
   private static void writeSummary(
-      Path path,
+      Path dir,
+      String name,
       RunInfo run,
       Instant started,
       String at,
       int minutes,
       int intervalSeconds,
       Map<String, Series> series,
-      boolean finished)
-      throws IOException {
+      boolean finished) {
     Map<String, Object> doc = new LinkedHashMap<>();
     doc.put("kind", "log_growth");
-    doc.put("run_id", run.runId());
-    doc.put("env", run.env());
-    doc.put("git_sha", run.gitSha());
     doc.put("started", started.toString());
     doc.put("updated", Instant.now().toString());
     doc.put("finished", finished);
@@ -249,9 +252,7 @@ final class LogsCommand {
     selection.put("letsencrypt", top(series, true).orElse(null));
     selection.put("other", top(series, false).orElse(null));
     doc.put("selection", selection);
-    Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
-    JSON.writeValue(tmp.toFile(), doc);
-    Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    ResultFiles.write(dir, name, run, JSON.valueToTree(doc));
   }
 
   private static Optional<String> top(Map<String, Series> series, boolean letsEncrypt) {

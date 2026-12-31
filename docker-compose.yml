@@ -14,6 +14,7 @@ services:
       POSTGRES_DB: firstcert
       POSTGRES_USER: ${FC_DB_USER:-firstcert}
       POSTGRES_PASSWORD: ${FC_DB_PASSWORD}
+    mem_limit: 1g
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
@@ -65,5 +66,77 @@ services:
       replay-fixtures:
         condition: service_completed_successfully
 
+  # The services below are for replays by several workers (chaos/), not for make up.
+
+  # The saved logs of fixtures/slice (make fixtures), as the real logs serve them.
+  fixture-log:
+    image: firstcert:local
+    pull_policy: never
+    profiles: [workers]
+    command: ["fixture-server", "--dir", "/fixtures", "--port", "8081"]
+    environment:
+      JAVA_OPTS: -Xmx128m
+    mem_limit: 384m
+    volumes:
+      - type: bind
+        source: ./fixtures/slice
+        target: /fixtures
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+    restart: "no"
+    stop_grace_period: 30s
+
+  # Builds the index file that all workers share, once and before they start.
+  index:
+    image: firstcert:local
+    pull_policy: never
+    profiles: [workers]
+    command: ["index", "build", "--watchlist", "data/watchlist/watchlist-v1.json", "--out", "index", "--if-missing"]
+    environment:
+      JAVA_OPTS: -XX:MaxRAMPercentage=60
+    mem_limit: 1g
+    volumes:
+      - index:/opt/firstcert/index
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  # One of several: docker compose --profile workers up -d --scale worker=3, with FC_JOB.
+  worker:
+    image: firstcert:local
+    pull_policy: never
+    profiles: [workers]
+    command: ["worker", "--job", "${FC_JOB:-}", "--index", "index/watchlist-v1.fcix"]
+    environment:
+      <<: *app-env
+      FC_LOG_BASE_URL: http://fixture-log:8081/
+      # Four units need up to 592 MiB; the rest of the 1,024 is for threads, buffers and code.
+      JAVA_OPTS: -Xmx640m
+    cpus: 2
+    mem_limit: 1g
+    volumes:
+      - index:/opt/firstcert/index:ro
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fixture-log:
+        condition: service_healthy
+      index:
+        condition: service_completed_successfully
+    restart: "no"
+    stop_grace_period: 30s
+
 volumes:
   pgdata:
+  # Private: the index file holds secret keys.
+  index:

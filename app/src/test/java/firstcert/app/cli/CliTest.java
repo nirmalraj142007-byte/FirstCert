@@ -1,11 +1,14 @@
 package firstcert.app.cli;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import firstcert.app.config.Config;
 import firstcert.app.eval.SliceEntry;
 import firstcert.app.eval.SliceFetcher;
 import firstcert.app.eval.SliceFile;
@@ -13,12 +16,14 @@ import firstcert.core.score.ScorerConfig;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -66,6 +71,35 @@ class CliTest {
         }) {
       assertThrows(Args.UsageException.class, () -> jobRanges(bad), String.join(" ", bad));
     }
+  }
+
+  @Test
+  void theBaseUrlOfTheLogsMustEndWithASlash() {
+    assertNull(Config.fromEnv(Map.of()).logBaseUrl());
+    assertNull(Config.fromEnv(Map.of("FC_LOG_BASE_URL", "")).logBaseUrl());
+    String url = "http://fixture-log:8081/";
+    assertEquals(URI.create(url), Config.fromEnv(Map.of("FC_LOG_BASE_URL", url)).logBaseUrl());
+    for (String bad : List.of("http://fixture-log:8081", "fixture-log:8081/", "file:///x/")) {
+      assertThrows(
+          IllegalArgumentException.class, () -> Config.fromEnv(Map.of("FC_LOG_BASE_URL", bad)));
+    }
+  }
+
+  @Test
+  void anIndexThatIsThereIsKept(@TempDir Path dir) throws IOException {
+    List<String> args =
+        List.of(
+            "build",
+            "--watchlist",
+            "../data/watchlist/watchlist-v0.json",
+            "--out",
+            dir.toString(),
+            "--if-missing");
+    run(out -> IndexCommand.run(args, out));
+    // A new build has new secret keys, so other bytes.
+    byte[] built = Files.readAllBytes(dir.resolve("watchlist-v0.fcix"));
+    run(out -> IndexCommand.run(args, out));
+    assertArrayEquals(built, Files.readAllBytes(dir.resolve("watchlist-v0.fcix")));
   }
 
   private static List<JobCommand.TileRange> jobRanges(String... args) {

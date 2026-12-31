@@ -12,6 +12,7 @@ import firstcert.app.eval.Tuner.Slice;
 import firstcert.app.eval.Tuner.Variant;
 import firstcert.app.eval.VariantChoice;
 import firstcert.app.pipeline.AlertCandidate;
+import firstcert.app.results.ResultFiles;
 import firstcert.app.results.RunInfo;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.MatchClass;
@@ -100,17 +101,20 @@ final class TuneCommand {
       if (a.flag("write-config")) {
         writeConfig(scorer, chosen, o.suppressed(), variant);
       }
-      Path results = Path.of(a.get("out", "results/raw/tuning")).resolve(run.runId() + ".json");
-      Files.createDirectories(results.getParent());
       Map<String, Object> doc =
-          document(o, run, slices, index, chosen, ScorerConfig.load(scorer).sha256());
+          document(o, slices, index, chosen, ScorerConfig.load(scorer).sha256());
       if (positives != null) {
         doc.put("positives", positives.counts());
         doc.put("positives_in_first_" + VariantChoice.DOMAINS + "_domains", hits);
         doc.put("feeds_public_commit", RunInfo.headOf(Path.of(a.required("feeds-public"))));
         doc.put("feeds_private_commit", RunInfo.headOf(Path.of(a.required("feeds-private"))));
       }
-      JSON.writeValue(results.toFile(), doc);
+      Path results =
+          ResultFiles.write(
+              Path.of(a.get("out", "results/raw/tuning")),
+              run.runId() + ".json",
+              run,
+              JSON.valueToTree(doc));
       out.println("results\t" + results);
     } catch (IOException e) {
       throw new UncheckedIOException("tuning failed", e);
@@ -234,17 +238,9 @@ final class TuneCommand {
   }
 
   private static Map<String, Object> document(
-      Outcome o,
-      RunInfo run,
-      List<Slice> slices,
-      BrandIndex index,
-      RankWeight chosen,
-      String scorerSha) {
+      Outcome o, List<Slice> slices, BrandIndex index, RankWeight chosen, String scorerSha) {
     Map<String, Object> doc = new LinkedHashMap<>();
     doc.put("kind", "tuning");
-    doc.put("run_id", run.runId());
-    doc.put("env", run.env());
-    doc.put("git_sha", run.gitSha());
     doc.put("from", Instant.ofEpochMilli(slices.getFirst().fromMillis()).toString());
     doc.put("to", Instant.ofEpochMilli(slices.getFirst().toMillis()).toString());
     doc.put("watchlist_sha256", HexFormat.of().formatHex(index.watchlist().sha256()));

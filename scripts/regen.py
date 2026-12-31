@@ -2,13 +2,15 @@
 """Regenerates every summary and chart from the raw outputs under results/raw.
 
     python3 scripts/regen.py             writes results/jmh_summary.csv, results/charts/scaling.svg
-    python3 scripts/regen.py --check     writes to a temporary directory and compares
+    python3 scripts/regen.py --check     writes to a temporary directory and compares, and
+                                         looks for env, git_sha and run_id in every raw file
 
 The same raw files give the same bytes. Needs scripts/requirements.txt (`make results` installs it).
 """
 
 import csv
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -123,7 +125,26 @@ def regenerate(out: Path) -> None:
     write_chart(rows, out / CHART)
 
 
+def check_provenance() -> None:
+    """Every JSON file under results/raw says which run, environment and commit it is from."""
+    for path in sorted(RAW.rglob("*.json")):
+        # What JMH writes has a file of its own for these, which jmh_rows reads.
+        if path.parent == RAW / "jmh" and not path.name.endswith(".env.json"):
+            continue
+        name = path.relative_to(RAW)
+        doc = json.loads(path.read_text())
+        if not isinstance(doc, dict):
+            raise SystemExit(f"{name}: not a JSON object")
+        if doc.get("env") not in ("aws", "local"):
+            raise SystemExit(f"{name}: env is {doc.get('env')}")
+        if not re.fullmatch(r"[0-9a-f]{40}", str(doc.get("git_sha"))):
+            raise SystemExit(f"{name}: git_sha is {doc.get('git_sha')}, not a clean commit")
+        if not doc.get("run_id") or doc["run_id"] not in path.name:
+            raise SystemExit(f"{name}: run_id is {doc.get('run_id')}")
+
+
 def check() -> None:
+    check_provenance()
     raw = RAW / "jmh"
     if not raw.is_dir() or not any(raw.iterdir()):
         print("no results yet")

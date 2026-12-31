@@ -38,9 +38,6 @@ final class SliceCommand {
   /** Tuning never sees the evaluation window. */
   private static final Instant WINDOW_START = Instant.parse("2027-01-01T00:00:00Z");
 
-  /** Requests at the same time to one log, at most. */
-  private static final int MAX_THREADS = 8;
-
   private SliceCommand() {}
 
   static void run(List<String> args, PrintStream out) {
@@ -52,10 +49,7 @@ final class SliceCommand {
     if (CtSupport.time(a, "to").isAfter(WINDOW_START)) {
       throw new Args.UsageException("--to is inside the evaluation window, from " + WINDOW_START);
     }
-    int threads = a.integer("threads", Config.fromEnv(System.getenv()).maxFetchPerLog());
-    if (threads < 1 || threads > MAX_THREADS) {
-      throw new Args.UsageException("--threads must be 1 to " + MAX_THREADS);
-    }
+    int threads = CtSupport.requests(a);
     List<LogInfo> all = CtSupport.loadLogList(a.get("log-list", CtSupport.DEFAULT_LOG_LIST));
     List<LogInfo> logs = new ArrayList<>();
     for (String name : a.required("log").split(",", -1)) {

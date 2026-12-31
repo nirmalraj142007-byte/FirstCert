@@ -7,3 +7,5 @@ web/dist
 .env
 **/*.fcix
 .venv
+fixtures/slice
+chaos

@@ -38,6 +38,12 @@ public final class LogList {
       return d.substring(space + 1).toLowerCase(Locale.ROOT);
     }
 
+    /** The same log, read from another server that has the same files. */
+    public LogInfo readFrom(URI prefix) {
+      return new LogInfo(
+          operator, description, logId, publicKeyDer, prefix, temporalStart, temporalEnd, state);
+    }
+
     /** True when {@code at} lies in [temporalStart, temporalEnd). */
     public boolean covers(Instant at) {
       return !at.isBefore(temporalStart) && at.isBefore(temporalEnd);

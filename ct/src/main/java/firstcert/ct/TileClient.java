@@ -31,6 +31,9 @@ public final class TileClient {
   /** Bodies larger than this are rejected, compressed or not (R10). */
   public static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
 
+  /** The path of the checkpoint below the monitoring prefix. */
+  public static final String CHECKPOINT = "checkpoint";
+
   /** Entries in a full tile. */
   public static final int FULL_WIDTH = 256;
 
@@ -58,10 +61,29 @@ public final class TileClient {
     return "firstcert/" + version + " (+https://github.com/nirmalraj142007-byte/firstcert)";
   }
 
+  /**
+   * A response body.
+   *
+   * @param raw as it came over the network
+   * @param gzip whether {@code raw} is compressed (Content-Encoding)
+   * @param content uncompressed; the same array as {@code raw} if that is not compressed
+   */
+  @SuppressWarnings("ArrayRecordComponent") // never compared
+  public record Body(byte[] raw, boolean gzip, byte[] content) {}
+
+  /** Fetches {@code <monitoring prefix>/<path>}, for callers that keep what the log sent. */
+  public Body fetch(LogInfo log, String path) {
+    return get(log.monitoringPrefix().resolve(path));
+  }
+
   /** Fetches and parses {@code <monitoring prefix>/checkpoint}. */
   public Checkpoint fetchCheckpoint(LogInfo log) {
-    byte[] body = get(log.monitoringPrefix().resolve("checkpoint"));
-    return Checkpoint.parse(new String(body, StandardCharsets.UTF_8));
+    return parseCheckpoint(fetch(log, CHECKPOINT));
+  }
+
+  /** The checkpoint in a body of {@link #CHECKPOINT}. */
+  public static Checkpoint parseCheckpoint(Body body) {
+    return Checkpoint.parse(new String(body.content(), StandardCharsets.UTF_8));
   }
 
   /**
@@ -69,7 +91,7 @@ public final class TileClient {
    * means a full tile.
    */
   public byte[] fetchDataTile(LogInfo log, long tileIndex, int width) {
-    return get(log.monitoringPrefix().resolve(dataTilePath(tileIndex, width)));
+    return fetch(log, dataTilePath(tileIndex, width)).content();
   }
 
   /** {@code tile/data/<N>[.p/<W>]} for a data tile. */
@@ -79,6 +101,11 @@ public final class TileClient {
     }
     String path = "tile/data/" + encodeIndex(tileIndex);
     return width < FULL_WIDTH ? path + ".p/" + width : path;
+  }
+
+  /** {@code tile/0/<N>}: the leaf hashes of the entries in the full data tile N. */
+  public static String leafHashTilePath(long tileIndex) {
+    return "tile/0/" + encodeIndex(tileIndex);
   }
 
   /**
@@ -97,7 +124,7 @@ public final class TileClient {
     return sb.toString();
   }
 
-  private byte[] get(URI uri) {
+  private Body get(URI uri) {
     HttpRequest request =
         HttpRequest.newBuilder(uri)
             .timeout(timeout)
@@ -136,7 +163,7 @@ public final class TileClient {
     }
   }
 
-  private byte[] readBody(HttpResponse<InputStream> response, InputStream body, URI uri)
+  private Body readBody(HttpResponse<InputStream> response, InputStream body, URI uri)
       throws IOException {
     long declared = response.headers().firstValueAsLong("Content-Length").orElse(-1);
     if (declared > MAX_BODY_BYTES) {
@@ -147,7 +174,7 @@ public final class TileClient {
     String encoding = response.headers().firstValue("Content-Encoding").orElse("identity").trim();
     if (encoding.equalsIgnoreCase("gzip")) {
       try (InputStream gz = new GZIPInputStream(new ByteArrayInputStream(raw))) {
-        return readCapped(gz, uri);
+        return new Body(raw, true, readCapped(gz, uri));
       } catch (ZipException e) {
         throw new CtFetchException(Reason.BAD_BODY, "bad gzip from " + uri, e);
       }
@@ -155,7 +182,7 @@ public final class TileClient {
     if (!encoding.equalsIgnoreCase("identity")) {
       throw new CtFetchException(Reason.BAD_BODY, "unsupported encoding " + encoding);
     }
-    return raw;
+    return new Body(raw, false, raw);
   }
 
   /** Reads at most {@link #MAX_BODY_BYTES}; one byte more means the body is too large. */

@@ -43,6 +43,10 @@ public final class Main {
         case "job" -> JobCommand.run(rest, System.out);
         case "worker" -> WorkerCommand.run(rest);
         case "slice" -> SliceCommand.run(rest, System.out);
+        case "fixtures" -> FixturesCommand.run(rest, System.out);
+        case "fixture-server" -> FixtureLogServer.run(rest);
+        case "digest" -> DigestCli.run(rest, System.out);
+        case "save-result" -> SaveResultCommand.run(rest, System.in, System.out);
         case "tune" -> TuneCommand.run(rest, System.out);
         case "dataset" -> DatasetCommand.run(rest, System.out);
         case "freeze-message" -> FreezeCommand.run(rest, System.out);
@@ -73,12 +77,17 @@ public final class Main {
         logs range --log <name> --from <ISO> --to <ISO, exclusive>
         slice measure --log <a,b> --from <ISO> --to <ISO> [--tiles 20] [--threads 8]
         slice fetch --log <a,b> --from <ISO> --to <ISO> [--out build/tuning/slice] [--threads 8]
+        fixtures fetch --log <name> --from <ISO> --to <ISO> [--out fixtures/slice/<name>] \
+      [--threads 8]
+        fixture-server --dir fixtures/slice [--port 8081]
+        digest --job <id> [--save] [--reference results/raw/reference/<run_id>.json]
+        save-result --kind <kind> [--name <name>] < <JSON object>
         tail --once --log <name>
         tail --follow [--log sycamore2027h1] --minutes <m> --sink jdbc \
       [--index <file.fcix> | --watchlist <json>]
         names --tile <path> --first-index <n>
         watchlist build --tranco-id <ID> [--limit 200000] [--out data/watchlist/watchlist-v1.json]
-        index build --watchlist <json> --out <dir>
+        index build --watchlist <json> --out <dir> [--if-missing]
         match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v1.json]
         replay --source fixtures|http --log <name> --from-tile <a> --to-tile <b, exclusive> \
       [--sink stdout|jdbc [--reuse]] [--threads <n>] [--index <file.fcix> | --watchlist <json>]

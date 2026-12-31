@@ -101,6 +101,7 @@ class ApiServerIT {
             c.dbUser(),
             c.dbPassword(),
             0,
+            null,
             c.workerId(),
             c.leaseSeconds(),
             c.heartbeatSeconds(),

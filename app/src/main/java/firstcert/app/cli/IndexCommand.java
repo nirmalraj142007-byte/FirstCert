@@ -12,7 +12,11 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** {@code index build}: writes the private index file of a watchlist. */
+/**
+ * {@code index build}: writes the private index file of a watchlist. With {@code --if-missing}, a
+ * file of the same watchlist that is there already is kept. Several workers may share one file, but
+ * only one process may build it, before they start.
+ */
 final class IndexCommand {
   private static final Logger LOG = LoggerFactory.getLogger(IndexCommand.class);
 
@@ -22,9 +26,15 @@ final class IndexCommand {
     if (args.isEmpty() || !args.getFirst().equals("build")) {
       throw new Args.UsageException("expected 'index build'");
     }
-    Args a = Args.parse(args.subList(1, args.size()), Set.of());
+    Args a = Args.parse(args.subList(1, args.size()), Set.of("if-missing"));
     Path json = Path.of(a.required("watchlist"));
     Path dir = Path.of(a.required("out"));
+
+    if (a.flag("if-missing")) {
+      ApiCommand.index(json, dir);
+      out.println("file\t" + ApiCommand.indexFile(json, dir));
+      return;
+    }
 
     long t0 = System.nanoTime();
     Watchlist w = Watchlist.load(json);

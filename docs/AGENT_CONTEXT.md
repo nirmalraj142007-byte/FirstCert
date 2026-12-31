@@ -73,6 +73,12 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   that may use `StructuredTaskScope`. Only the thread that opened a scope may fork, join and close; another thread ends it by
   making a task fail. Closing waits for the tasks, so everything that runs in one must obey interrupts. Never write to the
   database from a virtual thread that may be interrupted: that closes the connection.
+- `app/fixtures`: `LogCopier` saves tiles as the log sent them (`fixtures fetch`), `SavedLog` is their layout (`.gz` = came with
+  Content-Encoding gzip), `FixtureServer` serves them and counts requests (`/stats`). `FC_LOG_BASE_URL` makes `--source http` read
+  from such a server. `db/JobResults`: digest, audit and comparison of jobs (`digest`).
+- `chaos/`: `reference_local.sh`, then `kill_local.sh` (`make reference-local`, `make kill-local`; `--trial <tiles>` keeps results out of
+  `results/`). They never delete a job or a volume and remove only containers they started; `lib.sh` has the shared part.
+  Workers in Compose (profile `workers`) read one index file that the service `index` builds before they start.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by
@@ -104,8 +110,8 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
 - Commands that run until they are stopped use `GracefulStop`: exit code 0 after SIGTERM.
 - Config only from environment variables `FC_*` (see `Config`). Secrets never
   in files, commits or logs.
-- Results go to `results/raw/<kind>/<run_id>/`; every result file carries
-  `env` (aws|local), `git_sha` and `run_id`.
+- Results go to `results/raw/<kind>/`; every result file carries `env` (aws|local), `git_sha` and `run_id`.
+  In app only `ResultFiles` writes them, for shell scripts `save-result`; `results-check` refuses files without the three.
 - Docker/GHCR image names are lowercase: `ghcr.io/nirmalraj142007-byte/firstcert`.
 - Brands are matched on `NormalizedName.skeleton`, the Tranco check on the ASCII
   registrable domain. The index hash base, the delete-key SipHash key and the Tranco fingerprint key are random

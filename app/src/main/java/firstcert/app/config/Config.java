@@ -2,12 +2,16 @@ package firstcert.app.config;
 
 import firstcert.app.coord.UnitScope;
 import java.net.InetAddress;
+import java.net.URI;
 import java.net.UnknownHostException;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Process configuration, read only from FC_* environment variables.
  *
+ * @param logBaseUrl where workers and replays read tiles, as {@code <url><log name>/tile/...}; null
+ *     for the logs themselves
  * @param maxUnits units that a worker processes at the same time
  */
 public record Config(
@@ -16,6 +20,7 @@ public record Config(
     String dbUser,
     String dbPassword,
     int httpPort,
+    @Nullable URI logBaseUrl,
     String workerId,
     int leaseSeconds,
     int heartbeatSeconds,
@@ -38,6 +43,7 @@ public record Config(
         str(env, "FC_DB_USER", "firstcert"),
         str(env, "FC_DB_PASSWORD", ""),
         integer(env, "FC_HTTP_PORT", 8080, 1, 65535),
+        baseUrl(str(env, "FC_LOG_BASE_URL", "")),
         str(env, "FC_WORKER_ID", hostname()),
         integer(env, "FC_LEASE_SECONDS", 10, 1, Integer.MAX_VALUE),
         integer(env, "FC_HEARTBEAT_SECONDS", 3, 1, Integer.MAX_VALUE),
@@ -71,6 +77,17 @@ public record Config(
     return parsed;
   }
 
+  private static @Nullable URI baseUrl(String value) {
+    if (value.isEmpty()) {
+      return null;
+    }
+    if (!value.matches("https?://[^/]+/(.*/)?")) {
+      throw new IllegalArgumentException(
+          "FC_LOG_BASE_URL must be an http URL that ends with a slash, got: " + value);
+    }
+    return URI.create(value);
+  }
+
   private static UnitScope.Kind scope(String value) {
     return switch (value) {
       case "structured" -> UnitScope.Kind.STRUCTURED;
@@ -100,6 +117,8 @@ public record Config(
         + ", dbPassword=<redacted>"
         + ", httpPort="
         + httpPort
+        + ", logBaseUrl="
+        + logBaseUrl
         + ", workerId="
         + workerId
         + ", leaseSeconds="

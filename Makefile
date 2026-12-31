@@ -1,4 +1,6 @@
-.PHONY: build test fuzz-short stress ui-check web-dev up down logs fixtures bench bench-quick results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
+SHELL := /bin/bash
+
+.PHONY: chaos-build build test fuzz-short stress ui-check web-dev up down logs fixtures fixtures-pack reference-local kill-local bench bench-quick results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
 
 build:
 	./gradlew build
@@ -34,8 +36,41 @@ down:
 logs:
 	docker compose logs -f
 
+# Two hours of the Let's Encrypt log, as the log sends them: 1.2 GB, about 15 minutes. Goes on after
+# an interruption. fixtures/slice is not in git.
+FIXTURE_LOG := sycamore2027h1
+
 fixtures:
-	@echo "added in a later phase"
+	./gradlew -q :app:installDist
+	app/build/install/firstcert/bin/firstcert fixtures fetch --log $(FIXTURE_LOG) \
+		--from 2026-12-31T10:00:00Z --to 2026-12-31T12:00:00Z --out fixtures/slice/$(FIXTURE_LOG)
+
+# For a release later; one file there may have 2 GB at most. Put together again with
+# cat build/fixtures-slice.tar.zst.* | zstd -d | tar -x -C fixtures
+FIXTURE_PART := 1900M
+
+fixtures-pack:
+	@command -v zstd >/dev/null || { echo "fixtures-pack needs zstd" >&2; exit 1; }
+	@test -f fixtures/slice/$(FIXTURE_LOG)/range.json || { echo "run make fixtures first" >&2; exit 1; }
+	mkdir -p build
+	rm -f build/fixtures-slice.tar.zst.*
+	set -o pipefail; tar -c -C fixtures --exclude='*.tmp' --sort=name slice | zstd -q -T0 \
+		| split -b $(FIXTURE_PART) -d - build/fixtures-slice.tar.zst.
+
+# Replays of the slice in Compose. The image and the host's command line come from the same commit.
+chaos-build: export FC_GIT_SHA = $(shell git rev-parse HEAD)$(shell test -z "$$(git status --porcelain --untracked-files=no)" || echo -dirty)
+
+chaos-build:
+	./gradlew -q :app:installDist
+	docker compose build api
+
+# One worker over the slice; kill-local compares with it.
+reference-local: chaos-build
+	chaos/reference_local.sh
+
+# Three workers over the slice, the second one killed in the middle.
+kill-local: chaos-build
+	chaos/kill_local.sh
 
 bench:
 	@echo "added in a later phase"
