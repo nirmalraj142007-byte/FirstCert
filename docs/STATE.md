@@ -68,7 +68,11 @@ Current phase: 13. The matcher, its configuration, the watchlists and the phishi
 - `java -Xms2g -Xmx2g -jar build/libs/bench-0.1.0-jmh.jar ScorerBench` in `bench/`: time of V1 and v2. One-off on 2026-12-28, not results: 1.6 and 1.9 us per name for the scores, 47 and 48 us with matching. v3 with `-p scorer=../build/scorer-v3/rehearsal-20261226/config/v3.json`, one-off on 2026-12-29 with wide errors: 4.6 us (v2 then 2.3), with matching 61 us (v2 57); its weights file has 620 KB, and a replay of the fixtures needs as much memory as with v2 (453 and 467 MiB)
 - `make freeze`: owner only, once: tags `frozen-v1` and pushes the tag. Keep `build/index/watchlist-v1.fcix` afterwards
 - Index file for the evaluation: `build/index/watchlist-v1.fcix`, SHA-256 `147b177faa1707d2ae9d19b4c51d5fcfc5dfca613ee9336341f7c194f7fff289`, built on 2026-12-28. It holds secret keys: git-ignored (`*.fcix`, `build/`), never to be published, copied to a bucket or put into an image. If it is lost, a rebuild has another hash but must give identical matches (`RebuiltIndexTest`); then note the new hash here and say so in the evaluation.
-- `fixtures bench demo`: placeholders, print "added in a later phase"
+- `bench demo`: placeholders, print "added in a later phase"
+- `make fixtures`: 31 December 2026, 10:00 to 12:00 UTC of sycamore2027h1 into `fixtures/slice` (not in git): 7,366 tiles, 1,885,696 entries, about 1.2 GB, about 20 minutes; run again it goes on where it stopped. `make fixtures-pack`: parts under 2 GB for a release, needs `zstd`
+- `make reference-local`, then `make kill-local` (needs `jq`, a clean commit, ports 5432 free or `make up` running): one worker over the slice, then three with the second one killed; results in `results/raw/reference/` and `results/raw/failure/`. The reference job has to stay in the database. `chaos/kill_local.sh --trial 1600` (after `chaos/reference_local.sh --trial 1600`) takes under a minute and writes only to `build/chaos/`, where the logs of every run are too
+- `./gradlew -q :app:run --args="digest --job <id>"`: hash over the alerts of a job and the audit of its units; `--save`, `--reference <file>`
+- `./gradlew -q :app:run --args="fixture-server --dir fixtures/slice"`: serves the saved logs on port 8081; `FC_LOG_BASE_URL=http://localhost:8081/` makes `worker` and `replay --source http` read from it
 - AWS (profile `firstcert`, us-east-1; `aws login --profile firstcert` when expired): `make aws-secrets` (once), `make aws-up` (create, update or start; `AUTO_SHUTDOWN_MINUTES` overrides 180), `make aws-pause` (stop; the database stays), `make aws-down` (delete the stack and the database; bucket and secrets stay), `make aws-check` (appends to "AWS sessions")
 - `scripts/aws-run.sh "tail --follow --minutes 30 --sink jdbc"`: one firstcert command on the control box; prints its output and the end of its log
 - `.venv/bin/cfn-lint infra/firstcert.yaml` (after `python3 -m venv .venv && .venv/bin/pip install cfn-lint`)
@@ -124,7 +128,17 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - The evaluation migration of phase 22 is V6: V3 holds the scores, V4 the leases, V5 the key of the alerts.
 - The phase that makes the top-500 phished-brand list needs PhishStats titles from 14 to 31 December 2026, which the poller does not store: ask the API with `_where=(date,gt,...)` and the key.
 - The secret `SAFEBROWSING_KEY` works (`key_ok` in every run of the poller, last seen 2026-12-29). Check that the first run after 2027-01-01 says `ok`.
-- Recount new registrable domains on 2026-12-31 from live polls: the evaluation needs at least 300 in 1-15 January. The backfill of 25 December suggests about 30 a day (about 450), before any filter of the evaluation-set rule.
+- Recount of 2026-12-31 (one-off totals, not results; public feeds 4f6f2a4, private 14d707e, OpenPhish 1ef349d): new domains of the main group that meet rules 1 and 2 (first listed that day, not on the Tranco list), by day:
+
+  | day | own domains | hosting | main group | CERT Polska alone |
+  |-----|-------------|---------|------------|-------------------|
+  | 26 Dec | 117 | 94 | 211 | 285 |
+  | 27 Dec | 79 | 81 | 160 | 327 |
+  | 28 Dec | 117 | 69 | 186 | 319 |
+  | 29 Dec | 161 | 133 | 294 | 472 |
+  | 30 Dec | 107 | 208 | 315 | 330 |
+
+  Expected for 1-15 January: about 3,500 (1,740 own, 1,755 hosting), at the rate of the lowest day 2,400 (1,185 own). The 300 needed are far exceeded before the certificate rules 3 and 4; how many those remove is not measured, but on the lowest rate one in eight would have to remain. More than 3,000 may qualify, so the random draw may be needed. Most come from OpenPhish. The days are around Christmas; from 10 to 24 December it was 292 to 536 a day.
 - The workflow's `actions/checkout@v4` and `actions/setup-python@v5` target Node 20, which GitHub has deprecated (ci.yml uses `checkout@v4` too).
 - A Safe Browsing check asks about a host's root URL only (full URLs are not stored).
 - GitHub switches schedules off after 60 days without repository activity.
@@ -135,6 +149,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - Phase 19b: boot script changes don't reach an existing control box; must be solved without losing the database. The script is part of UserData, which cloud-init runs once, so today only `make aws-down` and `make aws-up` change it, and that loses the database.
 - The image the box runs is what CI last pushed to `:main`, which need not be the local checkout.
 - `FC_ADMIN_TOKEN` is set on the box; no code reads it yet.
+- The real log answers 403, not 404, for a tile far past its end (seen 2026-12-31); phase 16a has to decide what that means.
 - Checkpoint signatures are not verified yet (phase 15), so partial tiles are fetched only for tests; `tail` uses full tiles.
 - TileClient has no retries or backoff yet (phase 16a).
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
@@ -155,7 +170,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - `docker compose up --build` is slow on a cold cache (image pulls plus Gradle build, several minutes).
 - IP-address certificates have no DNS name; `names` prints `NO_NAMES` for them.
 - A first Docker build (empty Gradle cache mount) downloads Gradle from GitHub; on 2026-12-23 one address of that host was unreachable from the dev machine and such a download can time out. Retry.
-- NormalizerProperties reads fixtures/slice (if it appears) as one name per line.
+- NormalizerProperties also reads the names of 20 tiles of fixtures/slice, if that is there; CI does not have it.
 - Building an index (or `match` without `--index`) needs `data/tranco/<ID>.csv.gz`; reading a .fcix file does not.
 - Known limits of APPROX: one edit only, brands of 6 to 24 characters, and long names may reach the probe cap; subdomain padding can use it up, which hides APPROX matches but no EXACT or TYPO ones in the registrable label.
 - `BrandIndex.probeOverflows()` is not exported as a metric yet.
