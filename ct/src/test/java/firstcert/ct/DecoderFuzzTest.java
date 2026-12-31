@@ -117,7 +117,7 @@ class DecoderFuzzTest {
     try {
       d = LeafDecoder.decode(tile, 1000);
     } catch (MalformedEntryException allowed) {
-      return new DecodedTile(List.of(), List.of());
+      return new DecodedTile(List.of(), List.of(), 0);
     }
     for (LogEntry e : d.entries()) {
       assertEquals(32, e.leafHash().length);

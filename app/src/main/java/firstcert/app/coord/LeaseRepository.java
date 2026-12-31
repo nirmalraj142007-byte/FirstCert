@@ -18,13 +18,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Who works on which unit, and the only place that writes the progress of units, alerts and
- * rejected entries. Thread-safe.
+ * Who works on which unit, and the only place that writes the progress of units, alerts, rejected
+ * entries and the counts of {@code unit_audits}. Thread-safe.
  *
  * <p>Two rules keep workers apart. Only PostgreSQL's clock decides when a lease has run out and the
  * unit may be claimed again. And every claim raises the unit's epoch, which every commit compares:
@@ -165,26 +166,62 @@ public final class LeaseRepository {
     });
   }
 
+  /** What a heartbeat did for one unit. */
+  public enum Beat {
+    /** The unit is kept for another lease from now on. */
+    KEPT,
+    /**
+     * Nothing: another transaction has the row at the moment, for example a commit. While it does,
+     * nobody can claim the unit; the next heartbeat tells more.
+     */
+    BUSY,
+    /** Another worker has claimed the unit; the lease is lost for good. */
+    LOST
+  }
+
   /**
-   * Keeps the unit for another lease from now on.
+   * One heartbeat for all these leases, in one statement. It never waits for a row, so a slow
+   * commit of one unit does not hold up the others.
    *
-   * @return false if another worker has claimed the unit; the lease is lost for good
+   * @return one result for each lease, in the same order
    */
-  public boolean heartbeat(Lease l) {
+  public List<Beat> heartbeat(List<Lease> held) {
     return db.transaction(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """
-              UPDATE work_units
-              SET lease_expires_at = now() + make_interval(secs => ?), updated_at = now()
-              WHERE unit_id = ? AND lease_epoch = ? AND owner = ?
+              WITH held AS (
+                SELECT * FROM unnest(?::bigint[], ?::bigint[], ?::text[])
+                  WITH ORDINALITY AS h (unit_id, epoch, owner, nr)
+              ), free AS (
+                SELECT h.nr, u.unit_id
+                FROM work_units u JOIN held h
+                  ON h.unit_id = u.unit_id AND h.epoch = u.lease_epoch AND h.owner = u.owner
+                FOR UPDATE OF u SKIP LOCKED
+              ), kept AS (
+                UPDATE work_units u
+                SET lease_expires_at = now() + make_interval(secs => ?), updated_at = now()
+                FROM free WHERE u.unit_id = free.unit_id
+                RETURNING free.nr
+              )
+              SELECT kept.nr IS NOT NULL, u.unit_id IS NOT NULL
+              FROM held h LEFT JOIN kept ON kept.nr = h.nr
+                LEFT JOIN work_units u
+                  ON h.unit_id = u.unit_id AND h.epoch = u.lease_epoch AND h.owner = u.owner
+              ORDER BY h.nr
               """)) {
         s.setQueryTimeout(UNIT_TIMEOUT_SECONDS);
-        s.setDouble(1, seconds());
-        s.setLong(2, l.unitId());
-        s.setLong(3, l.epoch());
-        s.setString(4, l.owner());
-        return s.executeUpdate() == 1;
+        s.setArray(1, c.createArrayOf("int8", held.stream().map(Lease::unitId).toArray()));
+        s.setArray(2, c.createArrayOf("int8", held.stream().map(Lease::epoch).toArray()));
+        s.setArray(3, c.createArrayOf("text", held.stream().map(Lease::owner).toArray()));
+        s.setDouble(4, seconds());
+        List<Beat> beats = new ArrayList<>();
+        try (ResultSet r = s.executeQuery()) {
+          while (r.next()) {
+            beats.add(r.getBoolean(1) ? Beat.KEPT : r.getBoolean(2) ? Beat.BUSY : Beat.LOST);
+          }
+        }
+        return beats;
       }
     });
   }
@@ -210,6 +247,10 @@ public final class LeaseRepository {
    * Moves the progress of the unit and stores what the entries in between gave, in one transaction.
    * The unit is done when the progress reaches its end.
    *
+   * <p>The counts are added to the unit's row in {@code unit_audits}, whoever committed before, so
+   * at the end processed + rejected must equal the size of the unit.
+   *
+   * @param processed how many entries were matched; those in {@code rejected} are not among them
    * @param alerts at most one for each certificate, brand and registrable domain; any that the job
    *     has already are left out
    * @throws IllegalArgumentException if the progress would not move forward or leave the unit
@@ -220,6 +261,7 @@ public final class LeaseRepository {
       Lease l,
       long oldDoneUpto,
       long newDoneUpto,
+      long processed,
       List<AlertCandidate> alerts,
       List<Rejected> rejected) {
     if (newDoneUpto <= oldDoneUpto || newDoneUpto > l.endIdx()) {
@@ -247,8 +289,32 @@ public final class LeaseRepository {
       }
       insertAlerts(c, l, alerts);
       insertRejected(c, l, rejected);
+      count(c, l, newDoneUpto, processed, rejected);
       return true;
     });
+  }
+
+  /** The commit that reaches the end also fills in {@code range_size}. */
+  private static void count(
+      Connection c, Lease l, long newDoneUpto, long processed, List<Rejected> rejected)
+      throws SQLException {
+    try (PreparedStatement s =
+        c.prepareStatement(
+            """
+            INSERT INTO unit_audits AS a (unit_id, processed, rejected, range_size)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (unit_id) DO UPDATE
+            SET processed = a.processed + excluded.processed,
+                rejected = a.rejected + excluded.rejected,
+                range_size = excluded.range_size, audited_at = now()
+            """)) {
+      s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
+      s.setLong(1, l.unitId());
+      s.setLong(2, processed);
+      s.setLong(3, rejected.stream().mapToLong(Rejected::count).sum());
+      s.setObject(4, newDoneUpto == l.endIdx() ? l.endIdx() - l.startIdx() : null, Types.BIGINT);
+      s.executeUpdate();
+    }
   }
 
   private static void insertAlerts(Connection c, Lease l, List<AlertCandidate> alerts)

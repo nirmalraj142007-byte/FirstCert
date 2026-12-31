@@ -44,7 +44,7 @@ final class MatchCommand {
     BrandIndex index = index(a);
 
     List<Match> matches = index.match(name);
-    List<ScoredMatch> ratings = JobSupport.scorer(a, index).rate(name, matches);
+    List<ScoredMatch> ratings = JobSupport.scorer(a, index.watchlist()).rate(name, matches);
     if (matches.isEmpty()) {
       boolean listed = index.isTrancoDomain(name.registrable());
       String score = ratings.isEmpty() ? "" : "\t" + score(ratings.getFirst());

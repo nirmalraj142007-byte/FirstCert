@@ -12,8 +12,10 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -54,6 +56,16 @@ public final class JobStore {
 
   /** A replay job found by what it covers. */
   public record ReplayJob(long jobId, boolean finished) {}
+
+  /**
+   * A job as it is stored.
+   *
+   * @param scorerSha null in jobs from before alerts were scored
+   * @param logs names of the logs that its units read, by their database id
+   */
+  @SuppressWarnings("ArrayRecordComponent") // never compared
+  public record Job(
+      Kind kind, byte[] watchlistSha, byte @Nullable [] scorerSha, Map<Short, String> logs) {}
 
   private final Db db;
 
@@ -208,6 +220,40 @@ public final class JobStore {
         try (ResultSet r = s.executeQuery()) {
           return r.next()
               ? Optional.of(new ReplayJob(r.getLong(1), r.getBoolean(2)))
+              : Optional.empty();
+        }
+      }
+    });
+  }
+
+  /** Empty if there is no such job. */
+  public Optional<Job> job(long jobId) {
+    return db.transaction(c -> {
+      Map<Short, String> logs = new HashMap<>();
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              SELECT log_id, name FROM logs
+              WHERE log_id IN (SELECT log_id FROM work_units WHERE job_id = ?)
+              """)) {
+        s.setLong(1, jobId);
+        try (ResultSet r = s.executeQuery()) {
+          while (r.next()) {
+            logs.put(r.getShort(1), r.getString(2));
+          }
+        }
+      }
+      try (PreparedStatement s =
+          c.prepareStatement("SELECT kind, watchlist_sha, scorer_sha FROM jobs WHERE job_id = ?")) {
+        s.setLong(1, jobId);
+        try (ResultSet r = s.executeQuery()) {
+          return r.next()
+              ? Optional.of(
+                  new Job(
+                      Kind.valueOf(r.getString(1).toUpperCase(Locale.ROOT)),
+                      r.getBytes(2),
+                      r.getBytes(3),
+                      logs))
               : Optional.empty();
         }
       }

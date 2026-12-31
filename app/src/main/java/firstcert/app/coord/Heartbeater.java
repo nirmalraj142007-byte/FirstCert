@@ -1,6 +1,8 @@
 package firstcert.app.coord;
 
+import firstcert.app.coord.LeaseRepository.Beat;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -12,9 +14,13 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
 /**
- * Keeps the leases of this process alive, and says when one is lost: at once if another worker has
- * claimed the unit, or when no heartbeat has succeeded for four fifths of a lease (8 of 10 s) by
- * this machine's monotonic clock. A failed heartbeat alone is not a loss, the next one may succeed.
+ * Keeps the leases of this process alive, all with one statement, and says when one is lost: at
+ * once if another worker has claimed the unit, or when no heartbeat has succeeded for four fifths
+ * of a lease (8 of 10 s) by this machine's monotonic clock. A failed heartbeat alone is not a loss,
+ * the next one may succeed.
+ *
+ * <p>A unit without a commit for two minutes is given up in the same way: heartbeats would keep a
+ * unit that is stuck for ever, and no other worker could take it.
  *
  * <p>A second thread watches the time, so a heartbeat that hangs cannot hide the loss. All of this
  * only saves work: a process that was suspended may learn of the loss too late, and then the epoch
@@ -25,21 +31,30 @@ public final class Heartbeater implements AutoCloseable {
 
   private static final long WATCH_MILLIS = 100;
 
+  /** How long a unit may go without a commit. */
+  private static final Duration STUCK = Duration.ofMinutes(2);
+
   /** A lease that is kept alive until it is closed or lost. */
   public final class Held implements AutoCloseable {
     private final Lease lease;
     private final Runnable onLost;
 
-    /** Held while a heartbeat runs, so that none can follow {@link #close}. */
-    private final ReentrantLock beating = new ReentrantLock();
-
     /** When the last successful heartbeat, or the claim, was sent. */
     private volatile long aliveNanos;
+
+    /** When the last commit, or the claim, was made. */
+    private volatile long committedNanos;
 
     private Held(Lease lease, long claimedNanos, Runnable onLost) {
       this.lease = lease;
       this.aliveNanos = claimedNanos;
+      this.committedNanos = claimedNanos;
       this.onLost = onLost;
+    }
+
+    /** Says that the unit makes progress. */
+    public void committed() {
+      committedNanos = System.nanoTime();
     }
 
     /**
@@ -60,7 +75,12 @@ public final class Heartbeater implements AutoCloseable {
 
   private final LeaseRepository leases;
   private final long limitNanos;
+  private final long stuckNanos;
   private final Set<Held> held = ConcurrentHashMap.newKeySet();
+
+  /** Held while a heartbeat runs, so that none can follow {@link Held#close}. */
+  private final ReentrantLock beating = new ReentrantLock();
+
   private final ScheduledExecutorService threads =
       Executors.newScheduledThreadPool(2, Thread.ofVirtual().name("fc-heartbeat-", 0).factory());
 
@@ -70,6 +90,13 @@ public final class Heartbeater implements AutoCloseable {
    * @param interval time between heartbeats
    */
   public Heartbeater(LeaseRepository leases, Duration interval) {
+    this(leases, interval, STUCK);
+  }
+
+  /**
+   * @param stuck how long a unit may go without a commit
+   */
+  Heartbeater(LeaseRepository leases, Duration interval, Duration stuck) {
     Duration limit = leases.duration().multipliedBy(4).dividedBy(5);
     if (!interval.isPositive() || interval.compareTo(limit) >= 0) {
       throw new IllegalArgumentException(
@@ -77,12 +104,10 @@ public final class Heartbeater implements AutoCloseable {
     }
     this.leases = leases;
     this.limitNanos = limit.toNanos();
+    this.stuckNanos = stuck.toNanos();
     var _ =
         threads.scheduleAtFixedRate(
-            () -> held.forEach(this::beat),
-            interval.toNanos(),
-            interval.toNanos(),
-            TimeUnit.NANOSECONDS);
+            this::beat, interval.toNanos(), interval.toNanos(), TimeUnit.NANOSECONDS);
     var _ =
         threads.scheduleWithFixedDelay(
             () -> held.forEach(this::watch), WATCH_MILLIS, WATCH_MILLIS, TimeUnit.MILLISECONDS);
@@ -101,30 +126,43 @@ public final class Heartbeater implements AutoCloseable {
     return h;
   }
 
-  private void beat(Held h) {
-    h.beating.lock();
+  private void beat() {
+    beating.lock();
     try {
-      if (!held.contains(h)) {
+      List<Held> now = List.copyOf(held);
+      if (now.isEmpty()) {
         return;
       }
       long sent = System.nanoTime();
-      if (leases.heartbeat(h.lease)) {
-        h.aliveNanos = sent;
-      } else {
-        lose(h, "another worker has claimed the unit");
+      List<Beat> beats;
+      try {
+        beats = leases.heartbeat(now.stream().map(h -> h.lease).toList());
+      } catch (RuntimeException e) {
+        describe(now.getFirst().lease);
+        LOG.warn("heartbeat of {} units failed", now.size(), e);
+        return;
       }
-    } catch (RuntimeException e) {
-      describe(h.lease);
-      LOG.warn("heartbeat failed", e);
+      for (int i = 0; i < now.size(); i++) {
+        Held h = now.get(i);
+        switch (beats.get(i)) {
+          case KEPT -> h.aliveNanos = sent;
+          case BUSY -> {}
+          case LOST -> lose(h, "another worker has claimed the unit");
+        }
+      }
     } finally {
-      h.beating.unlock();
+      beating.unlock();
     }
   }
 
   private void watch(Held h) {
-    long silent = System.nanoTime() - h.aliveNanos;
+    long now = System.nanoTime();
+    long silent = now - h.aliveNanos;
+    long idle = now - h.committedNanos;
     if (silent > limitNanos) {
       lose(h, "no heartbeat for " + TimeUnit.NANOSECONDS.toMillis(silent) + " ms");
+    } else if (idle > stuckNanos) {
+      lose(h, "no commit for " + TimeUnit.NANOSECONDS.toMillis(idle) + " ms");
     }
   }
 

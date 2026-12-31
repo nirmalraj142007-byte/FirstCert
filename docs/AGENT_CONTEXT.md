@@ -61,10 +61,18 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   the private files under `build/scorer-v2/` for training v2 and for `scripts/compare_detectors.py`, the one test of amendment 3.
   `ListingTable`, `SliceDomains`, `PieceFile` make those under `build/scorer-v3/` for `scripts/rehearse.py` (amendment 4);
   `StoredDomains` counts domains above the floor without a stored alert (none since V5).
-- `app/coord`: `JobPlanner`, `LeaseRepository`, `Heartbeater`, `Lease`. Only PostgreSQL's clock decides who may claim a
-  unit; only the epoch decides who may commit, so a late commit counts if nobody has claimed the unit since. All writes of
-  progress, alerts and rejected entries go through `LeaseRepository.commit`; never write them elsewhere, never retry a
-  fenced commit. Units of a tail have owner `local`, epoch 0 and no expiry. `ReplayWorker` (in `pipeline`) runs a job.
+- `app/coord`: `JobPlanner`, `LeaseRepository`, `Heartbeater`, `Lease`, `Worker`, `WatermarkTracker`, `UnitScope`. Only PostgreSQL's
+  clock decides who may claim a unit; only the epoch decides who may commit, so a late commit counts if nobody has claimed the
+  unit since. All writes of progress, alerts, rejected entries and `unit_audits` go through `LeaseRepository.commit`; never write them
+  elsewhere, never retry a fenced commit. Units of a tail have owner `local`, epoch 0 and no expiry.
+- `Worker` runs a job, `FC_MAX_UNITS` (4) units at once; `worker` and `replay --sink jdbc` both use it. One `Pipeline` per process: fetches
+  per log, 64 waiting tiles and matching threads are totals for all its units. `WatermarkTracker` alone decides what may be
+  committed; `TileSequencer` holds the results until then. No unit has a deadline: `Heartbeater` gives one up when its lease is lost
+  or after 2 minutes without a commit. At the end `processed + rejected = range_size` in `unit_audits`.
+- `UnitScope` (`FC_SCOPE=structured|executor`) holds the threads of a run and of a worker. `StructuredUnitScope` is the only class
+  that may use `StructuredTaskScope`. Only the thread that opened a scope may fork, join and close; another thread ends it by
+  making a task fail. Closing waits for the tasks, so everything that runs in one must obey interrupts. Never write to the
+  database from a virtual thread that may be interrupted: that closes the connection.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by
@@ -73,6 +81,11 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   the private repository `firstcert-feeds` and are published as totals only. docs/feeds.md.
 
 ## Tests
+
+`StructuredTaskScope` is a preview API in Java 25, so `app` (and only `app`) is compiled and run with `--enable-preview`:
+set in `build.gradle.kts` for compiling, tests and the start script, which `:app:run`, the Docker image, Compose and AWS use.
+Anything that starts app in another way needs the flag too, also with `FC_SCOPE=executor`. bench does not use app.
+CI runs the app tests with both values of `FC_SCOPE`.
 
 Names: `*Test`, properties `*Properties`, integration `*IT`. Tags:
 `@Tag("stress")` and `@Tag("fuzz")`. Tasks per module: `test` (excludes both
@@ -87,6 +100,8 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
 - Errors: unchecked exceptions with a reason enum, never swallowed, logged once
   with MDC (keys: worker, unit, epoch, job). Malformed input is counted as
   rejected and never crashes the process.
+- Fields shared by threads have `@GuardedBy` (from `error_prone_annotations`), which Error Prone checks.
+- Commands that run until they are stopped use `GracefulStop`: exit code 0 after SIGTERM.
 - Config only from environment variables `FC_*` (see `Config`). Secrets never
   in files, commits or logs.
 - Results go to `results/raw/<kind>/<run_id>/`; every result file carries

@@ -37,6 +37,12 @@ jobs:
         run: make results-check
       - name: Build
         run: ./gradlew build -PjqwikTries=10000
+        env:
+          FC_SCOPE: structured
+      - name: App tests with the other UnitScope
+        run: ./gradlew :app:test
+        env:
+          FC_SCOPE: executor
       - name: UI check
         run: make ui-check
 

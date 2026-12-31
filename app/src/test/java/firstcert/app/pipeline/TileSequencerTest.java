@@ -35,35 +35,49 @@ class TileSequencerTest {
 
   @Test
   void commitsFullGroupsInOrderAndTheRestAtTheEnd() {
-    TileSequencer s = new TileSequencer(10, 8, GROUP, this::commit);
-    for (long t : new long[] {11, 13, 12, 14, 15}) {
+    TileSequencer s = new TileSequencer(10, 16, 8, GROUP, this::commit);
+    for (long t : new long[] {11, 13, 12, 14}) {
       s.add(tile(t));
     }
     assertEquals(List.of(), commits, "tile 10 is missing");
     s.add(tile(10));
     assertEquals(List.of(List.of(10L, 11L, 12L, 13L)), commits);
+    s.add(tile(15)); // the last one, so its group need not be full
+    assertEquals(List.of(List.of(10L, 11L, 12L, 13L), List.of(14L, 15L)), commits);
     s.finish();
     assertEquals(List.of(List.of(10L, 11L, 12L, 13L), List.of(14L, 15L)), commits);
   }
 
   @Test
   void aGapAtTheEndIsAnError() {
-    TileSequencer s = new TileSequencer(0, 8, GROUP, this::commit);
+    TileSequencer s = new TileSequencer(0, 8, 8, GROUP, this::commit);
     s.add(tile(0));
     s.add(tile(2));
     assertThrows(IllegalStateException.class, s::finish);
     assertEquals(List.of(), commits);
   }
 
+  /** A drained run ends with fewer tiles than a group; the end of the range is not reached. */
+  @Test
+  void finishCommitsWhatIsLeftWithoutAGap() {
+    TileSequencer s = new TileSequencer(0, 40, 8, GROUP, this::commit);
+    LongStream.range(0, 6).forEach(t -> s.add(tile(t)));
+    assertEquals(List.of(List.of(0L, 1L, 2L, 3L)), commits);
+    s.finish();
+    assertEquals(List.of(List.of(0L, 1L, 2L, 3L), List.of(4L, 5L)), commits);
+    s.finish();
+    assertEquals(2, commits.size());
+  }
+
   @Test
   void refusesTilesTwiceAndOutsideTheWindow() {
-    TileSequencer s = new TileSequencer(5, 8, GROUP, this::commit);
+    TileSequencer s = new TileSequencer(5, 40, 8, GROUP, this::commit);
     s.add(tile(6));
     assertThrows(IllegalStateException.class, () -> s.add(tile(6)));
     assertThrows(IllegalStateException.class, () -> s.add(tile(4)));
     assertThrows(IllegalStateException.class, () -> s.add(tile(13)));
     assertThrows(
-        IllegalArgumentException.class, () -> new TileSequencer(0, 3, GROUP, this::commit));
+        IllegalArgumentException.class, () -> new TileSequencer(0, 8, 3, GROUP, this::commit));
   }
 
   @Test
@@ -72,6 +86,7 @@ class TileSequencerTest {
     TileSequencer s =
         new TileSequencer(
             0,
+            40,
             16,
             GROUP,
             group -> {
@@ -93,6 +108,7 @@ class TileSequencerTest {
     TileSequencer s =
         new TileSequencer(
             0,
+            40,
             16,
             GROUP,
             group -> {
@@ -112,7 +128,7 @@ class TileSequencerTest {
 
   @Test
   void reserveWaitsForTheWindowToMove() throws Exception {
-    TileSequencer s = new TileSequencer(0, GROUP, GROUP, this::commit);
+    TileSequencer s = new TileSequencer(0, 40, GROUP, GROUP, this::commit);
     s.reserve(3);
     Thread waiting =
         Thread.ofPlatform().daemon().start(() -> assertDoesNotThrow(() -> s.reserve(4)));
@@ -128,7 +144,11 @@ class TileSequencerTest {
     List<List<Long>> got = new ArrayList<>();
     TileSequencer s =
         new TileSequencer(
-            7, 40, GROUP, group -> got.add(group.stream().map(TileResult::tileIndex).toList()));
+            7,
+            7 + count,
+            40,
+            GROUP,
+            group -> got.add(group.stream().map(TileResult::tileIndex).toList()));
     List<Long> order = new ArrayList<>(LongStream.range(7, 7 + count).boxed().toList());
     Collections.shuffle(order, random);
     order.forEach(t -> s.add(tile(t)));
@@ -151,6 +171,7 @@ class TileSequencerTest {
       TileSequencer s =
           new TileSequencer(
               0,
+              count,
               threads + GROUP,
               GROUP,
               group -> {

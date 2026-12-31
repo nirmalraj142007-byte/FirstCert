@@ -51,8 +51,7 @@ class JdbcSinkIT {
   private static final long END = TO * 256;
   private static final double FLOOR = 0.1;
 
-  private final Pipeline pipeline =
-      new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 8, 4);
+  private final Pipeline pipeline = PipelineFixtures.pipeline(8, 4);
   private final UnitRunner runner = new UnitRunner(pipeline, TestDb.LEASES);
   private final long job = TestDb.newJob();
 
@@ -159,8 +158,7 @@ class JdbcSinkIT {
 
   @Test
   void theStoredAlertsDoNotDependOnTiming() {
-    new UnitRunner(
-            new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, 1, 1), TestDb.LEASES)
+    new UnitRunner(PipelineFixtures.pipeline(1, 1), TestDb.LEASES)
         .run(TILE_FILES, LOG, TestDb.unit(job, FROM, TO));
     for (int i = 0; i < 5; i++) {
       long other = TestDb.newJob();
@@ -173,10 +171,10 @@ class JdbcSinkIT {
   void aCommitWithAnotherEpochIsFenced() {
     Lease unit = TestDb.unit(job, FROM, TO);
     Lease other = withEpoch(unit, 1);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, other, FLOOR);
+    JdbcAlertSink sink = sink(other);
     assertThrows(
         FencedCommitException.class,
-        () -> sink.commit(START, START + 1024, List.of(alert("paypal-a.com", 1)), List.of()));
+        () -> sink.commit(START, START + 1024, 1024, List.of(alert("paypal-a.com", 1)), List.of()));
     assertEquals(START, TestDb.doneUpto(unit));
     assertEquals(0, TestDb.alerts(job));
 
@@ -192,11 +190,11 @@ class JdbcSinkIT {
   @Test
   void aCommitFromOldProgressIsFenced() {
     Lease unit = TestDb.unit(job, FROM, TO);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, unit, FLOOR);
-    sink.commit(START, START + 1024, List.of(alert("paypal-a.com", 1)), List.of());
+    JdbcAlertSink sink = sink(unit);
+    sink.commit(START, START + 1024, 1024, List.of(alert("paypal-a.com", 1)), List.of());
     assertThrows(
         FencedCommitException.class,
-        () -> sink.commit(START, START + 1024, List.of(alert("paypal-b.com", 2)), List.of()));
+        () -> sink.commit(START, START + 1024, 1024, List.of(alert("paypal-b.com", 2)), List.of()));
     assertEquals(START + 1024, TestDb.doneUpto(unit));
     assertEquals(1, TestDb.alerts(job));
   }
@@ -205,8 +203,8 @@ class JdbcSinkIT {
   @Test
   void aFailedInsertChangesNeitherProgressNorAlerts() {
     Lease unit = TestDb.unit(job, FROM, TO);
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, unit, FLOOR);
-    sink.commit(START, START + 1024, List.of(alert("paypal-first.com", 1)), List.of());
+    JdbcAlertSink sink = sink(unit);
+    sink.commit(START, START + 1024, 1024, List.of(alert("paypal-first.com", 1)), List.of());
     TestDb.execute(
         "ALTER TABLE alerts ADD CONSTRAINT refused CHECK (name <> 'paypal-refused.com')");
     try {
@@ -217,6 +215,7 @@ class JdbcSinkIT {
                   sink.commit(
                       START + 1024,
                       END,
+                      256,
                       List.of(alert("paypal-ok.com", 2), alert("paypal-refused.com", 3)),
                       List.of(rejected(START + 1030, 1, "x"))));
       assertEquals(DbException.Reason.TRANSACTION_FAILED, e.reason());
@@ -278,8 +277,7 @@ class JdbcSinkIT {
     for (int i = 0; i < 24; i++) {
       Collections.shuffle(alerts);
       long j = TestDb.newJob();
-      new JdbcAlertSink(TestDb.LEASES, TestDb.unit(j, FROM, TO), FLOOR)
-          .commit(START, START + 1024, alerts, List.of());
+      sink(TestDb.unit(j, FROM, TO)).commit(START, START + 1024, 1024, alerts, List.of());
       assertEquals(
           List.of("paypal-a.example.com 0 6"),
           TestDb.query("SELECT name, span_start, span_end FROM alerts WHERE job_id = ?", j));
@@ -299,8 +297,7 @@ class JdbcSinkIT {
             List.of(near, far),
             List.of(far, near))) {
       long j = TestDb.newJob();
-      new JdbcAlertSink(TestDb.LEASES, TestDb.unit(j, FROM, TO), FLOOR)
-          .commit(START, START + 1024, alerts, List.of());
+      sink(TestDb.unit(j, FROM, TO)).commit(START, START + 1024, 1024, alerts, List.of());
       assertEquals(
           List.of(alerts.contains(exact) ? exact.name() + " 1" : near.name() + " 2"),
           TestDb.query("SELECT name, match_type FROM alerts WHERE job_id = ?", j));
@@ -331,8 +328,7 @@ class JdbcSinkIT {
     for (List<AlertCandidate> alerts :
         List.of(List.of(exact, typo, atTheFloor, below), List.of(below, atTheFloor, typo, exact))) {
       long j = TestDb.newJob();
-      new JdbcAlertSink(TestDb.LEASES, TestDb.unit(j, FROM, TO), FLOOR)
-          .commit(START, START + 1024, alerts, List.of());
+      sink(TestDb.unit(j, FROM, TO)).commit(START, START + 1024, 1024, alerts, List.of());
       assertEquals(
           List.of("b-paypa1.example.com 0.6", "c-paypal.example.com 0.1"),
           TestDb.query("SELECT name, score FROM alerts WHERE job_id = ? ORDER BY name", j));
@@ -348,8 +344,8 @@ class JdbcSinkIT {
     AlertCandidate high = withoutBrand(withScore(alert("c.example.com", 1), 0.7));
     AlertCandidate other = withoutBrand(withScore(alert("d.example.com", 2), 0.2));
     AlertCandidate below = withoutBrand(withScore(alert("e.example.com", 3), 0.05));
-    new JdbcAlertSink(TestDb.LEASES, unit, FLOOR)
-        .commit(START, START + 1024, List.of(low, brand, high, other, below), List.of());
+    sink(unit)
+        .commit(START, START + 1024, 1024, List.of(low, brand, high, other, below), List.of());
     List<String> expected =
         List.of("a-paypal.example.com 3 1 t", "c.example.com -1 null f", "d.example.com -1 null f");
     String stored =
@@ -357,8 +353,8 @@ class JdbcSinkIT {
             + " WHERE job_id = ? ORDER BY name";
     assertEquals(expected, TestDb.query(stored, job));
     // The same certificate again, from another log or after a restart.
-    new JdbcAlertSink(TestDb.LEASES, TestDb.unit(job, FROM + 4, TO + 4), FLOOR)
-        .commit(START + 1024, START + 2048, List.of(high, other), List.of());
+    sink(TestDb.unit(job, FROM + 4, TO + 4))
+        .commit(START + 1024, START + 2048, 1024, List.of(high, other), List.of());
     assertEquals(expected, TestDb.query(stored, job));
   }
 
@@ -374,8 +370,8 @@ class JdbcSinkIT {
     // The same for a brand that is in two of the domains.
     alerts.add(ofDomain(alert("paypal.one.com", 1), "one.com"));
     alerts.add(ofDomain(alert("paypal.two.net", 1), "two.net"));
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, unit, FLOOR);
-    sink.commit(START, START + 1024, alerts, List.of());
+    JdbcAlertSink sink = sink(unit);
+    sink.commit(START, START + 1024, 1024, alerts, List.of());
     List<String> expected =
         List.of(
             "high.one.com one.com -1",
@@ -386,7 +382,7 @@ class JdbcSinkIT {
     String stored = "SELECT name, registrable, brand_id FROM alerts WHERE job_id = ? ORDER BY name";
     assertEquals(expected, TestDb.query(stored, job));
     // The key of the table lets no second row in.
-    sink.commit(START + 1024, START + 2048, alerts, List.of());
+    sink.commit(START + 1024, START + 2048, 1024, alerts, List.of());
     assertEquals(expected, TestDb.query(stored, job));
   }
 
@@ -444,8 +440,8 @@ class JdbcSinkIT {
     AlertCandidate a =
         new AlertCandidate(
             LOG.name(), START, new byte[] {1}, 0, n.ascii(), n.skeleton(), n.registrable(), m, 1);
-    new JdbcAlertSink(TestDb.LEASES, TestDb.unit(job, FROM, TO), FLOOR)
-        .commit(START, START + 1024, List.of(a, alert("paypal-a.com", 2)), List.of());
+    sink(TestDb.unit(job, FROM, TO))
+        .commit(START, START + 1024, 1024, List.of(a, alert("paypal-a.com", 2)), List.of());
     assertEquals(
         List.of(n.ascii() + " www.my-xn.paypal-login.com paypal", "paypal-a.com null paypal"),
         TestDb.query(
@@ -467,8 +463,7 @@ class JdbcSinkIT {
       alerts.add(
           new AlertCandidate(LOG.name(), START, leaf, millis, "a.com", "a.com", "a.com", m, 1));
     }
-    new JdbcAlertSink(TestDb.LEASES, TestDb.unit(job, FROM, TO), FLOOR)
-        .commit(START, START + 1024, alerts, List.of());
+    sink(TestDb.unit(job, FROM, TO)).commit(START, START + 1024, 1024, alerts, List.of());
     assertEquals(
         List.of("null", "null", "1970-01-01", "null"),
         TestDb.query("SELECT ct_day FROM alerts WHERE job_id = ? ORDER BY leaf_hash", job));
@@ -502,10 +497,11 @@ class JdbcSinkIT {
   @Test
   void theDetailOfARejectedEntryIsMadeStorable() {
     String emoji = "\uD83D\uDE00";
-    new JdbcAlertSink(TestDb.LEASES, TestDb.unit(job, FROM, TO), FLOOR)
+    sink(TestDb.unit(job, FROM, TO))
         .commit(
             START,
             START + 1024,
+            1020,
             List.of(),
             List.of(
                 rejected(START, 1, "a\0b\0"),
@@ -528,11 +524,11 @@ class JdbcSinkIT {
   void theCommitThatReachesTheEndMakesTheUnitDone() {
     Lease unit = TestDb.unit(job, FROM, TO);
     String state = "SELECT state FROM work_units WHERE unit_id = ?";
-    JdbcAlertSink sink = new JdbcAlertSink(TestDb.LEASES, unit, FLOOR);
-    sink.commit(START, START + 1024, List.of(), List.of());
+    JdbcAlertSink sink = sink(unit);
+    sink.commit(START, START + 1024, 1024, List.of(), List.of());
     assertEquals(List.of("leased"), TestDb.query(state, unit.unitId()));
     assertEquals(false, TestDb.STORE.finishJob(job));
-    sink.commit(START + 1024, END, List.of(), List.of());
+    sink.commit(START + 1024, END, 256, List.of(), List.of());
     assertEquals(List.of("done"), TestDb.query(state, unit.unitId()));
     assertEquals(true, TestDb.STORE.finishJob(job));
   }
@@ -549,6 +545,10 @@ class JdbcSinkIT {
     assertEquals(
         List.of("replay local test-sha"),
         TestDb.query("SELECT kind, env, git_sha FROM jobs WHERE job_id = ?", job));
+  }
+
+  private static JdbcAlertSink sink(Lease unit) {
+    return new JdbcAlertSink(TestDb.LEASES, unit, FLOOR, () -> {});
   }
 
   /** The alerts of a job without the columns that differ between jobs. */

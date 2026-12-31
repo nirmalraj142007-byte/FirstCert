@@ -35,8 +35,12 @@ public final class LeafDecoder {
   /** Entries that could not be decoded, starting at {@code offset} and log index {@code index}. */
   public record Rejected(Reason reason, int offset, long index, int count) {}
 
-  /** The result of decoding one tile. */
-  public record DecodedTile(List<LogEntry> entries, List<Rejected> rejected) {}
+  /**
+   * The result of decoding one tile.
+   *
+   * @param bytes size of the tile, uncompressed
+   */
+  public record DecodedTile(List<LogEntry> entries, List<Rejected> rejected, int bytes) {}
 
   /** Decodes a full tile (256 entries expected) whose first entry has log index firstIndex. */
   public static DecodedTile decode(byte[] tile, long firstIndex) {
@@ -52,7 +56,7 @@ public final class LeafDecoder {
     List<Rejected> rejected = new ArrayList<>();
     if (tile.length == 0) {
       rejected.add(new Rejected(Reason.TRUNCATED, 0, firstIndex, Math.max(1, width)));
-      return new DecodedTile(List.of(), List.copyOf(rejected));
+      return new DecodedTile(List.of(), List.copyOf(rejected), 0);
     }
     int pos = 0;
     long index = firstIndex;
@@ -74,7 +78,7 @@ public final class LeafDecoder {
       index++;
       seen++;
     }
-    return new DecodedTile(List.copyOf(entries), List.copyOf(rejected));
+    return new DecodedTile(List.copyOf(entries), List.copyOf(rejected), tile.length);
   }
 
   /**

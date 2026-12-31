@@ -110,12 +110,26 @@ project(":app") {
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("flyway-postgresql").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("postgresql").get())
         add("testImplementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("testcontainers-postgresql").get())
+        // @GuardedBy, which Error Prone checks.
+        add("compileOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("errorprone-annotations").get())
+        add("testCompileOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("errorprone-annotations").get())
+    }
+    // StructuredTaskScope is a preview API in Java 25. Only app uses it, so only app is compiled
+    // and started with the flag: here, in the tests, and through the start script everywhere else.
+    tasks.withType<JavaCompile>().configureEach {
+        options.compilerArgs.addAll(listOf("--enable-preview", "-Xlint:-preview"))
+    }
+    tasks.withType<Test>().configureEach {
+        jvmArgs("--enable-preview")
+        // Otherwise Gradle would take the results of one implementation for the other.
+        inputs.property("FC_SCOPE", providers.environmentVariable("FC_SCOPE").orElse(""))
     }
     // CLI paths (data/, results/) are relative to the repository root.
     tasks.named<JavaExec>("run") { workingDir = rootProject.projectDir }
     extensions.configure<JavaApplication> {
         applicationName = "firstcert"
         mainClass = "firstcert.app.cli.Main"
+        applicationDefaultJvmArgs = listOf("--enable-preview")
     }
     tasks.named<Jar>("jar") {
         manifest { attributes("Implementation-Version" to project.version) }

@@ -26,7 +26,12 @@ class RebuiltIndexTest {
 
   private static List<String> alerts(BrandIndex index) {
     CollectingSink sink = new CollectingSink();
-    new Pipeline(index, new Scorer(PipelineFixtures.UNTUNED, index.watchlist()), 2, 2)
+    new Pipeline(
+            index,
+            new Scorer(PipelineFixtures.UNTUNED, index.watchlist()),
+            2,
+            2,
+            PipelineFixtures.SCOPE)
         .run(
             PipelineFixtures.TILE_FILES,
             PipelineFixtures.LOG,

@@ -30,13 +30,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -45,6 +46,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -55,8 +57,7 @@ class PipelineTest {
   private static final long MANY_TILES = 1_000_000_000L;
   private static final Duration LIMIT = Duration.ofSeconds(5);
 
-  private final Pipeline pipeline =
-      new Pipeline(PipelineFixtures.INDEX, PipelineFixtures.SCORER, FETCHES, WORKERS);
+  private final Pipeline pipeline = PipelineFixtures.pipeline(FETCHES, WORKERS);
 
   @Test
   void alertsOfTheFixtureTilesEqualTheOracle() {
@@ -141,12 +142,13 @@ class PipelineTest {
     stats = run(new FileTileSource(dir), 0, 1, new CollectingSink());
     assertTrue(stats.entries() > 0 && stats.rejected() > 1, stats.toString());
     assertEquals(256, stats.entries() + stats.rejected());
-    EntryProcessor processor = processor();
+    EntryProcessor processor =
+        new EntryProcessor(
+            new CertificateMatcher(PipelineFixtures.INDEX, PipelineFixtures.SCORER), 1, 1);
     FetchedTile cut =
         new FetchedTile(
             "x", 0, new FileTileSource(dir).fetch(PipelineFixtures.LOG, 0, TileClient.FULL_WIDTH));
     TileResult r = processor.process(cut);
-    processor.stop();
     assertEquals(cut.tile().entries().size(), r.entries());
     assertEquals(
         List.of(
@@ -180,23 +182,13 @@ class PipelineTest {
     TileSource lossy =
         (log, tile, width) -> {
           DecodedTile d = PipelineFixtures.TILE_FILES.fetch(log, tile, width);
-          return new DecodedTile(d.entries().subList(1, width), d.rejected());
+          return new DecodedTile(d.entries().subList(1, width), d.rejected(), d.bytes());
         };
     PipelineException e =
         fails(() -> run(lossy, PipelineFixtures.FROM, PipelineFixtures.TO, new CollectingSink()));
     assertEquals(Reason.WRONG_TOTAL, e.reason());
     assertEquals(
         "WRONG_TOTAL: sycamore2027h1: 1275 entries processed, 1280 requested", e.getMessage());
-  }
-
-  private EntryProcessor processor() {
-    return new EntryProcessor(
-        new CertificateMatcher(PipelineFixtures.INDEX, PipelineFixtures.SCORER),
-        1,
-        new ArrayBlockingQueue<>(1),
-        batch -> {},
-        () -> {},
-        e -> {});
   }
 
   /** A permit is held until its tile is queued, so a blocked sink stops the downloads. */
@@ -232,6 +224,111 @@ class PipelineTest {
     assertEquals(256L * tiles, entries.get());
     assertEquals(tiles, fetches.get());
     assertEquals(Pipeline.QUEUE_TILES, pipeline.maxQueueSize());
+  }
+
+  /** As the units of one worker do. */
+  @Test
+  void severalRunsShareTheFetchesTheRoomAndTheThreads() throws InterruptedException {
+    AtomicInteger fetches = new AtomicInteger();
+    AtomicInteger inFetch = new AtomicInteger();
+    AtomicInteger mostInFetch = new AtomicInteger();
+    TileSource counting =
+        (log, tile, width) -> {
+          fetches.incrementAndGet();
+          mostInFetch.accumulateAndGet(inFetch.incrementAndGet(), Math::max);
+          try {
+            return PipelineFixtures.ENDLESS.fetch(log, tile, width);
+          } finally {
+            inFetch.decrementAndGet();
+          }
+        };
+    CountDownLatch release = new CountDownLatch(1);
+    AtomicInteger inSink = new AtomicInteger();
+    AtomicInteger mostInSink = new AtomicInteger();
+    AlertSink blocked =
+        batch -> {
+          mostInSink.accumulateAndGet(inSink.incrementAndGet(), Math::max);
+          await(release);
+          inSink.decrementAndGet();
+        };
+    AtomicLong entries = new AtomicLong();
+    List<Thread> runs = new ArrayList<>();
+    for (int i = 0; i < 4; i++) {
+      runs.add(
+          Thread.ofPlatform()
+              .daemon()
+              .start(() -> entries.addAndGet(run(counting, 0, 60, blocked).entries())));
+    }
+    int most = Pipeline.QUEUE_TILES + FETCHES + WORKERS;
+    awaitTrue(() -> fetches.get() >= most);
+    Thread.sleep(300);
+    assertEquals(most, fetches.get());
+    assertEquals(Pipeline.QUEUE_TILES, pipeline.maxQueueSize());
+    assertEquals(WORKERS, inSink.get());
+
+    release.countDown();
+    for (Thread t : runs) {
+      assertTrue(t.join(Duration.ofSeconds(60)));
+    }
+    assertEquals(256L * 4 * 60, entries.get());
+    assertTrue(mostInFetch.get() <= FETCHES, mostInFetch + " fetches at once");
+    assertEquals(WORKERS, mostInSink.get());
+    assertEquals(Pipeline.QUEUE_TILES, pipeline.maxQueueSize());
+    assertEquals(FETCHES, pipeline.freePermits(PipelineFixtures.LOG));
+  }
+
+  /** One run is stopped while it fills the shared room; the other one must not notice. */
+  @Test
+  void aStoppedRunLeavesNothingBehindForTheOthers() {
+    CompletableFuture<Void> stop = new CompletableFuture<>();
+    CountDownLatch never = new CountDownLatch(1);
+    CompletableFuture<PipelineException> stopped =
+        CompletableFuture.supplyAsync(() ->
+            fails(() ->
+                pipeline.run(
+                    PipelineFixtures.ENDLESS,
+                    PipelineFixtures.LOG,
+                    0,
+                    MANY_TILES,
+                    batch -> await(never),
+                    stop,
+                    () -> false)));
+    awaitTrue(() -> pipeline.maxQueueSize() == Pipeline.QUEUE_TILES);
+    CompletableFuture<RunStats> other =
+        CompletableFuture.supplyAsync(
+            () -> run(PipelineFixtures.ENDLESS, 0, 100, new CollectingSink()));
+    stop.complete(null);
+    assertEquals(Reason.STOPPED, stopped.join().reason());
+    assertEquals(256L * 100, other.join().entries());
+    assertUsableAgain();
+  }
+
+  /** Every tile that was started is delivered, without a gap. */
+  @Test
+  void aDrainedRunEndsNormallyWithTheTilesInWork() {
+    AtomicBoolean draining = new AtomicBoolean();
+    ConcurrentLinkedQueue<Long> tiles = new ConcurrentLinkedQueue<>();
+    AlertSink sink =
+        batch -> {
+          tiles.add(batch.tileIndex());
+          if (tiles.size() == 20) {
+            draining.set(true);
+          }
+        };
+    RunStats stats =
+        pipeline.run(
+            PipelineFixtures.ENDLESS,
+            PipelineFixtures.LOG,
+            0,
+            MANY_TILES,
+            sink,
+            new CompletableFuture<>(),
+            draining::get);
+    assertTrue(tiles.size() >= 20 && tiles.size() < 200, tiles.size() + " tiles");
+    assertEquals(256L * tiles.size(), stats.entries());
+    assertEquals(
+        LongStream.range(0, tiles.size()).boxed().toList(), tiles.stream().sorted().toList());
+    assertUsableAgain();
   }
 
   @RepeatedTest(5)
@@ -305,7 +402,8 @@ class PipelineTest {
                 List.of(),
                 List.of(
                     new LeafDecoder.Rejected(
-                        MalformedEntryException.Reason.TRUNCATED, 7, tile * width, width)));
+                        MalformedEntryException.Reason.TRUNCATED, 7, tile * width, width)),
+                0);
     ConcurrentLinkedQueue<TileResult> tiles = new ConcurrentLinkedQueue<>();
     run(empty, 3, 5, tiles::add);
     Rejected first =
@@ -316,7 +414,7 @@ class PipelineTest {
   }
 
   @Test
-  void codeThatIgnoresInterruptsCannotHoldUpTheReport() {
+  void aSinkThatIgnoresInterruptsCannotHoldUpTheReport() {
     AtomicLong failedAt = new AtomicLong();
     AtomicBoolean release = new AtomicBoolean();
     AtomicInteger batches = new AtomicInteger();
@@ -325,14 +423,7 @@ class PipelineTest {
           batches.incrementAndGet();
           swallowInterruptsUntil(release);
         };
-    TileSource failing = failingOnceTheQueueIsFull(failedAt);
-    TileSource source =
-        (log, tile, width) -> {
-          if (tile == 11) {
-            swallowInterruptsUntil(release);
-          }
-          return failing.fetch(log, tile, width);
-        };
+    TileSource source = failingOnceTheQueueIsFull(failedAt);
     try {
       PipelineException e = fails(() -> run(source, 0, MANY_TILES, stubborn));
       assertTrue(System.nanoTime() - failedAt.get() < LIMIT.toNanos());

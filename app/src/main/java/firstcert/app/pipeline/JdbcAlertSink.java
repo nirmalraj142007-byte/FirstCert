@@ -6,11 +6,14 @@ import firstcert.app.db.FencedCommitException;
 import firstcert.core.match.Match;
 import firstcert.ct.TileClient;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Hands the results of one work unit to {@link LeaseRepository#commit}, every four tiles in index
@@ -51,27 +54,41 @@ public final class JdbcAlertSink implements AlertSink {
   private final LeaseRepository leases;
   private final Lease unit;
   private final double scoreFloor;
+  private final Runnable committed;
   private final TileSequencer tiles;
+
+  /** When the tiles that are not committed yet were asked for. */
+  private final Map<Long, Long> startedNanos = new ConcurrentHashMap<>();
+
+  /** One time for each commit. The sequencer lets only one thread commit at a time. */
+  private final List<Long> batchNanos = new ArrayList<>();
 
   /**
    * @param unit its {@code doneUpto} is where the run must start
    * @param scoreFloor alerts with a lower score are not stored
+   * @param committed called after every commit
    */
-  public JdbcAlertSink(LeaseRepository leases, Lease unit, double scoreFloor) {
+  public JdbcAlertSink(LeaseRepository leases, Lease unit, double scoreFloor, Runnable committed) {
     if (unit.doneUpto() % TileClient.FULL_WIDTH != 0) {
       throw new IllegalArgumentException("done_upto is inside a tile: " + unit);
     }
     this.leases = leases;
     this.unit = unit;
     this.scoreFloor = scoreFloor;
+    this.committed = committed;
     this.tiles =
         new TileSequencer(
-            unit.doneUpto() / TileClient.FULL_WIDTH, WINDOW_TILES, COMMIT_TILES, this::commit);
+            unit.doneUpto() / TileClient.FULL_WIDTH,
+            unit.endIdx() / TileClient.FULL_WIDTH,
+            WINDOW_TILES,
+            COMMIT_TILES,
+            this::commit);
   }
 
   @Override
   public void reserve(long tileIndex) throws InterruptedException {
     tiles.reserve(tileIndex);
+    startedNanos.put(tileIndex, System.nanoTime());
   }
 
   /**
@@ -98,15 +115,42 @@ public final class JdbcAlertSink implements AlertSink {
     commit(
         from,
         from + (long) group.size() * TileClient.FULL_WIDTH,
+        group.stream().mapToLong(TileResult::entries).sum(),
         group.stream().flatMap(t -> t.alerts().stream()).toList(),
         group.stream().flatMap(t -> t.rejected().stream()).toList());
+    committed.run();
+    long now = System.nanoTime();
+    long longest = 0;
+    for (TileResult t : group) {
+      Long started = startedNanos.remove(t.tileIndex());
+      longest = Math.max(longest, started == null ? 0 : now - started);
+    }
+    batchNanos.add(longest);
+  }
+
+  /**
+   * The time that 99% of the commits needed at most, each from the start of its first fetch to the
+   * end of the transaction. Only after {@link #finish}.
+   */
+  long p99BatchMillis() {
+    if (batchNanos.isEmpty()) {
+      return 0;
+    }
+    List<Long> sorted = batchNanos.stream().sorted().toList();
+    int rank = (int) Math.ceil(0.99 * sorted.size());
+    return TimeUnit.NANOSECONDS.toMillis(sorted.get(rank - 1));
   }
 
   /** Commits the best alerts that reach the floor. */
   void commit(
-      long oldDoneUpto, long newDoneUpto, List<AlertCandidate> alerts, List<Rejected> rejected) {
+      long oldDoneUpto,
+      long newDoneUpto,
+      long processed,
+      List<AlertCandidate> alerts,
+      List<Rejected> rejected) {
     List<AlertCandidate> reached = alerts.stream().filter(a -> a.score() >= scoreFloor).toList();
-    leases.commit(unit, oldDoneUpto, newDoneUpto, List.copyOf(onePerDomain(reached)), rejected);
+    leases.commit(
+        unit, oldDoneUpto, newDoneUpto, processed, List.copyOf(onePerDomain(reached)), rejected);
   }
 
   /** As the key of the table, within one job and detector. */

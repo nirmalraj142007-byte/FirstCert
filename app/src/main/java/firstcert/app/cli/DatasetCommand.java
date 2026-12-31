@@ -107,7 +107,7 @@ final class DatasetCommand {
     int domains =
         StoredDomains.write(
             index,
-            JobSupport.scorer(a, index),
+            JobSupport.scorer(a, index.watchlist()),
             TuneCommand.slices(Path.of(a.required("slice"))),
             threads,
             Path.of(a.required("out")));
@@ -151,7 +151,7 @@ final class DatasetCommand {
     int domains =
         DomainScores.write(
             index,
-            JobSupport.scorer(a, index),
+            JobSupport.scorer(a, index.watchlist()),
             Path.of(a.required("names")),
             threads,
             Path.of(a.required("out")));
@@ -163,7 +163,7 @@ final class DatasetCommand {
     List<FloorRule.Step> steps =
         FloorRule.apply(
             index,
-            JobSupport.scorer(a, index),
+            JobSupport.scorer(a, index.watchlist()),
             TuneCommand.slices(Path.of(a.required("slice"))),
             threads);
     for (FloorRule.Step s : steps) {

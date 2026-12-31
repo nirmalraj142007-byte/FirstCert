@@ -63,10 +63,14 @@ final class TailCommand {
     TileClient client = CtSupport.tileClient();
     Config config = Config.fromEnv(System.getenv());
     BrandIndex index = MatchCommand.index(a);
-    NameScorer scorer = JobSupport.scorer(a, index);
+    NameScorer scorer = JobSupport.scorer(a, index.watchlist());
     Pipeline pipeline =
         new Pipeline(
-            index, scorer, config.maxFetchPerLog(), Runtime.getRuntime().availableProcessors());
+            index,
+            scorer,
+            config.maxFetchPerLog(),
+            Runtime.getRuntime().availableProcessors(),
+            config.scope());
     try (Db db = Db.open(config, true)) {
       LiveTail.Summary s =
           new LiveTail(
@@ -76,7 +80,7 @@ final class TailCommand {
                   new HttpTileSource(client),
                   client::fetchCheckpoint,
                   log,
-                  JobSupport.provenance(a, index, scorer, config))
+                  JobSupport.provenance(index.watchlist(), a.get("index"), scorer, config))
               .run(Duration.ofMinutes(minutes));
       out.println("job\t" + s.jobId());
       out.println("units\t" + s.units());

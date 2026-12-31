@@ -1,5 +1,6 @@
 package firstcert.app.cli;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -69,7 +70,10 @@ final class Args {
 
   /** A required non-negative number, such as an entry or tile index. */
   long index(String name) {
-    String v = required(name);
+    return parseIndex(name, required(name));
+  }
+
+  private static long parseIndex(String name, String v) {
     try {
       long n = Long.parseLong(v);
       if (n >= 0) {
@@ -83,6 +87,18 @@ final class Args {
 
   long index(String name, long fallback) {
     return values.containsKey(name) ? index(name) : fallback;
+  }
+
+  /** {@link #index(String)} for a list with commas of exactly {@code count} numbers. */
+  List<Long> indexes(String name, int count) {
+    List<Long> numbers = new ArrayList<>();
+    for (String v : required(name).split(",", -1)) {
+      numbers.add(parseIndex(name, v.trim()));
+    }
+    if (numbers.size() != count) {
+      throw new UsageException("--" + name + " needs one number for each log, " + count);
+    }
+    return numbers;
   }
 
   /** A bad command line: printed with usage, exit code 2. */

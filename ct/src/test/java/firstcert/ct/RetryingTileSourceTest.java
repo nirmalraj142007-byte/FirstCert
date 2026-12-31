@@ -15,7 +15,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class RetryingTileSourceTest {
-  private static final DecodedTile TILE = new DecodedTile(List.of(), List.of());
+  private static final DecodedTile TILE = new DecodedTile(List.of(), List.of(), 0);
 
   private final List<Duration> waits = new ArrayList<>();
 

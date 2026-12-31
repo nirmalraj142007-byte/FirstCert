@@ -47,6 +47,34 @@ class CliTest {
   }
 
   @Test
+  void aJobCoversOneTileRangeForEachLog() {
+    List<JobCommand.TileRange> ranges =
+        jobRanges(
+            "--log", "sycamore2027h1,parcelyard2027h1", "--from-tile", "5,70", "--to-tile", "8,71");
+    assertEquals(
+        List.of("sycamore2027h1 5 8", "parcelyard2027h1 70 71"),
+        ranges.stream().map(r -> r.log().name() + " " + r.from() + " " + r.to()).toList());
+    for (String[] bad :
+        new String[][] {
+          {"--log", "sycamore2027h1,parcelyard2027h1", "--from-tile", "5", "--to-tile", "8,71"},
+          {"--log", "sycamore2027h1", "--from-tile", "5", "--to-tile", "5"},
+          {"--log", "sycamore2027h1", "--from-tile", "-1", "--to-tile", "5"},
+          {"--log", "sycamore2027h1", "--from-tile", "1"},
+          {"--log", "sycamore2027h1"},
+          {"--log", "sycamore2027h1,sycamore2027h1", "--from-tile", "1,1", "--to-tile", "2,2"},
+          {"--log", "sycamore2027h1", "--from-tile", "1", "--to-tile", "2", "--from", "2026-12-10"}
+        }) {
+      assertThrows(Args.UsageException.class, () -> jobRanges(bad), String.join(" ", bad));
+    }
+  }
+
+  private static List<JobCommand.TileRange> jobRanges(String... args) {
+    List<String> all = new ArrayList<>(List.of(args));
+    all.addAll(List.of("--log-list", "../data/ct/log_list.json"));
+    return JobCommand.ranges(Args.parse(all, Set.of()));
+  }
+
+  @Test
   void candidatesTableListsUsableLogsAtTheDate() {
     ByteArrayOutputStream buf = new ByteArrayOutputStream();
     LogsCommand.run(

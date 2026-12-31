@@ -34,7 +34,7 @@ class TileSearchTest {
       for (long i = tile * 256; i < tile * 256 + width; i++) {
         entries.add(entry(i, i / perMillis));
       }
-      return new DecodedTile(entries, List.of());
+      return new DecodedTile(entries, List.of(), 0);
     };
   }
 

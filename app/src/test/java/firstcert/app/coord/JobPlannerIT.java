@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class JobPlannerIT {
   @Test
-  void aRangeIsCutIntoUnitsOf64TilesAndTheLastOneIsShorter() {
+  void aRangeIsCutIntoUnitsOf64TilesAndTheLogsTakeTurns() {
     // Neither range starts at a multiple of 64 tiles.
     long job =
         JobPlanner.createReplayJob(
@@ -25,9 +25,9 @@ class JobPlannerIT {
     assertEquals(
         List.of(
             "1 256 16640 256 0 pending null null",
+            "2 2560 18944 2560 0 pending null null",
             "1 16640 33024 16640 0 pending null null",
-            "1 33024 33536 33024 0 pending null null",
-            "2 2560 18944 2560 0 pending null null"),
+            "1 33024 33536 33024 0 pending null null"),
         TestDb.query(
             """
             SELECT log_id, start_idx, end_idx, done_upto, lease_epoch, state, owner,

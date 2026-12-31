@@ -16,7 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import firstcert.app.config.Config;
 import firstcert.app.db.Db;
-import firstcert.app.pipeline.Pipeline;
+import firstcert.app.pipeline.PipelineFixtures;
 import firstcert.app.pipeline.TestDb;
 import firstcert.app.pipeline.UnitRunner;
 import firstcert.core.match.BrandIndex;
@@ -86,7 +86,7 @@ class ApiServerIT {
 
   private static long replay() {
     long id = TestDb.newJob();
-    new UnitRunner(new Pipeline(INDEX, SCORER, 8, 4), TestDb.LEASES)
+    new UnitRunner(PipelineFixtures.pipeline(8, 4), TestDb.LEASES)
         .run(TILE_FILES, LOG, TestDb.unit(id, FROM, TO));
     return id;
   }
@@ -105,6 +105,8 @@ class ApiServerIT {
             c.leaseSeconds(),
             c.heartbeatSeconds(),
             c.maxFetchPerLog(),
+            c.maxUnits(),
+            c.scope(),
             c.indexDir(),
             c.webDir(),
             c.gitSha());

@@ -37,6 +37,8 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+    # Longer than the 25 seconds that GracefulStop takes at most; the default is 10.
+    stop_grace_period: 30s
 
   api:
     build:
@@ -56,6 +58,7 @@ services:
       retries: 3
       start_period: 60s # the index is built before the server listens
       start_interval: 1s
+    stop_grace_period: 30s
     depends_on:
       postgres:
         condition: service_healthy

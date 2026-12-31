@@ -16,7 +16,7 @@ public final class PipelineException extends RuntimeException {
     SINK_FAILED,
     /** The thread that called {@code run} was interrupted. */
     INTERRUPTED,
-    /** The caller asked the run to stop, because the unit's lease is lost. */
+    /** The caller asked the run to stop, because the unit is given up. */
     STOPPED,
     /** Entries were lost or counted twice. */
     WRONG_TOTAL
@@ -24,7 +24,7 @@ public final class PipelineException extends RuntimeException {
 
   private final Reason reason;
 
-  PipelineException(Reason reason, String message, @Nullable Throwable cause) {
+  public PipelineException(Reason reason, String message, @Nullable Throwable cause) {
     super(reason + ": " + message, cause);
     this.reason = reason;
   }

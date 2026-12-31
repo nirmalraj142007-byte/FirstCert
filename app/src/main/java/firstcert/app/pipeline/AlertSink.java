@@ -11,9 +11,9 @@ public interface AlertSink {
 
   /**
    * Waits until the sink has room for the result of a tile. Called before the tile is fetched, by
-   * one thread and in ascending order. A sink that puts tiles back in order must limit them here:
-   * if {@link #accept} waited instead, every worker could end up waiting for a tile that is still
-   * behind them in the queue.
+   * several threads at once; every earlier tile has been started by then. A sink that puts tiles
+   * back in order must limit them here: if {@link #accept} waited instead, every worker could end
+   * up waiting for a tile that is still behind them in the queue.
    */
   default void reserve(long tileIndex) throws InterruptedException {}
 

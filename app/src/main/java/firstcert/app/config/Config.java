@@ -1,10 +1,15 @@
 package firstcert.app.config;
 
+import firstcert.app.coord.UnitScope;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Map;
 
-/** Process configuration, read only from FC_* environment variables. */
+/**
+ * Process configuration, read only from FC_* environment variables.
+ *
+ * @param maxUnits units that a worker processes at the same time
+ */
 public record Config(
     String env,
     String dbUrl,
@@ -15,6 +20,8 @@ public record Config(
     int leaseSeconds,
     int heartbeatSeconds,
     int maxFetchPerLog,
+    int maxUnits,
+    UnitScope.Kind scope,
     String indexDir,
     String webDir,
     String gitSha) {
@@ -35,6 +42,8 @@ public record Config(
         integer(env, "FC_LEASE_SECONDS", 10, 1, Integer.MAX_VALUE),
         integer(env, "FC_HEARTBEAT_SECONDS", 3, 1, Integer.MAX_VALUE),
         integer(env, "FC_MAX_FETCH_PER_LOG", 8, 1, Integer.MAX_VALUE),
+        integer(env, "FC_MAX_UNITS", 4, 1, 16),
+        scope(str(env, "FC_SCOPE", "structured")),
         str(env, "FC_INDEX_DIR", "build/index"),
         str(env, "FC_WEB_DIR", "web/dist"),
         str(env, "FC_GIT_SHA", ""));
@@ -60,6 +69,16 @@ public record Config(
       throw new IllegalArgumentException(name + " must be in [" + min + ", " + max + "]");
     }
     return parsed;
+  }
+
+  private static UnitScope.Kind scope(String value) {
+    return switch (value) {
+      case "structured" -> UnitScope.Kind.STRUCTURED;
+      case "executor" -> UnitScope.Kind.EXECUTOR;
+      default ->
+          throw new IllegalArgumentException(
+              "FC_SCOPE must be 'structured' or 'executor', got: " + value);
+    };
   }
 
   private static String hostname() {
@@ -89,6 +108,10 @@ public record Config(
         + heartbeatSeconds
         + ", maxFetchPerLog="
         + maxFetchPerLog
+        + ", maxUnits="
+        + maxUnits
+        + ", scope="
+        + scope
         + ", indexDir="
         + indexDir
         + ", webDir="

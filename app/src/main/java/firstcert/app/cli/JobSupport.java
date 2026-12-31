@@ -1,12 +1,23 @@
 package firstcert.app.cli;
 
 import firstcert.app.config.Config;
+import firstcert.app.coord.Heartbeater;
 import firstcert.app.coord.LeaseRepository;
+import firstcert.app.coord.Worker;
 import firstcert.app.db.Db;
+import firstcert.app.db.JobStore;
+import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
+import firstcert.app.pipeline.Pipeline;
+import firstcert.app.pipeline.RunStats;
 import firstcert.app.results.RunInfo;
-import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
+import firstcert.core.watchlist.Watchlist;
+import firstcert.ct.FileTileSource;
+import firstcert.ct.HttpTileSource;
+import firstcert.ct.LogList.LogInfo;
+import firstcert.ct.TileClient;
+import firstcert.ct.TileSource;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -17,26 +28,98 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Shared helpers for the subcommands that write jobs to the database. */
 final class JobSupport {
+  private static final Logger LOG = LoggerFactory.getLogger(JobSupport.class);
+
+  private static final String FIXTURES_DIR = "ct/src/test/resources/tiles";
   static final String DEFAULT_SCORER = "config/scorer-v3.json";
 
   private JobSupport() {}
 
-  /** What the job row says about the index of {@link MatchCommand#index} and this process. */
-  static Provenance provenance(Args a, BrandIndex index, NameScorer scorer, Config config) {
-    String file = a.get("index");
+  /**
+   * What the job row says about the watchlist, the scorer and this process.
+   *
+   * @param indexFile null if the index is built in memory
+   */
+  static Provenance provenance(
+      Watchlist watchlist, @Nullable String indexFile, NameScorer scorer, Config config) {
     return new Provenance(
-        index.watchlist(),
-        file == null ? null : sha256(Path.of(file)),
+        watchlist,
+        indexFile == null ? null : sha256(Path.of(indexFile)),
         HexFormat.of().parseHex(scorer.sha256()),
         RunInfo.create(config));
   }
 
-  /** The scorer of --scorer, for the watchlist of the index. */
-  static NameScorer scorer(Args a, BrandIndex index) {
-    return NameScorer.load(Path.of(a.get("scorer", DEFAULT_SCORER)), index.watchlist());
+  /** The scorer of --scorer. */
+  static NameScorer scorer(Args a, Watchlist watchlist) {
+    return NameScorer.load(Path.of(a.get("scorer", DEFAULT_SCORER)), watchlist);
+  }
+
+  /** The log itself ({@code http}) or saved tiles ({@code fixtures}). */
+  static TileSource tileSource(Args a, String name) {
+    return switch (name) {
+      case "http" -> new HttpTileSource(CtSupport.tileClient());
+      case "fixtures" -> new FileTileSource(Path.of(a.get("fixtures-dir", FIXTURES_DIR)));
+      default -> throw new Args.UsageException("--source must be fixtures or http, got " + name);
+    };
+  }
+
+  /** Matching threads: --threads, or one per core. */
+  static int threads(Args a) {
+    int threads = a.integer("threads", Runtime.getRuntime().availableProcessors());
+    if (threads < 1) {
+      throw new Args.UsageException("--threads must be at least 1");
+    }
+    return threads;
+  }
+
+  /** The entries of full tiles, the end exclusive. */
+  static LogRange entries(short logId, long fromTile, long toTile) {
+    return new LogRange(
+        logId,
+        Math.multiplyExact(fromTile, (long) TileClient.FULL_WIDTH),
+        Math.multiplyExact(toTile, (long) TileClient.FULL_WIDTH));
+  }
+
+  /** Works on a job until it is finished or the process is told to stop, and logs the totals. */
+  static void work(
+      Pipeline pipeline,
+      Db db,
+      Config config,
+      long job,
+      TileSource source,
+      Map<Short, LogInfo> logs,
+      GracefulStop stop) {
+    JobStore store = new JobStore(db);
+    try (Db heartbeats = Db.openForHeartbeats(config);
+        Heartbeater heartbeater =
+            new Heartbeater(
+                leases(heartbeats, config), Duration.ofSeconds(config.heartbeatSeconds()))) {
+      Worker worker =
+          new Worker(
+              pipeline,
+              store,
+              leases(db, config),
+              heartbeater,
+              config.workerId(),
+              config.maxUnits());
+      stop.onRequest(worker::stop);
+      RunStats stats = worker.run(job, source, logs);
+      LOG.atInfo()
+          .addKeyValue("entries", stats.entries())
+          .addKeyValue("rejected", stats.rejected())
+          .addKeyValue("alerts", stats.alerts())
+          .addKeyValue("bytes", stats.bytes())
+          .addKeyValue("millis", stats.millis())
+          .addKeyValue("fenced_commits", worker.fencedCommits())
+          .log("job {} {}", job, store.finishJob(job) ? "is finished" : "is not finished yet");
+    }
   }
 
   static LeaseRepository leases(Db db, Config config) {

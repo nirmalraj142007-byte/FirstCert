@@ -1,5 +1,6 @@
 package firstcert.app.pipeline;
 
+import firstcert.app.coord.UnitScope;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
@@ -7,57 +8,59 @@ import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
 import java.util.Map;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.LongAccumulator;
-import java.util.stream.LongStream;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 /**
  * Reads tiles, matches their certificate names and hands the results to a sink:
  *
  * <pre>
- * virtual fetch threads -> queue of 64 tiles -> one worker thread per core -> sink
+ * virtual fetch threads -> room for 64 tiles -> one matching thread per core -> sink
  * </pre>
  *
  * <p>Each step blocks when the next one is slow. The first failure of any thread stops the run.
- * Thread-safe; runs on the same log share its fetch limit.
+ *
+ * <p>Thread-safe. Several runs at once share all limits: the fetches of a log, the room and the
+ * matching threads are totals of this object, however many runs there are.
  */
 public final class Pipeline {
   static final int QUEUE_TILES = 64;
 
-  /** How long a stopped run waits for its threads; keeps the report of a failure under 5 s. */
+  /** How long a stopped run waits for matching threads; a sink may ignore the interrupt. */
   private static final long STOP_MILLIS = 3_000;
 
   private static final Logger LOG = LoggerFactory.getLogger(Pipeline.class);
 
   private final NameScorer scorer;
-  private final CertificateMatcher matcher;
+  private final EntryProcessor processor;
   private final int maxFetchPerLog;
-  private final int threads;
+  private final UnitScope.Kind scopes;
   private final Map<String, Semaphore> permits = new ConcurrentHashMap<>();
-  private final LongAccumulator maxQueueSize = new LongAccumulator(Math::max, 0);
 
   /**
    * @param scorer made for the watchlist of the index
    * @param maxFetchPerLog tiles of one log that are fetched at the same time
    * @param threads parsing and matching threads, normally one per core
+   * @param scopes what the fetching threads of a run live in
    */
-  public Pipeline(BrandIndex index, NameScorer scorer, int maxFetchPerLog, int threads) {
+  public Pipeline(
+      BrandIndex index, NameScorer scorer, int maxFetchPerLog, int threads, UnitScope.Kind scopes) {
     if (maxFetchPerLog < 1 || threads < 1) {
       throw new IllegalArgumentException("maxFetchPerLog and threads must be at least 1");
     }
     this.scorer = scorer;
-    this.matcher = new CertificateMatcher(index, scorer);
+    this.processor =
+        new EntryProcessor(new CertificateMatcher(index, scorer), threads, QUEUE_TILES);
     this.maxFetchPerLog = maxFetchPerLog;
-    this.threads = threads;
+    this.scopes = scopes;
   }
 
   /**
@@ -68,13 +71,15 @@ public final class Pipeline {
    *     received some of the results by then
    */
   public RunStats run(TileSource src, LogInfo log, long fromTile, long toTile, AlertSink sink) {
-    return run(src, log, fromTile, toTile, sink, new CompletableFuture<>());
+    return run(src, log, fromTile, toTile, sink, new CompletableFuture<>(), () -> false);
   }
 
   /**
-   * Like {@link #run(TileSource, LogInfo, long, long, AlertSink)}, and stops when told to.
+   * Like {@link #run(TileSource, LogInfo, long, long, AlertSink)}, and ends early when told to.
    *
-   * @param stop completing it ends the run with {@link Reason#STOPPED}
+   * @param stop completing it ends the run at once, with {@link Reason#STOPPED}
+   * @param draining when it becomes true, no further tile is started, and the run ends normally
+   *     when the started ones are done; its totals then show that tiles are missing at the end
    */
   public RunStats run(
       TileSource src,
@@ -82,33 +87,30 @@ public final class Pipeline {
       long fromTile,
       long toTile,
       AlertSink sink,
-      CompletableFuture<Void> stop) {
+      CompletableFuture<Void> stop,
+      BooleanSupplier draining) {
     if (fromTile < 0 || toTile < fromTile) {
       throw new IllegalArgumentException("bad tile range " + fromTile + " to " + toTile);
     }
     final long start = System.nanoTime();
-    BlockingQueue<FetchedTile> queue = new ArrayBlockingQueue<>(QUEUE_TILES);
-    // Keeps only its first completion, so failures caused by stopping do not hide the real one.
-    CompletableFuture<Void> outcome = new CompletableFuture<>();
-    CompletableFuture<Boolean> stopping =
-        stop.thenApply(v ->
-            outcome.completeExceptionally(
-                new PipelineException(Reason.STOPPED, "run on " + log.name(), null)));
-    EntryProcessor processor =
-        new EntryProcessor(
-            matcher,
-            threads,
-            queue,
-            sink,
-            () -> outcome.complete(null),
-            outcome::completeExceptionally);
+    int fetchers = (int) Math.max(1, Math.min(maxFetchPerLog, toTile - fromTile));
+    EntryProcessor.Run matching = processor.new Run(sink, fetchers);
     TileFetcher fetcher =
-        new TileFetcher(
-            src, log, permits(log), sink, queue, maxQueueSize, outcome::completeExceptionally);
-    try {
-      processor.start();
-      fetcher.start(LongStream.range(fromTile, toTile), threads);
-      outcome.get();
+        new TileFetcher(src, log, fromTile, toTile, permits(log), sink, matching, draining);
+    // A scope can only be ended from another thread by a task that fails: matching::await.
+    CompletableFuture<Void> stopping =
+        stop.thenRun(() ->
+            matching.fail(new PipelineException(Reason.STOPPED, "run on " + log.name(), null)));
+    try (UnitScope scope = scopes.open(Thread.ofVirtual().name("fc-fetch-", 0).factory())) {
+      try {
+        scope.fork(inContext(matching::await));
+        for (int i = 0; i < fetchers; i++) {
+          scope.fork(inContext(fetcher::run));
+        }
+        scope.join();
+      } finally {
+        matching.stop();
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new PipelineException(Reason.INTERRUPTED, "run on " + log.name(), e);
@@ -119,10 +121,12 @@ public final class Pipeline {
       throw new IllegalStateException("only PipelineExceptions are reported", e);
     } finally {
       stopping.cancel(false);
-      awaitStop(fetcher.stop(), processor.stop());
+      if (!matching.awaitIdle(STOP_MILLIS)) {
+        LOG.warn("threads of a stopped run did not end within {} ms", STOP_MILLIS);
+      }
     }
-    long requested = (toTile - fromTile) * TileClient.FULL_WIDTH;
-    long total = processor.entries.sum() + processor.rejected.sum();
+    long requested = fetcher.started() * TileClient.FULL_WIDTH;
+    long total = matching.entries.sum() + matching.rejected.sum();
     if (total != requested) {
       throw new PipelineException(
           Reason.WRONG_TOTAL,
@@ -134,14 +138,31 @@ public final class Pipeline {
     } catch (Throwable e) {
       throw new PipelineException(Reason.SINK_FAILED, "end of run on " + log.name(), e);
     }
-    if (processor.rejectedNames.sum() > 0) {
-      LOG.info("{}: {} names cannot be matched", log.name(), processor.rejectedNames.sum());
+    if (matching.rejectedNames.sum() > 0) {
+      LOG.info("{}: {} names cannot be matched", log.name(), matching.rejectedNames.sum());
     }
     return new RunStats(
-        processor.entries.sum(),
-        processor.rejected.sum(),
-        processor.alerts.sum(),
+        matching.entries.sum(),
+        matching.rejected.sum(),
+        matching.alerts.sum(),
+        matching.bytes.sum(),
         TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+  }
+
+  private interface Task {
+    void run() throws Exception;
+  }
+
+  /** Gives the task's thread the logging context of this one. */
+  private static Callable<?> inContext(Task task) {
+    Map<String, String> mdc = MDC.getCopyOfContextMap();
+    return () -> {
+      if (mdc != null) {
+        MDC.setContextMap(mdc);
+      }
+      task.run();
+      return null;
+    };
   }
 
   /** Alerts with a lower score are not worth storing. */
@@ -149,24 +170,9 @@ public final class Pipeline {
     return scorer.scoreFloor();
   }
 
-  /** Waits for the threads, but not forever: a sink or source may ignore the interrupt. */
-  private static void awaitStop(ExecutorService... executors) {
-    long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_MILLIS);
-    boolean interrupted = Thread.interrupted();
-    try {
-      for (ExecutorService e : executors) {
-        if (!e.awaitTermination(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
-          LOG.warn("threads of a stopped run did not end within {} ms", STOP_MILLIS);
-          return;
-        }
-      }
-    } catch (InterruptedException e) {
-      interrupted = true;
-    } finally {
-      if (interrupted) {
-        Thread.currentThread().interrupt();
-      }
-    }
+  /** What the units of a worker with this pipeline live in, too. */
+  public UnitScope.Kind scopes() {
+    return scopes;
   }
 
   /** Fetches of this log that could start now. */
@@ -174,12 +180,13 @@ public final class Pipeline {
     return permits(log).availablePermits();
   }
 
+  /** Fair, so that no unit waits for ever while others read the same log. */
   private Semaphore permits(LogInfo log) {
-    return permits.computeIfAbsent(log.name(), name -> new Semaphore(maxFetchPerLog));
+    return permits.computeIfAbsent(log.name(), name -> new Semaphore(maxFetchPerLog, true));
   }
 
-  /** The most tiles that were in the queue at once, over all runs. */
+  /** The most tiles that waited for a matching thread at once, over all runs. */
   long maxQueueSize() {
-    return maxQueueSize.get();
+    return processor.maxWaiting();
   }
 }

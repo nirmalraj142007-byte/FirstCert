@@ -40,6 +40,8 @@ public final class Main {
         case "index" -> IndexCommand.run(rest, System.out);
         case "match" -> MatchCommand.run(rest, System.out);
         case "replay" -> ReplayCommand.run(rest, System.out);
+        case "job" -> JobCommand.run(rest, System.out);
+        case "worker" -> WorkerCommand.run(rest);
         case "slice" -> SliceCommand.run(rest, System.out);
         case "tune" -> TuneCommand.run(rest, System.out);
         case "dataset" -> DatasetCommand.run(rest, System.out);
@@ -80,6 +82,11 @@ public final class Main {
         match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v1.json]
         replay --source fixtures|http --log <name> --from-tile <a> --to-tile <b, exclusive> \
       [--sink stdout|jdbc [--reuse]] [--threads <n>] [--index <file.fcix> | --watchlist <json>]
+        job create --log <a,b> --from <ISO> --to <ISO, exclusive> [--kind replay] \
+      [--watchlist <json>]
+        job create --log <a,b> --from-tile <n,n> --to-tile <n,n, exclusive> [--kind replay]
+        worker --job <id> [--source http|fixtures] [--threads <n>] \
+      [--index <file.fcix> | --watchlist <json>]
         tune [--slice build/tuning/slice] [--write-config] \
       [--feeds-public <data branch> --feeds-private <firstcert-feeds>]
         dataset names --slice <dir> --out <file>

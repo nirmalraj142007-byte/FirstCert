@@ -29,24 +29,22 @@ final class ApiCommand {
 
   static void run(List<String> args) {
     Args a = Args.parse(args, Set.of());
+    GracefulStop.run(stop -> serve(a, stop));
+  }
+
+  private static void serve(Args a, GracefulStop stop) throws InterruptedException {
+    CountDownLatch stopped = new CountDownLatch(1);
+    stop.onRequest(stopped::countDown);
     Config config = Config.fromEnv(System.getenv());
     // Before the server starts: a server that answers is one that is ready.
     BrandIndex index =
         index(
             Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST)),
             Path.of(config.indexDir()));
-    Db db = Db.open(config, true, CONNECTION_WAIT);
-    ApiServer server = ApiServer.start(config, db, () -> Optional.of(index));
-    Runtime.getRuntime()
-        .addShutdownHook(
-            new Thread(() -> {
-              server.stop();
-              db.close();
-            }));
-    try {
-      new CountDownLatch(1).await();
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
+    try (Db db = Db.open(config, true, CONNECTION_WAIT)) {
+      ApiServer server = ApiServer.start(config, db, () -> Optional.of(index));
+      stopped.await();
+      server.stop();
     }
   }
 

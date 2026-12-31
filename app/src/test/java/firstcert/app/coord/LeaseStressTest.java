@@ -116,7 +116,7 @@ class LeaseStressTest {
         }
       }
       long next = Math.min(done + step, l.endIdx());
-      TestDb.LEASES.commit(l, done, next, List.of(alert(l, done)), List.of());
+      TestDb.LEASES.commit(l, done, next, next - done, List.of(alert(l, done)), List.of());
       commits.increment();
       done = next;
     }
@@ -171,6 +171,17 @@ class LeaseStressTest {
               WHERE p.job_id = ? WINDOW w AS (PARTITION BY unit_id ORDER BY seq)) x
             WHERE old_upto <> coalesce(before, start_idx) OR epoch < epoch_before
               OR (after IS NULL AND new_upto <> end_idx)
+            """,
+            job));
+    // Also counted once each, although several workers did some of the units.
+    assertEquals(
+        List.of("1000 " + entries + " 0"),
+        TestDb.query(
+            """
+            SELECT count(*), sum(processed), sum(rejected)
+            FROM unit_audits a JOIN work_units u USING (unit_id)
+            WHERE u.job_id = ? AND a.processed + a.rejected = a.range_size
+              AND a.range_size = u.end_idx - u.start_idx
             """,
             job));
     // Every alert was stored under the epoch that held the unit then. A pair that does not match

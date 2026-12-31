@@ -173,6 +173,45 @@ class HeartbeaterIT {
     assertEquals(Optional.empty(), leases.claim(job, "b"));
   }
 
+  /** Its heartbeats all succeed. The other unit makes progress. */
+  @Test
+  void aUnitWithoutACommitIsGivenUpAndCanBeClaimed() throws InterruptedException {
+    long two =
+        JobPlanner.createReplayJob(
+            TestDb.DB,
+            TestDb.PROVENANCE,
+            List.of(new LogRange((short) 1, 0, 1024), new LogRange((short) 2, 0, 1024)));
+    AtomicInteger busyLost = new AtomicInteger();
+    try (Heartbeater h =
+        new Heartbeater(
+            new LeaseRepository(connection, LEASE),
+            Duration.ofMillis(150),
+            Duration.ofMillis(2_500))) {
+      Lease stuck = leases.claim(two, "a").orElseThrow();
+      long start = System.nanoTime();
+      h.hold(stuck, start, lost::incrementAndGet);
+      Heartbeater.Held busy =
+          h.hold(
+              leases.claim(two, "a").orElseThrow(), System.nanoTime(), busyLost::incrementAndGet);
+      while (lost.get() == 0) {
+        busy.committed();
+        Thread.sleep(20);
+      }
+      long millis = Duration.ofNanos(System.nanoTime() - start).toMillis();
+      assertTrue(millis >= 2_500 && millis < 5_000, millis + " ms");
+      Optional<Lease> next = Optional.empty();
+      while (next.isEmpty()) { // when the last heartbeat has run out
+        assertTrue(System.nanoTime() - start < Duration.ofSeconds(20).toNanos());
+        busy.committed();
+        Thread.sleep(20);
+        next = leases.claim(two, "b");
+      }
+      assertEquals(stuck.unitId(), next.get().unitId());
+      assertEquals(1, lost.get());
+      assertEquals(0, busyLost.get());
+    }
+  }
+
   @Test
   void anIntervalThatCannotKeepTheLeaseIsRefused() {
     for (Duration bad : List.of(Duration.ZERO, Duration.ofMillis(1_600), LEASE)) {
