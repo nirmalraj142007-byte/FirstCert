@@ -1,6 +1,6 @@
 # State
 
-Current phase: 13. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-30 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
+Current phase: 14. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-30 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -31,6 +31,15 @@ Current phase: 13. The matcher, its configuration, the watchlists and the phishi
 - 13: worker with several units. `Worker` (replaces `ReplayWorker`; used by `worker` and `replay --sink jdbc`) runs up to `FC_MAX_UNITS` (4) units at once on one shared `Pipeline`; `WatermarkTracker` alone decides what may be committed; `UnitScope` with a structured and an executor version (`FC_SCOPE`); one heartbeat statement for all units, and a unit without a commit for 2 minutes is given up; `JobPlanner` lets the logs take turns; `unit_audits` counts processed and rejected entries inside every commit; `GracefulStop` (exit code 0 after SIGTERM for `replay --sink jdbc`, `worker`, `api`); CLI `job create` and `worker`. app runs with `--enable-preview`. Tests: `WatermarkModelProperties`, `UnitScopeTest`, `WorkerIT`, `ThreadLeakTest` (stress, 100 units); CI runs the app tests with both scopes. Frozen paths unchanged against `frozen-v1` (R12, R13, R16).
   One-off numbers of 2026-12-31, not results: job of 247,296 entries over both logs (16 units, saved tiles). `kill -9` of one of two worker processes while it held 4 units with 50,176 committed entries: the other finished the job, 4 units had epoch 2, the 494 stored alerts equal those of a run with one worker by (detector, leaf_hash, brand_id, registrable), and `processed + rejected` equals `range_size` in all 16 units. Peak heap with 4 units 592 MiB (1 unit: 482) with `-Xmx2g`, and 536 (474) with the 614 MiB and the serial collector of the container; 4 units also finished with a heap of 250 MiB, more slowly.
   Local checks on 2026-12-31 passed: build (10000 jqwik tries), app tests with `FC_SCOPE=executor`, fuzz-short, stress, ui-check, script-tests, results-check, make up and down; `docker stop` gave exit code 0 for the api (0.7 s), a worker with 4 units on the live logs (6.9 s) and a replay stopped while it started.
+- 14: node kill on one machine. `fixtures fetch` (`LogCopier`, `SavedLog`) and `fixture-server` (`FixtureLogServer`, `FixtureServer`), `FC_LOG_BASE_URL`, `index build --if-missing`, `digest` (`DigestCli`, `JobResults`), `save-result`, `ResultFiles` for all results files of app; Compose services `fixture-log`, `index`, `worker` (profile `workers`, 1 GB and 640 MB of heap each); `chaos/reference_local.sh` and `kill_local.sh`; `results-check` requires env, git_sha and run_id in every raw file (R16, R18, R46, R67, R84).
+  Slice of 31 December 2026, 10:00 to 12:00 UTC, sycamore2027h1: 7,366 tiles, 1,885,696 entries, 1.18 GB. Reference 20261231T155010Z-17901b: one worker, 4,292 alerts, 151 s. Two kill runs in a row (env=local, in `results/raw/failure/`), three workers, the second killed with half of the 116 units done:
+
+  | run | units held | reclaim, longest / median | entries fetched twice | missing / extra / changed alerts | digest | open units / wrong audits |
+  |-----|-----------|---------------------------|-----------------------|----------------------------------|--------|---------------------------|
+  | 20261231T155204Z-bc0d3d | 4 | 10.83 / 10.25 s | 19,712 (77 tiles) | 0 / 0 / 0 | equal | 0 / 0 |
+  | 20261231T155408Z-8df93a | 4 | 9.60 / 8.59 s | 19,456 (76 tiles) | 0 / 0 / 0 | equal | 0 / 0 |
+
+  Predicted: at most 15 s, nothing lost, nothing twice. All containers together used at most 2.6 GB (limits: 4.4 GB). A reference with one alert more made the script fail, as it should. Local checks on 2026-12-31 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, script-tests, results-check, make up and down.
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -95,6 +104,7 @@ Current phase: 13. The matcher, its configuration, the watchlists and the phishi
 | 11 | 2026-12-28 / 2026-12-29 | 2.0 | ~6.0 (est.) | 11: tuning, evaluation rules, freeze | pass, frozen on 2026-12-30 |
 | 12 | 2026-12-30 | 2.0 | ~1.0 (est.) | 12: alert key V5, leases, heartbeats, epoch fencing | pass |
 | 13 | 2026-12-31 | 2.0 | ~1.5 (est.) | 13: worker with 4 units, watermark, structured concurrency, graceful stop | pass |
+| 13 | 2026-12-31 | 2.0 | ~0.7 (est.) | 14 (gate 3): kill of one of three workers under load, twice in a row: reclaimed in 10.8 and 9.6 s, digest equal to the reference | pass |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 

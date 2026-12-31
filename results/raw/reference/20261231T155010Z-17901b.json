@@ -1,0 +1,19 @@
+{
+  "run_id" : "20261231T155010Z-17901b",
+  "env" : "local",
+  "git_sha" : "4d8b7ad45eb6812a46233c45f2c487adbe654851",
+  "kind" : "reference",
+  "job_id" : 15,
+  "range" : [ {
+    "log" : "sycamore2027h1",
+    "from" : 2145807104,
+    "to" : 2147692800
+  } ],
+  "entries" : 1885696,
+  "processed" : 1885696,
+  "rejected" : 0,
+  "watchlist_sha256" : "1e53143a66212a4ce21b959630b6fea0da76ed9ff0065fef0cacf9970750f495",
+  "scorer_sha256" : "f56411d2dccbbc2230b9141e670161a3bc5369f1cdc215a6df9eb5c456cac737",
+  "alerts" : 4292,
+  "digest" : "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9"
+}

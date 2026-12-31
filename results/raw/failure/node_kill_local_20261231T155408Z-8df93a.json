@@ -1,0 +1,60 @@
+{
+  "run_id" : "20261231T155408Z-8df93a",
+  "env" : "local",
+  "git_sha" : "4d8b7ad45eb6812a46233c45f2c487adbe654851",
+  "kind" : "node_kill",
+  "workers" : 3,
+  "job_id" : 17,
+  "range" : [ {
+    "log" : "sycamore2027h1",
+    "from" : 2145807104,
+    "to" : 2147692800
+  } ],
+  "reference_run_id" : "20261231T155010Z-17901b",
+  "units" : 116,
+  "units_done_at_kill" : 59,
+  "units_of_others_at_kill" : 8,
+  "units_held_before_kill" : [ 398, 399, 402, 406 ],
+  "units_held" : [ {
+    "unit_id" : 398,
+    "epoch" : 1,
+    "entries_left" : 6144,
+    "reclaim_s" : 7.63
+  }, {
+    "unit_id" : 399,
+    "epoch" : 1,
+    "entries_left" : 8192,
+    "reclaim_s" : 8.29
+  }, {
+    "unit_id" : 402,
+    "epoch" : 1,
+    "entries_left" : 13312,
+    "reclaim_s" : 8.89
+  }, {
+    "unit_id" : 406,
+    "epoch" : 1,
+    "entries_left" : 16384,
+    "reclaim_s" : 9.6
+  } ],
+  "not_reclaimed" : 0,
+  "reclaim_s" : 9.6,
+  "reclaim_median_s" : 8.59,
+  "predicted_reclaim_s" : 15,
+  "prediction_met" : true,
+  "tile_requests" : 7442,
+  "tiles" : 7366,
+  "requests_not_found" : 0,
+  "refetched_entries" : 19456,
+  "alerts" : 4292,
+  "digest" : "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+  "digest_match" : true,
+  "missing_keys" : 0,
+  "extra_keys" : 0,
+  "changed_alerts" : 0,
+  "open_units" : 0,
+  "bad_audits" : 0,
+  "processed" : 1885696,
+  "rejected" : 0,
+  "memory_peak_mib" : 2581,
+  "passed" : true
+}
