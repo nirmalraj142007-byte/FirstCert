@@ -107,6 +107,8 @@ project(":app") {
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("jackson-databind").get())
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("hikaricp").get())
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("micrometer-core").get())
+        // SipHash for the null baseline.
+        add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("guava").get())
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("flyway-core").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("flyway-postgresql").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("postgresql").get())
@@ -188,17 +190,11 @@ project(":bench") {
         add("jmhImplementation", project(":core"))
         // Decodes the fixture tiles that the benchmark's names come from.
         add("jmhImplementation", project(":ct"))
+        add("jmhImplementation", libs.findLibrary("jol-core").get())
         add("jmhCompileOnly", libs.findLibrary("jspecify").get())
     }
     extensions.configure<me.champeau.jmh.JmhParameters> {
         jmhVersion = libs.findVersion("jmh").get().requiredVersion
-        // What make bench-quick runs and scripts/regen.py reads; TypoBench is started by hand.
-        includes = listOf("ContainmentBench")
-        // The same fixed heap for every engine.
-        jvmArgs = listOf("-Xms2g", "-Xmx2g")
-        profilers = listOf("gc")
-        resultFormat = "JSON"
-        failOnError = true
     }
     // JMH's generated code is not ours to check.
     tasks.named<JavaCompile>("jmhCompileGeneratedClasses") {

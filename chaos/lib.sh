@@ -63,20 +63,8 @@ cleanup() {
   exit "$status"
 }
 
-# Starts the database, the fixture server and, if there is none yet, builds the shared index.
-start_services() {
-  local tool sha image_sha
-  for tool in docker jq; do command -v $tool >/dev/null || die "$tool is missing"; done
-  [ -f .env ] || die "copy .env.example to .env first"
-  [ -f "$SLICE/range.json" ] || die "run make fixtures first"
-  [ -x app/build/install/firstcert/bin/firstcert ] || die "run ./gradlew :app:installDist first"
-  sha=$(git rev-parse HEAD)
-  [ -z "$(git status --porcelain --untracked-files=no)" ] || sha=$sha-dirty
-  image_sha=$(docker image inspect firstcert:local -f '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^FC_GIT_SHA=//p')
-  [ "$sha" = "$image_sha" ] || die "the image is of commit ${image_sha:-unknown}, not $sha: run make chaos-build"
-  [ "$TRIAL_TILES" != 0 ] || [[ $sha != *-dirty ]] || die "commit first: a result needs a clean commit"
-  [ -z "$(ids "${MINE[@]}")" ] || die "there are containers of ${MINE[*]} already; remove them first"
-
+# Reads the login of the database, remembers what is running, and cleans up at the end.
+prepare_database() {
   # As Compose reads .env. Never printed.
   db_user=$(docker compose config --format json | jq -r .services.worker.environment.FC_DB_USER)
   db_password=$(docker compose config --format json | jq -r .services.worker.environment.FC_DB_PASSWORD)
@@ -93,9 +81,29 @@ start_services() {
   docker network inspect firstcert_default >/dev/null 2>&1 || network_was=absent
   trap cleanup EXIT
   trap 'exit 130' INT TERM
+}
 
-  say "starting the database and the fixture server, looking for the index"
+start_database() {
   docker compose up -d --wait --no-recreate postgres 2>>"$OUT/compose.log" || die "postgres did not start"
+}
+
+# Starts the database, the fixture server and, if there is none yet, builds the shared index.
+start_services() {
+  local tool sha image_sha
+  for tool in docker jq; do command -v $tool >/dev/null || die "$tool is missing"; done
+  [ -f .env ] || die "copy .env.example to .env first"
+  [ -f "$SLICE/range.json" ] || die "run make fixtures first"
+  [ -x app/build/install/firstcert/bin/firstcert ] || die "run ./gradlew :app:installDist first"
+  sha=$(git rev-parse HEAD)
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || sha=$sha-dirty
+  image_sha=$(docker image inspect firstcert:local -f '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^FC_GIT_SHA=//p')
+  [ "$sha" = "$image_sha" ] || die "the image is of commit ${image_sha:-unknown}, not $sha: run make chaos-build"
+  [ "$TRIAL_TILES" != 0 ] || [[ $sha != *-dirty ]] || die "commit first: a result needs a clean commit"
+  [ -z "$(ids "${MINE[@]}")" ] || die "there are containers of ${MINE[*]} already; remove them first"
+
+  prepare_database
+  say "starting the database and the fixture server, looking for the index"
+  start_database
   docker compose up -d --wait --no-deps fixture-log 2>>"$OUT/compose.log" || die "fixture-log did not start"
   docker compose run --rm -T --no-deps index >"$OUT/index.log" 2>&1 || die "no index, see $OUT/index.log"
 

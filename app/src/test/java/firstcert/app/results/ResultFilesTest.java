@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,6 +32,16 @@ class ResultFilesTest {
             + "\",\"alerts\":3}",
         doc.toString());
     assertFalse(Files.exists(file.resolveSibling(file.getFileName() + ".tmp")));
+  }
+
+  @Test
+  void everyLineOfACsvSaysWhereItComesFrom(@TempDir Path dir) throws IOException {
+    Path file = ResultFiles.writeCsv(dir, RUN, "day,entries", List.of("a,1", "b,2"));
+    assertEquals(RUN.runId() + ".csv", file.getFileName().toString());
+    String origin = "," + RUN.runId() + ",local," + RUN.gitSha();
+    assertEquals(
+        List.of("day,entries,run_id,env,git_sha", "a,1" + origin, "b,2" + origin),
+        Files.readAllLines(file));
   }
 
   @Test

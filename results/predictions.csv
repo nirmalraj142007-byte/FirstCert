@@ -1,0 +1,20 @@
+prediction,predicted,measured,result,note,run_id,env,git_sha
+"Index, exact and typo matches, 200,000 brands, one core","at least 50,000 names/s",,not measured yet,,,,
+"Index with approximate matches, 200,000 brands, median",at most 40 µs per name,,not measured yet,,,,
+"Naive search, exact matches, 200,000 brands",at most 200 names/s,318 names/s,missed,,20261226T171340Z-7aad84,local,0edfeb2c0f3d520a90beba1e59d0ed3f246e2435
+"Memory of the index, 200,000 brands",at most 200 MB,,not measured yet,,,,
+"Memory of a HashMap<String,int[]> with the same keys",at least 600 MB,,not measured yet,,,,
+"Recall at least 6 hours before the listing, 500 alerts a day: FirstCert",20 to 40%,,not measured yet,,,,
+"Recall at least 6 hours before the listing, 500 alerts a day: phishing_catcher",5 to 15%,,not measured yet,,,,
+"Recall at least 6 hours before the listing, 500 alerts a day: phishing_catcher with the phished brands",10 to 25%,,not measured yet,,,,
+"Recall at least 6 hours before the listing, 500 alerts a day: dnstwist",at most 5%,,not measured yet,,,,
+"Recall at least 6 hours before the listing, 500 alerts a day: random order",about 0,,not measured yet,,,,
+"Replay on one t4g.small, limited by the network","about 10,000 entries/s",,not measured yet,,,,
+Replay with 4 workers instead of one,at least 3.3 times as fast,,not measured yet,,,,
+Recovery after a node was killed,at most 15 s,11.1 s,met,The worst of 6 kills on one machine.,20270101T061047Z-c7381a,local,ef33823aed6dda09f4533c22bb8bb9bbed5537b9
+Alerts lost after a node was killed,0,0,met,The worst of 6 kills on one machine.,20261231T155204Z-bc0d3d,local,4d8b7ad45eb6812a46233c45f2c487adbe654851
+Alerts stored twice or added after a node was killed,0,0,met,The worst of 6 kills on one machine.,20261231T155204Z-bc0d3d,local,4d8b7ad45eb6812a46233c45f2c487adbe654851
+Embarrassing if it happens: FirstCert under 1.5 times phishing_catcher with the phished brands,does not happen,,not measured yet,,,,
+"Embarrassing if it happens: more than 5,000 alerts a day with under 5% precision at K",does not happen,,not measured yet,,,,
+Embarrassing if it happens: under 2 times as fast with 4 workers,does not happen,,not measured yet,,,,
+Embarrassing if it happens: fewer than 100 evaluation domains,does not happen,,not measured yet,,,,

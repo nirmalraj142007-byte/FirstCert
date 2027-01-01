@@ -1,17 +1,20 @@
 package firstcert.app.results;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 
 /**
- * The one place that writes JSON results files, under {@code results/raw/<kind>/}: every one says
- * which run, environment and commit it comes from, and is there completely or not at all.
+ * The one place that writes results files, under {@code results/raw/<kind>/}: every one says which
+ * run, environment and commit it comes from, and is there completely or not at all.
  */
 public final class ResultFiles {
   /** From the root of the repository. */
@@ -50,11 +53,32 @@ public final class ResultFiles {
           }
           doc.set(f.getKey(), f.getValue());
         });
+    try {
+      return write(dir, name, JSON.writeValueAsBytes(doc));
+    } catch (JsonProcessingException e) {
+      throw new IllegalArgumentException("not JSON", e);
+    }
+  }
+
+  /**
+   * Writes {@code <dir>/<run_id>.csv}. {@code run_id}, {@code env} and {@code git_sha} are the last
+   * three columns.
+   *
+   * @param rows lines without those three
+   */
+  public static Path writeCsv(Path dir, RunInfo run, String header, List<String> rows) {
+    StringBuilder text = new StringBuilder(header + ",run_id,env,git_sha\n");
+    String origin = "," + run.runId() + "," + run.env() + "," + run.gitSha() + "\n";
+    rows.forEach(row -> text.append(row).append(origin));
+    return write(dir, run.runId() + ".csv", text.toString().getBytes(StandardCharsets.UTF_8));
+  }
+
+  private static Path write(Path dir, String name, byte[] content) {
     Path file = dir.resolve(name);
     Path tmp = dir.resolve(name + ".tmp");
     try {
       Files.createDirectories(dir);
-      JSON.writeValue(tmp.toFile(), doc);
+      Files.write(tmp, content);
       Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } catch (IOException e) {
       throw new UncheckedIOException("cannot write " + file, e);

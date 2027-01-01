@@ -25,9 +25,9 @@ import org.openjdk.jmh.annotations.Warmup;
 
 /**
  * Time of the brand index per certificate name on one thread, for exact matches alone, with typos,
- * and with typos and approximate matches. {@code all} are the names of {@link ContainmentBench};
- * {@code unlisted} leaves out those of Tranco domains, which end at the first check. Building is
- * not measured.
+ * and with typos and approximate matches. {@code all} are the names of {@link MatchBench}; {@code
+ * unlisted} leaves out those of Tranco domains, which end at the first check. Building is not
+ * measured.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)

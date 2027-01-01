@@ -20,7 +20,7 @@ const ORIGINAL_K = 500
 const ENOUGH = 300
 const NONE = 'No evaluation yet'
 
-type Loaded = { [N in Exclude<keyof Results, 'jmh'>]: Results[N] | null }
+type Loaded = { [N in Exclude<keyof Results, 'jmh' | 'jol' | 'predictions'>]: Results[N] | null }
 
 async function loadAll(signal: AbortSignal): Promise<Loaded> {
   const [headline, brand_curve, precision_at_k, coverage] = await Promise.all([

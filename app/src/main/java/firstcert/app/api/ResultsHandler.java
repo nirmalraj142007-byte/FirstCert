@@ -12,7 +12,16 @@ final class ResultsHandler implements HttpHandler {
   static final String PREFIX = "/api/results/";
 
   private static final Set<String> NAMES =
-      Set.of("headline", "brand_curve", "precision_at_k", "coverage", "scaleout", "jmh", "failure");
+      Set.of(
+          "headline",
+          "brand_curve",
+          "precision_at_k",
+          "coverage",
+          "scaleout",
+          "jmh",
+          "jol",
+          "predictions",
+          "failure");
 
   private final Path dir;
 

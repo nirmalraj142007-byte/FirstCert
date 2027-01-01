@@ -87,10 +87,29 @@ export interface Origin {
   git_sha: string
 }
 
-/** GET /api/results/jmh. The columns are whatever the summary has. */
-export interface Jmh extends Origin {
+/** A table of results, GET /api/results/jol for example. The columns are whatever its file has. */
+export interface ResultTable extends Origin {
   columns: string[]
   rows: Record<string, string | number | null>[]
+}
+
+/** GET /api/results/predictions: each one of preregistration.md beside its result, met or not. */
+export interface Predictions extends Origin {
+  rows: {
+    prediction: string
+    predicted: string | number
+    measured: string | number | null
+    result: 'met' | 'missed' | 'not measured yet'
+    note: string | null
+    /** Of the measurement, null if there is none. */
+    run_id: string | null
+    env: string | null
+    git_sha: string | null
+  }[]
+}
+
+/** GET /api/results/jmh. */
+export interface Jmh extends ResultTable {
   charts: (Origin & { file: string; title: string })[]
 }
 
@@ -146,4 +165,6 @@ export interface Results {
   precision_at_k: PrecisionAtK
   coverage: Coverage
   jmh: Jmh
+  jol: ResultTable
+  predictions: Predictions
 }

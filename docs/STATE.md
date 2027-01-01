@@ -76,9 +76,13 @@ Current phase: 16b. The matcher, its configuration, the watchlists and the phish
 - `docker compose exec postgres psql -U firstcert -c "SELECT count(*) FROM alerts"`: look into the database
 - CLI logs (JSON) go to stderr; command output goes to stdout
 - `python3 scripts/pc_diff.py`: regenerates `baselines/phishing-catcher/` (tables and expected scores) from the pinned original; needs git and uv
-- `make bench-quick`: 10 to 15 minutes; needs a clean commit and an idle machine (Windows host included), otherwise it stops; writes `results/raw/jmh/<run_id>.json` and `.env.json`. `python3 scripts/bench_quick.py --allow-load` records the load instead of stopping
+- `make bench`: all paths, engines and sizes, about 80 minutes; needs a clean commit, 5 GB free and an idle machine (Windows host included), otherwise it stops; writes `results/raw/jmh/<run_id>.json` and `.env.json`. `make bench-quick`: exact matches only, 10 to 15 minutes. `python3 scripts/bench.py --allow-load` records the load instead of stopping; `--trial` runs everything once briefly and saves nothing
+- `make jol`: memory of the index and of two hash maps with the same keys, 6 minutes, up to 5 GB; `results/raw/jol/<run_id>.csv`
+- `make jfr-local`: replays `fixtures/slice` with Java Flight Recorder and compares the digest with the reference job; about 5 minutes; text summaries in `results/raw/jfr/`, the recording stays in `build/jfr/` (never commit or send it)
+- `B null-counts --from 2027-01-01 --to 2027-01-15` (B = `app/build/install/firstcert/bin/firstcert`): log entries of each day that is over, `results/raw/null/<run_id>.csv`; `--out build/null` for a try
+- `make eval-count`: listed domains since 1 January as totals, adds a row to "Evaluation counts" below; commit first
 - `./gradlew :bench:jmhJar`, then in `bench/`: `java -Xms2g -Xmx2g -jar build/libs/bench-0.1.0-jmh.jar TypoBench -p brands=200000 -f 2` (options as in JMH): time per name of exact, exact + typo and exact + typo + approx, for all names and for those not on the Tranco list
-- `make results` / `make results-check`: `results/jmh_summary.csv` and `results/charts/scaling.svg` from the raw outputs / fails if the committed ones are missing or differ, passes with "no results yet" without raw files (also in CI)
+- `make results` / `make results-check`: every file in `results/` outside `raw` (`jmh_summary.csv`, `jol.csv`, `jfr_fix.csv`, `predictions.csv`, charts, JSON for the page) from the raw outputs / fails if the committed ones are missing or differ, passes with "no results yet" without raw files (also in CI)
 - `JAVA_OPTS=-Xmx4g app/build/install/firstcert/bin/firstcert tune [--feeds-public <checkout> --feeds-private <checkout>]`: applies the tuning rules to `build/tuning/slice`, prints the numbers, writes `results/raw/tuning/<run_id>.json`, `build/tuning/top200.csv` and `top200_domains.csv`; `--write-config` also writes `config/`
 - Scorer v2, all files private under `build/scorer-v2/` (B = `app/build/install/firstcert/bin/firstcert`, feeds as for `tune`): `B dataset names --slice build/tuning/slice --out names-1210.tsv`; `B dataset listings --feeds-public <dir> --feeds-private <dir> --out build/scorer-v2`; `B dataset features --names names-1210.tsv --listed listed.txt --positives train.tsv --out features.bin`; `build/results-venv/bin/python scripts/train_scorer.py --features features.bin --positives 3454 --workers 4` (4 minutes, writes `config/scorer-v2.json` and `stopwords-v3.txt`); `B dataset floor --slice build/tuning/slice --scorer config/scorer-v2.json --write-config`
 - `python3 scripts/compare_detectors.py --names <names.tsv> --data build/scorer-v2 --trial`: the five detectors on training domains, no result file. Without `--trial` it was the test of amendment 3 and refuses a second run. `python3 scripts/phished_brands.py`: the top-500 brand list, private
@@ -86,7 +90,7 @@ Current phase: 16b. The matcher, its configuration, the watchlists and the phish
 - `java -Xms2g -Xmx2g -jar build/libs/bench-0.1.0-jmh.jar ScorerBench` in `bench/`: time of V1 and v2. One-off on 2026-12-28, not results: 1.6 and 1.9 us per name for the scores, 47 and 48 us with matching. v3 with `-p scorer=../build/scorer-v3/rehearsal-20261226/config/v3.json`, one-off on 2026-12-29 with wide errors: 4.6 us (v2 then 2.3), with matching 61 us (v2 57); its weights file has 620 KB, and a replay of the fixtures needs as much memory as with v2 (453 and 467 MiB)
 - `make freeze`: owner only, once: tags `frozen-v1` and pushes the tag. Keep `build/index/watchlist-v1.fcix` afterwards
 - Index file for the evaluation: `build/index/watchlist-v1.fcix`, SHA-256 `147b177faa1707d2ae9d19b4c51d5fcfc5dfca613ee9336341f7c194f7fff289`, built on 2026-12-28. It holds secret keys: git-ignored (`*.fcix`, `build/`), never to be published, copied to a bucket or put into an image. If it is lost, a rebuild has another hash but must give identical matches (`RebuiltIndexTest`); then note the new hash here and say so in the evaluation.
-- `bench demo`: placeholders, print "added in a later phase"
+- `make demo`: placeholder, prints "added in a later phase"
 - `make fixtures`: 31 December 2026, 10:00 to 12:00 UTC of sycamore2027h1 into `fixtures/slice` (not in git): 7,366 tiles, 1,885,696 entries, about 1.2 GB, about 20 minutes; run again it goes on where it stopped. `make fixtures-pack`: parts under 2 GB for a release, needs `zstd`
 - `make reference-local`, then `make kill-local` (needs `jq`, a clean commit, ports 5432 free or `make up` running): one worker over the slice, then three with the second one killed; results in `results/raw/reference/` and `results/raw/failure/`. The reference job has to stay in the database. `chaos/kill_local.sh --trial 1600` (after `chaos/reference_local.sh --trial 1600`) takes under a minute and writes only to `build/chaos/`, where the logs of every run are too
 - `make outage-local` (like `kill-local`, about 5 minutes): three workers, the log is cut off the network for 3 minutes at half of the job; result in `results/raw/failure/`. `--trial 1600` cuts it for 15 s only
@@ -127,6 +131,12 @@ Current phase: 16b. The matcher, its configuration, the watchlists and the phish
 | 14 | 2027-01-01 | 2.0 | ~1.0 (est.) | 16b: cluster, results and bench pages | pass: a kill test watched on /cluster, 4 expired units seen and taken over within 11 s, every tile proven |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
+
+## Evaluation counts
+Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`), with the rate per day. Before rules 3 and 4, which need certificates. Not a pass or fail while the period is short: PhishStats and OpenPhish publish late, so the last hours are never complete.
+
+| period (UTC) | days | main group, own | main group, hosting | CERT Polska only, own | CERT Polska only, hosting | run |
+|---|---|---|---|---|---|---|
 
 ## AWS sessions
 | date | start | end | instances | checklist result |

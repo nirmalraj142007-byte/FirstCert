@@ -27,7 +27,7 @@ import org.openjdk.jmh.annotations.Warmup;
 
 /**
  * Time per certificate name on one thread with 200,000 brands, for the scores of matches that are
- * already found and for matching and scoring together. Names as in {@link ContainmentBench}.
+ * already found and for matching and scoring together. Names as in {@link MatchBench}.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)

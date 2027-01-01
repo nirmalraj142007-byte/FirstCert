@@ -4,7 +4,8 @@ build/
 *.iml
 .env
 fixtures/slice/
-results/raw/jfr/*.jfr
+# Recordings hold environment variables, with the database password
+*.jfr
 __pycache__/
 .venv/
 .jqwik-database

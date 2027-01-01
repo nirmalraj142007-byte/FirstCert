@@ -37,7 +37,9 @@ Version substitutions (reasons also in DECISIONS.md):
 - `core`: pure Java, no network. `ct`: CT log client (depends on core).
 - `app`: pipeline, coordinator, API, evaluator, CLI `firstcert`
   (`firstcert.app.cli.Main`); depends on core and ct.
-- `bench`: JMH (`bench/src/jmh`); depends on core and ct.
+- `bench`: JMH (`bench/src/jmh`); depends on core and ct. `MatchBench`: paths exact, typo, approx (each contains the one before)
+  and full (a whole log entry, `EntryMatcher`, which follows app's `EntryProcessor` and `CertificateMatcher`: change both), three
+  engines; a combination that does not exist or fit is skipped with a reason, never estimated. `JolReport`: memory.
 - `phishing-catcher` (folder `baselines/phishing-catcher/`): port of phishing_catcher, GPL-3.0-only,
   uses no other module. Never copy from it into the Apache-2.0 modules; docs/licences.md.
 Root package `firstcert` (no domain is claimed). All build logic is in the root
@@ -61,6 +63,8 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   the private files under `build/scorer-v2/` for training v2 and for `scripts/compare_detectors.py`, the one test of amendment 3.
   `ListingTable`, `SliceDomains`, `PieceFile` make those under `build/scorer-v3/` for `scripts/rehearse.py` (amendment 4);
   `StoredDomains` counts domains above the floor without a stored alert (none since V5).
+- `app/detect/NullDetector`: the null baseline: a random order of the registrable domains of each day, from a hash with a fixed seed.
+  `EvalCount` (CLI `eval count`): totals of the domains for the evaluation, never a domain itself.
 - `app/coord`: `JobPlanner`, `LeaseRepository`, `Heartbeater`, `Lease`, `Worker`, `WatermarkTracker`, `UnitScope`. Only PostgreSQL's
   clock decides who may claim a unit; only the epoch decides who may commit, so a late commit counts if nobody has claimed the
   unit since. All writes of progress, alerts, rejected entries, `tile_roots` and `unit_audits` go through `LeaseRepository.commit`
@@ -146,6 +150,10 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
 - `DbProxy` in the tests cuts connections to the real PostgreSQL around a COMMIT.
 - Tests that need PostgreSQL use `TestDb` (Testcontainers, `postgres:17`) and a job of their own.
 - Summaries and charts in `results/` come only from `results/raw` through `scripts/regen.py`
-  (`make results`; CI runs `make results-check`). Commit before `make bench-quick`.
+  (`make results`; CI runs `make results-check`). Every prediction of preregistration.md stands beside its result in
+  `results/predictions.csv`, missed ones too. `scripts/bench.py`, `jol_report.py` and `jfr_local.sh` need a clean commit; nothing else
+  may run during `make bench`.
+- Never commit or send a `.jfr` file: it holds environment variables, so the database password. Text summaries only; `jfr_local.sh`
+  looks for the password in them, CI refuses tracked recordings.
 - CT specs and log choice: docs/logs.md.
 - Commit messages: `phase <n>: <summary> (R..)`.

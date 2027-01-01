@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: chaos-build build test fuzz-short stress ui-check web-dev up down logs fixtures fixtures-pack reference-local kill-local outage-local bench bench-quick results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
+.PHONY: chaos-build build test fuzz-short stress ui-check web-dev up down logs fixtures fixtures-pack reference-local kill-local outage-local bench bench-quick jol jfr-local eval-count results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
 
 build:
 	./gradlew build
@@ -76,12 +76,28 @@ kill-local: chaos-build
 outage-local: chaos-build
 	chaos/log_outage_local.sh
 
+# Every path, engine and size. Needs a clean commit, 5 GB of free memory and an otherwise idle
+# machine, for about an hour.
 bench:
-	@echo "added in a later phase"
+	python3 scripts/bench.py
 
-# 10 to 15 minutes; needs a clean commit and an otherwise idle machine.
+# Exact matches only, 10 to 15 minutes.
 bench-quick:
-	python3 scripts/bench_quick.py
+	python3 scripts/bench.py --quick
+
+# Memory of the index and of hash maps, with normal and with compact object headers.
+jol:
+	python3 scripts/jol_report.py
+
+# Replays the slice with Java Flight Recorder. The recording stays in build/: it is never committed.
+jfr-local:
+	./gradlew -q :app:installDist :bench:jmhJar
+	scripts/jfr_local.sh
+
+# Listings of each feed since January, as totals only; adds a row to docs/STATE.md.
+eval-count:
+	./gradlew -q :app:installDist
+	scripts/eval_count.sh
 
 # Python 3.12 with the pinned matplotlib, from uv if there is one.
 RESULTS_VENV := build/results-venv

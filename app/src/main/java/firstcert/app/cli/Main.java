@@ -54,6 +54,8 @@ public final class Main {
         case "save-result" -> SaveResultCommand.run(rest, System.in, System.out);
         case "tune" -> TuneCommand.run(rest, System.out);
         case "dataset" -> DatasetCommand.run(rest, System.out);
+        case "eval" -> EvalCommand.run(rest, System.out);
+        case "null-counts" -> NullCountsCommand.run(rest, System.out);
         case "freeze-message" -> FreezeCommand.run(rest, System.out);
         case "api" -> ApiCommand.run(rest);
         default -> throw new Args.UsageException("unknown command: " + command);
@@ -112,6 +114,9 @@ public final class Main {
         dataset features --names <file> --listed <file> --positives <file> --out <file>
         dataset scores --names <file> --out <file> [--scorer <json>]
         dataset floor --slice <dir> --scorer <json> [--write-config]
+        eval count --since <date> --until <ISO> --feeds-public <dir> --feeds-private <dir> \
+      --openphish <file>
+        null-counts --from <date> --to <date, inclusive> [--log <a,b>]
         freeze-message
         api [--watchlist data/watchlist/watchlist-v1.json]\
       """;
