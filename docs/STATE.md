@@ -41,6 +41,8 @@ Current phase: 15. The matcher, its configuration, the watchlists and the phishi
 
   Predicted: at most 15 s, nothing lost, nothing twice. All containers together used at most 2.6 GB (limits: 4.4 GB). A reference with one alert more made the script fail, as it should. Local checks on 2026-12-31 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, script-tests, results-check, make up and down.
 - 15: audit and retro-hunt. ct: `CheckpointVerifier`, `VerifiedCheckpoint`, `MerkleVerifier`, `MerkleTree`, `LogFiles`; migration V6; the worker stores the Merkle root of every tile in the commit of its alerts; `firstcert.app.coord.Auditor` and CLI `audit`, also a step of `chaos/kill_local.sh`; `AddedBrands`, `job create --kind retrohunt --delta-brands`. A bad signature stops every command that uses a checkpoint. Tests: `CheckpointVerifierTest`, `MerkleVerifierTest`, `AuditorIT`, `BadCheckpointTest`, `RetroHuntIT`, `AddedBrandsTest`, `BackpressureIT` (PostgreSQL paused for 10 s: 256 of 384 tiles fetched, at most 64 waiting, live heap +23 MiB, same digest). Frozen paths unchanged against `frozen-v1` (R1, R11, R17, R20, R49).
+  Kill run with audit 20270101T061047Z-c7381a (env=local): killed with 58 of 116 units done, 4 units reclaimed in 8.7 to 11.1 s (predicted at most 15), digest equal to the reference, 19,456 entries read twice. Its audit 20270101T061046Z-2c52fb: 116 units, 0 gaps, 0 duplicates, all 7,366 tiles proven against the checkpoint of size 2,151,056,422. Failed audits, one-off and only in `build/`: job 17 from before V6 (7,366 tiles not available); a retro-hunt job of 128 tiles with one bit of one stored root changed (1 tile wrong, 127 proven).
+  In the full build one old test failed once: `PipelineTest.aSinkThatIgnoresInterruptsCannotHoldUpTheReport` expected both workers to have delivered a tile when the run is stopped, without waiting for it. It did not happen again in 40 repetitions under load; the test now waits. Local checks on 2027-01-01 passed: build (10000 jqwik tries), app tests with `FC_SCOPE=executor`, fuzz-short, stress, ui-check, script-tests, results-check, make up and down.
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -109,6 +111,7 @@ Current phase: 15. The matcher, its configuration, the watchlists and the phishi
 | 12 | 2026-12-30 | 2.0 | ~1.0 (est.) | 12: alert key V5, leases, heartbeats, epoch fencing | pass |
 | 13 | 2026-12-31 | 2.0 | ~1.5 (est.) | 13: worker with 4 units, watermark, structured concurrency, graceful stop | pass |
 | 13 | 2026-12-31 | 2.0 | ~0.7 (est.) | 14 (gate 3): kill of one of three workers under load, twice in a row: reclaimed in 10.8 and 9.6 s, digest equal to the reference | pass |
+| 14 | 2027-01-01 | 2.0 | ~0.8 (est.) | 15: signed checkpoints, audit by tile roots, retro-hunt, backpressure | pass: audit of a kill run proves 7,366 of 7,366 tiles |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
