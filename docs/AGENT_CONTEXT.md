@@ -65,7 +65,9 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   clock decides who may claim a unit; only the epoch decides who may commit, so a late commit counts if nobody has claimed the
   unit since. All writes of progress, alerts, rejected entries, `tile_roots` and `unit_audits` go through `LeaseRepository.commit`
   (only `Auditor` adds its verdict: `checkpoint_size`, `root_ok`); never write them
-  elsewhere, never retry a fenced commit. Units of a tail have owner `local`, epoch 0 and no expiry.
+  elsewhere, never retry a fenced commit. `commit` itself repeats after a transient error (`DbErrors`, by SQL state) and
+  recognises its own commit if the connection broke during COMMIT. Repeatable transactions use `Db.retrying`, others
+  `Db.transaction`. Units of a tail have owner `local`, epoch 0 and no expiry.
 - `Worker` runs a job, `FC_MAX_UNITS` (4) units at once; `worker` and `replay --sink jdbc` both use it. One `Pipeline` per process: fetches
   per log, 64 waiting tiles and matching threads are totals for all its units. `WatermarkTracker` alone decides what may be
   committed; `TileSequencer` holds the results until then. No unit has a deadline: `Heartbeater` gives one up when its lease is lost
@@ -77,15 +79,20 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
 - `app/fixtures`: `LogCopier` saves tiles as the log sent them (`fixtures fetch`), `SavedLog` is their layout (`.gz` = came with
   Content-Encoding gzip), `FixtureServer` serves them and counts requests (`/stats`). `FC_LOG_BASE_URL` makes `--source http` read
   from such a server. `db/JobResults`: digest, audit and comparison of jobs (`digest`).
+- `app/pipeline/LogAccess`: the only place that asks a log again (`RetryPolicy`, one `CircuitBreaker` per log, Retry-After,
+  10 minutes of patience, meaning of 403). Everything that reads a log over HTTP goes through it; never add another retry
+  around it. `TileClient` asks once. Waiting uses `Ticker`, `FakeTicker` in tests.
 - `ct`: a checkpoint is used only as a `VerifiedCheckpoint`, which only `CheckpointVerifier` makes; a bad signature is never a
   warning. `MerkleVerifier` proves roots of data tiles with the log's hash tiles, read through `LogFiles` (client or `SavedLog`).
 - `app/coord/Auditor` (`audit`): proves the stored root of every tile; a tile without a root, or a job from before V6, never passes.
   Each `TileResult` carries the root of the entries that were really processed, or null.
 - `app/retrohunt/AddedBrands`: brands after the frozen watchlist, in a file outside `data/watchlist/`, append-only. A retro-hunt
   stores only alerts of these (`CertificateMatcher.ofAddedBrands`).
-- `chaos/`: `reference_local.sh`, then `kill_local.sh` (`make reference-local`, `make kill-local`; `--trial <tiles>` keeps results out of
+- `chaos/`: `reference_local.sh`, then `kill_local.sh` and `log_outage_local.sh` (`make reference-local`, `make kill-local`, `make outage-local`; `--trial <tiles>` keeps results out of
   `results/`). They never delete a job or a volume and remove only containers they started; `lib.sh` has the shared part.
   Workers in Compose (profile `workers`) read one index file that the service `index` builds before they start.
+- `baselines/top500/`: the phished-brand list for phishing_catcher, made by `scripts/build_top500.py`; lines with `#` are its
+  header. `eval/tiers/<n>.txt` (`watchlist tiers`): brand ids by rank, each file a prefix of the next.
 - `core/baseline`: `NaiveMatcher` and `AhoCorasickMatcher`, the comparison points; they search the
   same labels as `BrandIndex` and must equal the oracle (`BaselineOracleProperties`, cases in `MatchCases`).
 - Poller: `scripts/poll_feeds.py` (stdlib only; tests `python3 -m unittest discover -s scripts`), run by
@@ -130,6 +137,7 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
 - Database: all writes go through `Db.transaction`. `done_upto` (exclusive) moves only in the
   transaction that stores the alerts, conditioned on lease epoch and previous `done_upto`; on
   `FencedCommitException` drop the unit. `alerts` has one row per job, detector, certificate, brand and registrable domain. Applied migrations are never edited: add a new `V<n>__`.
+- `DbProxy` in the tests cuts connections to the real PostgreSQL around a COMMIT.
 - Tests that need PostgreSQL use `TestDb` (Testcontainers, `postgres:17`) and a job of their own.
 - Summaries and charts in `results/` come only from `results/raw` through `scripts/regen.py`
   (`make results`; CI runs `make results-check`). Commit before `make bench-quick`.

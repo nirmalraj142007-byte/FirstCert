@@ -106,6 +106,8 @@ undercounted, and OpenPhish is not in these figures.
 - Fields used: `url`, `company`, `first_seen`, and the `malicious_*` flags. `ct_only` is true when
   none of Google, OpenPhish, PhishTank, TweetFeed and urlscan flags the entry.
 - The feed holds the entries that are active now. It supports `Last-Modified`.
+- The API `https://phishunt.io/api/v1/domains` (20 requests in 10 s, `limit` up to 1000, `offset` up to
+  10,000) also lists only what is online. Its `since` looks at the last check, not at `first_seen`.
 - Part of it comes from OpenPhish and PhishTank; phishunt releases its own feed as CC0.
 
 ## OpenPhish community

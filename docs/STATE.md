@@ -1,6 +1,6 @@
 # State
 
-Current phase: 15. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-30 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
+Current phase: 16a. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-30 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -138,12 +138,11 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
   4. Recall in this test is that of listed host names. Only 14 of the 2,036 test domains have a match in the slice of 26 December; the evaluation needs certificates and lead times and can come out lower.
   5. Brands such as maxis, maxns and mahis all have high weights, probably because one attacked name matches all of them as typos.
   6. With v2 no alert of the fixture tiles reached the floor. With v3 one does (`cf-test-tiny-...pages.dev`, 3.22, no brand).
-- The provisional top-500 phished-brand list has only 59 brands (docs/DECISIONS.md); look at the mapping before the final list is made. It may be mapped differently only before the evaluation starts.
+- The phished-brand list `baselines/top500/top500-v1.txt` has 119 brands, not 500: no more brands were named in the listings of 14 to 31 December. Always give the real number. Its first lines start with `#`; `compare_detectors.py`, `rehearse.py` and `rehearsal_tables.py` read the provisional file without such lines, so what reads the final list has to skip them. Attacked names under 5 characters cannot be in it.
 - Scorer V1 (amendment 2, run 20261228T122032Z-e73ce2) found 0 of 53 dev-slice positives with every rank weight; it is kept for comparison.
 - The feed collector's scheduled runs all succeed, but GitHub starts only about 5 a day instead of 96: from 2026-12-25 21:07 to 2026-12-27 23:52 11 scheduled runs, 213 missed slots, gaps of up to 7 hours. Owner decision of 2026-12-28: leave it. PhishStats, phishunt and PhishTank carry their own listing times, so rare polls do not make those less exact; an entry of phishunt or PhishTank that comes and goes between two polls is missed. Only OpenPhish has no times (docs/feeds.md).
 - The evaluation rules are docs/eval_rules.md: OpenPhish times from its public commits (amendment 4), ranking by distinct registrable domain, CERT Polska as its own group.
 - The evaluation migration of phase 22 is V7: V3 holds the scores, V4 the leases, V5 the key of the alerts, V6 the signed checkpoints and the tile roots.
-- The phase that makes the top-500 phished-brand list needs PhishStats titles from 14 to 31 December 2026, which the poller does not store: ask the API with `_where=(date,gt,...)` and the key.
 - The secret `SAFEBROWSING_KEY` works (`key_ok` in every run of the poller, last seen 2026-12-29). Check that the first run after 2027-01-01 says `ok`.
 - Recount of 2026-12-31 (one-off totals, not results; public feeds 4f6f2a4, private 14d707e, OpenPhish 1ef349d): new domains of the main group that meet rules 1 and 2 (first listed that day, not on the Tranco list), by day:
 
@@ -159,18 +158,17 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - The workflow's `actions/checkout@v4` and `actions/setup-python@v5` target Node 20, which GitHub has deprecated (ci.yml uses `checkout@v4` too).
 - A Safe Browsing check asks about a host's root URL only (full URLs are not stored).
 - GitHub switches schedules off after 60 days without repository activity.
-- Phases 16a and 22-25a must read both places, the public `data` branch and the private repository `firstcert-feeds`, and publish only totals for restricted sources (OpenPhish, PhishStats, PhishTank, Safe Browsing).
+- Phases 22-25a must read both places, the public `data` branch and the private repository `firstcert-feeds`, and publish only totals for restricted sources (OpenPhish, PhishStats, PhishTank, Safe Browsing).
 - The stopped control instance's 20 GB disk costs about $1.60 a month until `make aws-down`.
 - EXACT matching alone, without scores, gave 39,883 alerts from 385,792 entries in 30 minutes on the live log. The precision of any alert is not measured yet.
 - Do not run `make aws-up` before phase 19b: the image CI pushes now uses watchlist-v1, and the box's 512 MB api container cannot build its index.
 - Phase 19b: boot script changes don't reach an existing control box; must be solved without losing the database. The script is part of UserData, which cloud-init runs once, so today only `make aws-down` and `make aws-up` change it, and that loses the database.
 - The image the box runs is what CI last pushed to `:main`, which need not be the local checkout.
 - `FC_ADMIN_TOKEN` is set on the box; no code reads it yet.
-- The real log answers 403, not 404, for a tile far past its end (seen 2026-12-31); phase 16a has to decide what that means.
+- The real log answers 403, not 404, for a tile past its end (seen 2026-12-31). `LogAccess` decides with the signed tree size; a raw `TileClient` only says `ForbiddenException`.
 - What `audit` does not see: whether the matching was right (only the digest against a reference shows a missing alert), a range whose last units were deleted from the database, and certificates that are in no log we read. A job from before V6 cannot be audited (`roots not available`).
 - `tail` verifies every checkpoint's signature, but not that a new one continues the old one; `audit` proves the tiles of a job against one checkpoint.
 - No list of added brands is committed. In a container it would have to be copied or mounted, as the Dockerfile copies only the watchlists.
-- TileClient has no retries or backoff yet (phase 16a).
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
 - Benchmark run 20261226T171340Z-7aad84 (local, `results/jmh_summary.csv`): for exact matching the Aho-Corasick library is faster than `BrandIndex` at every size (682 against 1,277 ns per name at 200,000 brands). Naive search does 318 names/s at 200,000 brands, more than the predicted 200 at most.
 - Pre-registered but not measured as a result yet: the index with the typo path, the approximate path, and index memory at 200,000 brands. The run above covers exact matching only; the numbers below are local one-offs.
@@ -197,8 +195,10 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - Containment is noisy: the fixture alerts include ordinary words that are brands (`origin`, `capital`, `coral`). A keyword counts as a word of its own or directly next to the match; next to the match it may be the start of another word (`auth` in `paypalauthor`; in the fixtures `account` in `harveyaccounting.com`, now 16th of the registrable domains).
 - `Pipeline` handles full tiles only.
 - `alerts.score` and `jobs.scorer_sha` are NULL in jobs from before phase 10; `watchlists.rules` and `jobs.instance_types` are always NULL. `unit_audits.digest` is not used.
-- A unit that a failed tail leaves behind stays 'leased' without an expiry and no command continues it. A database outage ends a tail or a replay (only log outages are retried, and only by the tail); `replay --reuse` goes on afterwards (retries: phase 16a).
-- A failed fetch ends the whole worker, not only its unit (no retries before phase 16a); its units are released with their progress, and another worker or a new start goes on.
+- A unit that a failed tail leaves behind stays 'leased' without an expiry and no command continues it. Short database outages are survived (8 attempts, about 12 s of waiting, and up to 30 s for a connection in each); a longer one ends a worker, tail or replay, and `replay --reuse` or a new worker goes on afterwards.
+- A tile that fails 8 times while the log answers others ends the whole worker, not only its unit; so does an outage of more than 10 minutes. The units are released with their progress, and another worker or a new start goes on.
+- The main connection pool has no socket timeout: if the network goes silent without closing the connection, a commit waits until TCP gives up. The heartbeats (3 s) notice it and the unit is lost, but the thread hangs.
+- During a log outage all workers wait on their own and each sends about one request a minute.
 - `tail` does not use `GracefulStop`: SIGTERM ends it with exit code 143.
 - A source of tiles that ignored interrupts would hold up the end of a run, because a scope waits for its tasks. `HttpTileSource` obeys them; the fixtures are short reads from disk.
 - `unit_audits` counts are too small for units that were partly done before phase 13.

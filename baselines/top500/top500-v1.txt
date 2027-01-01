@@ -1,0 +1,131 @@
+# brands: 119
+# The name says 500 because the rule takes at most 500; there were no more.
+# rule: watchlist labels by how often they were the target of phishing first seen from
+#   2026-12-14 to 2026-12-31 (UTC), the most frequent first, then by Tranco rank
+#   (docs/eval_rules.md, scripts/build_top500.py, brand_aliases.csv)
+# phishunt companies: 430 rows of the data branch, 0 more from the API, 414 mapped
+# PhishStats titles: 1982 rows, 557 of them empty, 379 mapped
+# feeds: data branch at 56c7c35250fa27d3fa734656ed984a74765ff01b, firstcert-feeds at 69c1f0ee8ba0f23b94687e0ad90e5191baa14c11
+# generated_at: 2027-01-01T07:19:36Z
+# env: local
+# git_sha: 4b8fc17889fb366d4cff718eb78b904bc01a28aa
+# run_id: 20270101T071936Z-4b8fc1
+allegro
+google
+microsoft
+tiktok
+binance
+ledger
+apple
+whatsapp
+coinbase
+amazon
+facebook
+netflix
+roblox
+paypal
+kucoin
+trustwallet
+adobe
+chatgpt
+xfinity
+trezor
+vinted
+telstra
+dpdgroup
+instagram
+outlook
+metamask
+aruba
+spotify
+bncenlinea
+red-by-sfr
+screenconnect
+claude
+fedex
+santander
+doctolib
+viabcp
+itaupersonnalite
+dhlparcel
+bankofamerica
+caixa
+kraken
+wellsfargo
+sunrise
+pkobp
+bestchange
+roundcube
+magalu
+twitter
+sharepoint
+spectrum
+acesso
+orange
+bradesco
+serasa
+btinternet
+bancolombia
+mondialrelay
+hispeed
+intesasanpaolo
+7-eleven
+kyoukaikenpo
+orlen
+posten
+hsbcnet
+bbvanetcash
+openai
+dropbox
+alibaba
+charter
+shopee
+kleinanzeigen
+acrobat
+nubank
+garena
+starbucks
+docusign
+united
+mercari
+crypto
+japanpost
+sbcglobal
+correios
+revolut
+gemini
+etherscan
+telus
+sbisec
+swisscom
+pokemoncenter-online
+takarakuji-official
+moonpay
+scotiabank
+sharefile
+picpay
+desjardins
+massgeneralbrigham
+nenkin
+walletconnect
+numericable
+maxis
+bancochile
+edenred
+netzero
+lojadomecanico
+aeonretail
+mailinblack
+contaazul
+interbank
+produbanco
+dafabet
+vpass
+millenniumbcp
+bancounion
+uship
+eneos
+swisspass
+bancaribe
+lobstr
+tdstelecom

@@ -1,0 +1,10 @@
+# Companies of phishunt without a watchlist label, with the number of rows. Most are too
+# short: the watchlist has no label under 5 characters.
+# generated_at: 2027-01-01T07:19:36Z
+# env: local
+# git_sha: 4b8fc17889fb366d4cff718eb78b904bc01a28aa
+# run_id: 20270101T071936Z-4b8fc1
+zoom	4
+seur	3
+usps	3
+ebay	1
