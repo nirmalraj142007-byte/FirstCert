@@ -1,0 +1,53 @@
+{
+  "run_id" : "20270101T155440Z-9d78f8",
+  "env" : "local",
+  "git_sha" : "f4876a6f340596e8901e76d4d8966020ff10f9ea",
+  "kind" : "eval_count",
+  "since" : "2027-01-01T00:00:00Z",
+  "until" : "2027-01-01T08:44:20Z",
+  "days" : 0.36,
+  "main_group" : {
+    "own" : 57,
+    "hosting" : 74,
+    "own_per_day" : 156.54,
+    "hosting_per_day" : 203.23
+  },
+  "cert_polska_only" : {
+    "own" : 42,
+    "hosting" : 0,
+    "own_per_day" : 115.35,
+    "hosting_per_day" : 0.0
+  },
+  "by_source" : {
+    "PHISHSTATS" : {
+      "own" : 1,
+      "hosting" : 2,
+      "own_per_day" : 2.75,
+      "hosting_per_day" : 5.49
+    },
+    "PHISHUNT" : {
+      "own" : 7,
+      "hosting" : 2,
+      "own_per_day" : 19.22,
+      "hosting_per_day" : 5.49
+    },
+    "PHISHTANK" : {
+      "own" : 9,
+      "hosting" : 0,
+      "own_per_day" : 24.72,
+      "hosting_per_day" : 0.0
+    },
+    "OPENPHISH" : {
+      "own" : 45,
+      "hosting" : 72,
+      "own_per_day" : 123.59,
+      "hosting_per_day" : 197.74
+    },
+    "CERTPL" : {
+      "own" : 42,
+      "hosting" : 0,
+      "own_per_day" : 115.35,
+      "hosting_per_day" : 0.0
+    }
+  }
+}

@@ -137,6 +137,7 @@ Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`)
 
 | period (UTC) | days | main group, own | main group, hosting | CERT Polska only, own | CERT Polska only, hosting | run |
 |---|---|---|---|---|---|---|
+| 2027-01-01 to 2027-01-01T08:44 | 0.36 | 57 (157) | 74 (203) | 42 (115) | 0 (0) | 20270101T155440Z-9d78f8 |
 
 ## AWS sessions
 | date | start | end | instances | checklist result |
