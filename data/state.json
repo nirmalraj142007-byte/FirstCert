@@ -1,11 +1,11 @@
 {
   "certpl": {
-    "etag": "\"6b37da6e-15f9054\"",
-    "last_modified": "Fri, 01 Jan 2027 16:55:10 GMT",
-    "last_request": "2027-01-01T16:52:00Z"
+    "etag": "\"6b382b4b-15f5269\"",
+    "last_modified": "Fri, 01 Jan 2027 22:40:11 GMT",
+    "last_request": "2027-01-01T22:37:00Z"
   },
   "phishunt": {
-    "last_modified": "Fri, 01 Jan 2027 16:48:36 GMT",
-    "last_request": "2027-01-01T16:52:00Z"
+    "last_modified": "Fri, 01 Jan 2027 22:41:38 GMT",
+    "last_request": "2027-01-01T22:37:00Z"
   }
 }
