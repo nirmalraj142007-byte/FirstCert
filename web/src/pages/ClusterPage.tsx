@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { getCluster } from '../api/client.ts'
-import { ApiError, type Audit, type Cluster, type Unit, type UnitState, type Worker } from '../api/types.ts'
+import { ApiError, type Audit, type Cluster, type Unit, type Worker } from '../api/types.ts'
 import { Card } from '../components/Card.tsx'
 import { DemoLabel, StateView } from '../components/StateView.tsx'
 import { StatusBadge } from '../components/StatusBadge.tsx'
 import { UnitGrid } from '../components/UnitGrid.tsx'
-import { UNIT_STATES } from '../components/unitStates.ts'
+import { UnitLegend } from '../components/UnitLegend.tsx'
 import { demoLoaders, useDemoState } from '../hooks/useDemoState.ts'
 import { usePolling } from '../hooks/usePolling.ts'
 
@@ -94,9 +94,15 @@ function JobView({ cluster, chosen }: { cluster: Cluster; chosen: boolean }) {
         </dl>
       </Card>
       <Card title="Units">
-        <UnitSummary units={units} />
-        {/* The legend goes here: <UnitLegend />. */}
-        <UnitGrid units={units} />
+        {units.length === 0 ? (
+          <StateView kind="empty">This job has no units.</StateView>
+        ) : (
+          <>
+            <UnitLegend units={units} />
+            <EntriesDone units={units} />
+            <UnitGrid units={units} />
+          </>
+        )}
       </Card>
     </>
   )
@@ -180,19 +186,15 @@ function status(w: Worker, running: boolean, late: boolean): string {
   return w.units_held + w.units_expired === 0 ? `holds no unit, last seen ${age} ago` : 'working'
 }
 
-function UnitSummary({ units }: { units: Unit[] }) {
-  if (units.length === 0) return <StateView kind="empty">This job has no units.</StateView>
-  const counts = new Map<UnitState, number>()
+function EntriesDone({ units }: { units: Unit[] }) {
   let done = 0
   let all = 0
   for (const u of units) {
-    counts.set(u.state, (counts.get(u.state) ?? 0) + 1)
     done += u.done_upto - u.start
     all += u.end - u.start
   }
   return (
-    <p className="text-sm">
-      {[...counts].map(([state, n]) => `${n.toLocaleString('en')} ${UNIT_STATES[state].label}`).join(', ')}.{' '}
+    <p className="mt-2 text-sm">
       {done.toLocaleString('en')} of {all.toLocaleString('en')} entries committed.
     </p>
   )

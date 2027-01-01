@@ -85,6 +85,15 @@ describe('ClusterPage', () => {
     expect(document.querySelector('[style]')).toBeNull()
   })
 
+  it('explains the squares and counts the units of every state, also of those without any', async () => {
+    const units = cluster({}).units.filter((u) => u.state !== 'inconsistent')
+    open(() => json(cluster({ units: [...units, { ...units[0]!, id: 9, state: 'done' }] })))
+    const legend = within(await screen.findByRole('list', { name: 'Unit states' })).getAllByRole('listitem')
+    expect(legend.map((l) => l.textContent)).toEqual(['·pending 1', 'Lleased 1', '✓done 2', '!expired 1', '✗inconsistent 0'])
+    const squares = within(screen.getByRole('list', { name: 'Units of sycamore2027h1' })).getAllByRole('listitem')
+    legend.slice(0, 4).forEach((l, i) => expect(l.firstElementChild?.className).toBe(squares[i]?.className))
+  })
+
   it('says that nothing is lost when the database is away, and keeps the last state', async () => {
     vi.useFakeTimers()
     let down = false

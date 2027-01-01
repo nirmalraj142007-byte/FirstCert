@@ -93,7 +93,7 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   `/charts/` serve the published files of `FC_RESULTS_DIR` (`results`, in the image without `raw`).
 - `web/`: `src/api/types.ts` is the shape of every answer, also of results files that are not written yet. `usePolling` is the only loader
   (`'once'` for everything but `/cluster`). `unitStates.ts` is the only map from unit state to colour. No `style` attribute (CSP). No number
-  without data; `?state=` shows demo states with a label. `UnitLegend.tsx` is written by the owner: never replace it.
+  without data; `?state=` shows demo states with a label. `UnitLegend` explains the squares of `UnitGrid` and counts the units of each state.
 - `chaos/`: `reference_local.sh`, then `kill_local.sh` and `log_outage_local.sh` (`make reference-local`, `make kill-local`, `make outage-local`; `--trial <tiles>` keeps results out of
   `results/`). They never delete a job or a volume and remove only containers they started; `lib.sh` has the shared part.
   Workers in Compose (profile `workers`) read one index file that the service `index` builds before they start.
