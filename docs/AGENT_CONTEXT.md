@@ -88,6 +88,12 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   Each `TileResult` carries the root of the entries that were really processed, or null.
 - `app/retrohunt/AddedBrands`: brands after the frozen watchlist, in a file outside `data/watchlist/`, append-only. A retro-hunt
   stores only alerts of these (`CertificateMatcher.ofAddedBrands`).
+- `app/api`: `ClusterMonitor` is the only thing that reads the database for `/api/cluster`, once a second for each job at most. Owners
+  (host names) never leave the server, only `worker <n>`. Show nothing there that the database does not know. `/api/results/<name>` and
+  `/charts/` serve the published files of `FC_RESULTS_DIR` (`results`, in the image without `raw`).
+- `web/`: `src/api/types.ts` is the shape of every answer, also of results files that are not written yet. `usePolling` is the only loader
+  (`'once'` for everything but `/cluster`). `unitStates.ts` is the only map from unit state to colour. No `style` attribute (CSP). No number
+  without data; `?state=` shows demo states with a label. `UnitLegend.tsx` is written by the owner: never replace it.
 - `chaos/`: `reference_local.sh`, then `kill_local.sh` and `log_outage_local.sh` (`make reference-local`, `make kill-local`, `make outage-local`; `--trial <tiles>` keeps results out of
   `results/`). They never delete a job or a volume and remove only containers they started; `lib.sh` has the shared part.
   Workers in Compose (profile `workers`) read one index file that the service `index` builds before they start.
