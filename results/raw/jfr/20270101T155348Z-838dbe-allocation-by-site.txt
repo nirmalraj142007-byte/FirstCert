@@ -1,0 +1,31 @@
+# run_id: 20270101T155348Z-838dbe, env: local, git_sha: 8722837901c4e50689b9e1e7f1d3906df913ed91
+
+                                                                       Allocation by Site
+
+Method                                                                                                                                      Allocation Pressure
+------------------------------------------------------------------------------------------------------------------------------------------- -------------------
+org.bouncycastle.asn1.ASN1InputStream.buildObject(int, int, int)                                                                                          9.80%
+firstcert.ct.TileClient.readCapped(InputStream, long, URI)                                                                                                8.25%
+java.util.Arrays.copyOfRange(byte[], int, int)                                                                                                            6.57%
+org.bouncycastle.asn1.ASN1EncodableVector.<init>(int)                                                                                                     5.21%
+org.bouncycastle.util.io.Streams.readLenBytesFully(InputStream, int)                                                                                      4.75%
+org.bouncycastle.asn1.ASN1InputStream.createSubStream(InputStream, int, boolean)                                                                          4.13%
+jdk.internal.misc.Unsafe.allocateUninitializedArray(Class, int)                                                                                           3.18%
+java.lang.StringLatin1.newString(byte[], int, int)                                                                                                        3.01%
+org.bouncycastle.asn1.ASN1EncodableVector.takeElements()                                                                                                  2.71%
+firstcert.core.score.PieceFeatures$Collector.<init>()                                                                                                     2.61%
+java.util.stream.StreamSupport.intStream(Spliterator$OfInt, boolean)                                                                                      2.34%
+java.nio.HeapByteBuffer.<init>(int, int, MemorySegment)                                                                                                   2.25%
+java.util.ArrayList.grow(int)                                                                                                                             2.22%
+org.bouncycastle.asn1.ASN1InputStream.readVector()                                                                                                        2.09%
+org.bouncycastle.asn1.DLFactory.createSequence(ASN1EncodableVector)                                                                                       1.74%
+java.util.Arrays.copyOf(int[], int)                                                                                                                       1.69%
+java.util.stream.StreamSupport.stream(Spliterator, boolean)                                                                                               1.63%
+org.bouncycastle.asn1.ASN1ObjectIdentifier.createPrimitive(byte[], int, boolean)                                                                          1.49%
+firstcert.core.match.BrandIndex.lambda$match$0(List, int, int, int, int, MatchType, int)                                                                  1.45%
+java.lang.invoke.DirectMethodHandle.allocateInstance(Object)                                                                                              1.32%
+java.util.TreeMap.addEntry(Object, Object, TreeMap$Entry, boolean)                                                                                        1.32%
+java.lang.String.chars()                                                                                                                                  1.31%
+java.util.Arrays.copyOf(Object[], int)                                                                                                                    1.16%
+java.lang.StringUTF16.compress(char[], int, int)                                                                                                          1.04%
+java.lang.String.split(char, int, boolean)                                                                                                                1.03%

@@ -1,0 +1,31 @@
+# run_id: 20270101T155127Z-6a4b73, env: local, git_sha: 710cc6e6789c98a82b654d930a97d934b7e56d78
+
+                                                               Java Methods that Execute the Most
+
+Method                                                                                                                                          Samples Percent
+----------------------------------------------------------------------------------------------------------------------------------------------- ------- -------
+firstcert.core.match.DeleteKeyIndex.slot(long[], long)                                                                                            2,795  36.31%
+firstcert.core.match.SipHash24.hash(long, long, byte[], int)                                                                                        644   8.37%
+firstcert.core.match.ContainmentIndex.probe(long, int, int, ContainmentIndex$CandidateVisitor)                                                      248   3.22%
+org.bouncycastle.asn1.DefiniteLengthInputStream.read()                                                                                              215   2.79%
+java.util.ImmutableCollections$SetN.probe(Object)                                                                                                   200   2.60%
+jdk.internal.util.ArraysSupport.mismatch(byte[], int, byte[], int, int)                                                                             194   2.52%
+firstcert.core.score.PieceWeights.of(int)                                                                                                           184   2.39%
+firstcert.core.match.DeleteKeyIndex.hashWindows(byte[], int, DeleteKeyIndex$Scratch, ProbeBudget)                                                   168   2.18%
+firstcert.core.match.DeleteKeyIndex.findApprox(byte[], int, MatchSink, ProbeBudget)                                                                 142   1.84%
+firstcert.core.match.DeleteKeyIndex.bestWindow(byte[], int, int)                                                                                    132   1.71%
+firstcert.core.match.DeleteKeyIndex.collectWindows(byte[], ProbeBudget)                                                                             129   1.68%
+firstcert.core.match.DeleteKeyIndex$Scratch.isNew(long)                                                                                             119   1.55%
+java.lang.String.charAt(int)                                                                                                                         83   1.08%
+java.util.Arrays.copyOf(Object[], int)                                                                                                               63   0.82%
+firstcert.core.match.DeleteKeyIndex.addBrands(long, DeleteKeyIndex$Scratch)                                                                          62   0.81%
+firstcert.core.match.DeleteKeyIndex.lambda$collect$0(ProbeBudget, DeleteKeyIndex$Scratch, int)                                                       61   0.79%
+java.util.ImmutableCollections$MapN.probe(Object)                                                                                                    60   0.78%
+java.util.Arrays.fill(long[], int, int, long)                                                                                                        58   0.75%
+java.util.DualPivotQuicksort.sort(DualPivotQuicksort$Sorter, int[], int, int, int)                                                                   53   0.69%
+org.bouncycastle.asn1.ASN1EncodableVector.add(ASN1Encodable)                                                                                         51   0.66%
+java.io.FilterInputStream.read(byte[], int, int)                                                                                                     48   0.62%
+org.bouncycastle.asn1.ASN1ObjectIdentifier.getId()                                                                                                   43   0.56%
+java.lang.String.split(char, int, boolean)                                                                                                           43   0.56%
+java.util.ImmutableCollections$SetN$SetNIterator.next()                                                                                              42   0.55%
+java.util.stream.ReferencePipeline.forEachWithCancel(Spliterator, Sink)                                                                              41   0.53%

@@ -1,0 +1,31 @@
+# run_id: 20270101T155127Z-6a4b73, env: local, git_sha: 710cc6e6789c98a82b654d930a97d934b7e56d78
+
+                                                                       Allocation by Site
+
+Method                                                                                                                                      Allocation Pressure
+------------------------------------------------------------------------------------------------------------------------------------------- -------------------
+java.util.Arrays.copyOf(byte[], int)                                                                                                                     22.13%
+org.bouncycastle.asn1.ASN1InputStream.buildObject(int, int, int)                                                                                          7.99%
+java.util.Arrays.copyOfRange(byte[], int, int)                                                                                                            5.18%
+org.bouncycastle.asn1.ASN1EncodableVector.<init>(int)                                                                                                     4.52%
+org.bouncycastle.util.io.Streams.readLenBytesFully(InputStream, int)                                                                                      2.88%
+org.bouncycastle.asn1.ASN1InputStream.createSubStream(InputStream, int, boolean)                                                                          2.68%
+firstcert.ct.TileClient.readCapped(InputStream, URI)                                                                                                      2.28%
+jdk.internal.misc.Unsafe.allocateUninitializedArray(Class, int)                                                                                           2.24%
+java.util.stream.StreamSupport.intStream(Spliterator$OfInt, boolean)                                                                                      2.23%
+org.bouncycastle.asn1.ASN1InputStream.readVector()                                                                                                        1.95%
+org.bouncycastle.asn1.ASN1EncodableVector.takeElements()                                                                                                  1.91%
+firstcert.core.score.PieceFeatures$Collector.<init>()                                                                                                     1.88%
+java.nio.HeapByteBuffer.<init>(int, int, MemorySegment)                                                                                                   1.88%
+java.lang.StringLatin1.newString(byte[], int, int)                                                                                                        1.85%
+org.bouncycastle.asn1.ASN1ObjectIdentifier.createPrimitive(byte[], int, boolean)                                                                          1.79%
+java.util.stream.StreamSupport.stream(Spliterator, boolean)                                                                                               1.69%
+java.util.ArrayList.grow(int)                                                                                                                             1.46%
+org.bouncycastle.asn1.DLFactory.createSequence(ASN1EncodableVector)                                                                                       1.44%
+firstcert.core.match.BrandIndex.lambda$match$0(List, int, int, int, int, MatchType, int)                                                                  1.40%
+java.util.TreeMap.addEntry(Object, Object, TreeMap$Entry, boolean)                                                                                        1.39%
+java.util.Arrays.copyOf(int[], int)                                                                                                                       1.25%
+java.util.stream.IntPipeline.filter(IntPredicate)                                                                                                         1.11%
+java.lang.StringLatin1.toChars(byte[])                                                                                                                    1.03%
+org.bouncycastle.asn1.x509.Extension.getInstance(Object)                                                                                                  0.89%
+java.lang.invoke.DirectMethodHandle.allocateInstance(Object)                                                                                              0.86%

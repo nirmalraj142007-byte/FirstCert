@@ -1,0 +1,31 @@
+# run_id: 20270101T155348Z-838dbe, env: local, git_sha: 8722837901c4e50689b9e1e7f1d3906df913ed91
+
+                                                               Java Methods that Execute the Most
+
+Method                                                                                                                                          Samples Percent
+----------------------------------------------------------------------------------------------------------------------------------------------- ------- -------
+firstcert.core.match.DeleteKeyIndex.slot(long[], long)                                                                                            2,592  35.46%
+firstcert.core.match.SipHash24.hash(long, long, byte[], int)                                                                                        625   8.55%
+firstcert.core.match.ContainmentIndex.probe(long, int, int, ContainmentIndex$CandidateVisitor)                                                      235   3.21%
+org.bouncycastle.asn1.DefiniteLengthInputStream.read()                                                                                              211   2.89%
+jdk.internal.util.ArraysSupport.mismatch(byte[], int, byte[], int, int)                                                                             192   2.63%
+firstcert.core.match.DeleteKeyIndex.collectWindows(byte[], ProbeBudget)                                                                             159   2.18%
+java.util.stream.AbstractPipeline.copyIntoWithCancel(Sink, Spliterator)                                                                             145   1.98%
+firstcert.core.match.DeleteKeyIndex$Scratch.isNew(long)                                                                                             142   1.94%
+firstcert.core.match.DeleteKeyIndex.hashWindows(byte[], int, DeleteKeyIndex$Scratch, ProbeBudget)                                                   142   1.94%
+java.util.ImmutableCollections$List12.get(int)                                                                                                      139   1.90%
+firstcert.core.match.DeleteKeyIndex.bestWindow(byte[], int, int)                                                                                    113   1.55%
+firstcert.core.match.DeleteKeyIndex.findApprox(byte[], int, MatchSink, ProbeBudget)                                                                  90   1.23%
+java.lang.String.charAt(int)                                                                                                                         86   1.18%
+org.bouncycastle.asn1.DefiniteLengthInputStream.read(byte[], int, int)                                                                               68   0.93%
+java.util.ImmutableCollections$MapN.probe(Object)                                                                                                    64   0.88%
+org.bouncycastle.asn1.ASN1EncodableVector.add(ASN1Encodable)                                                                                         58   0.79%
+firstcert.core.match.DeleteKeyIndex.lambda$collect$0(ProbeBudget, DeleteKeyIndex$Scratch, int)                                                       57   0.78%
+org.bouncycastle.asn1.ASN1ObjectIdentifier.getId()                                                                                                   53   0.73%
+firstcert.core.match.ContainmentIndex.probes(int)                                                                                                    52   0.71%
+firstcert.core.score.PieceFeatures.feature(PieceFeatures$Kind, String)                                                                               48   0.66%
+java.util.Arrays.fill(long[], int, int, long)                                                                                                        46   0.63%
+firstcert.core.match.DeleteKeyIndex.addBrands(long, DeleteKeyIndex$Scratch)                                                                          46   0.63%
+java.util.DualPivotQuicksort.sort(DualPivotQuicksort$Sorter, int[], int, int, int)                                                                   45   0.62%
+java.util.ImmutableCollections$SetN.probe(Object)                                                                                                    43   0.59%
+com.google.common.base.CharMatcher$Or.matches(char)                                                                                                  41   0.56%

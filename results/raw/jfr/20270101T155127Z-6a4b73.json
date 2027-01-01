@@ -1,0 +1,12 @@
+{
+  "run_id": "20270101T155127Z-6a4b73",
+  "env": "local",
+  "git_sha": "710cc6e6789c98a82b654d930a97d934b7e56d78",
+  "kind": "jfr",
+  "reference_run_id": "20261231T155010Z-17901b",
+  "entries": 1885696,
+  "seconds": 28,
+  "alerts": 4292,
+  "digest": "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+  "digest_match": true
+}

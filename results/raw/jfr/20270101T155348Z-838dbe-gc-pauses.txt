@@ -1,0 +1,24 @@
+# run_id: 20270101T155348Z-838dbe, env: local, git_sha: 8722837901c4e50689b9e1e7f1d3906df913ed91
+
+GC Pauses
+---------
+
+Total Pause Time: 840 ms
+
+Number of Pauses: 193
+
+Minimum Pause Time: 0.0200 ms
+
+Median Pause Time: 4.84 ms
+
+Average Pause Time: 4.35 ms
+
+P90 Pause Time: 6.07 ms
+
+P95 Pause Time: 6.59 ms
+
+P99 Pause Time: 9.50 ms
+
+P99.9% Pause Time: 11.1 ms
+
+Maximum Pause Time: 11.1 ms
