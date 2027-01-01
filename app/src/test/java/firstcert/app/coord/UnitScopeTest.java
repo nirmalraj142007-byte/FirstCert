@@ -71,6 +71,7 @@ class UnitScopeTest {
         throw first;
       });
       assertSame(first, assertThrows(ExecutionException.class, scope::join).getCause());
+      Thread.sleep(30); // the tasks are ending now, and close must not interrupt them once more
     }
     assertEquals(2, ended.get(), "close must wait for the tasks to end");
   }

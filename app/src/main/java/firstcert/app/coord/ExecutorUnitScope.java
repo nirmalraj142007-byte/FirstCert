@@ -39,7 +39,9 @@ final class ExecutorUnitScope implements UnitScope {
 
   @Override
   public void close() {
-    threads.shutdownNow();
+    if (!threads.isShutdown()) { // a second interrupt would break off what tasks do at their end
+      threads.shutdownNow();
+    }
     threads.close();
   }
 }
