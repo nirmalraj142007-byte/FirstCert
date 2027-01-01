@@ -11,8 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
- * A cable to the real PostgreSQL that can be cut at chosen moments around a COMMIT. It only passes
- * bytes on; the driver must send every COMMIT as text ({@code prepareThreshold=0}).
+ * A cable to the real PostgreSQL that can be cut, or go silent, at chosen moments around a COMMIT.
+ * It only passes bytes on; the driver must send every COMMIT as text ({@code prepareThreshold=0}).
  */
 public final class DbProxy implements AutoCloseable {
   /** What happens to a COMMIT. */
@@ -21,7 +21,13 @@ public final class DbProxy implements AutoCloseable {
     /** The server never sees it and rolls back. */
     BEFORE,
     /** The server has stored everything, but its answer never arrives. */
-    AFTER
+    AFTER,
+    /**
+     * Like {@link #BEFORE}, but nobody is told: the connection stays open and says nothing more.
+     */
+    SILENT_BEFORE,
+    /** Like {@link #AFTER}, but the connection stays open and says nothing more. */
+    SILENT_AFTER
   }
 
   private static final byte[] COMMIT = "COMMIT\0".getBytes(StandardCharsets.US_ASCII);
@@ -101,7 +107,8 @@ public final class DbProxy implements AutoCloseable {
     private final Socket client;
     private final Socket server;
     private final int born;
-    private volatile boolean loseAnswer;
+    private volatile Cut cut = Cut.NONE;
+    private volatile boolean silent;
 
     Connection(Socket client, Socket server, int born) {
       this.client = client;
@@ -114,9 +121,8 @@ public final class DbProxy implements AutoCloseable {
           client,
           server,
           () -> {
-            Cut cut = plan.get();
-            loseAnswer = cut == Cut.AFTER;
-            return cut == Cut.BEFORE;
+            cut = plan.get();
+            return cut == Cut.BEFORE || cut == Cut.SILENT_BEFORE;
           });
     }
 
@@ -125,25 +131,35 @@ public final class DbProxy implements AutoCloseable {
           server,
           client,
           () -> {
-            if (loseAnswer) {
+            boolean lost = cut == Cut.AFTER || cut == Cut.SILENT_AFTER;
+            if (lost) {
               afterStored.run();
             }
-            return loseAnswer;
+            return lost;
           });
     }
 
-    /** Passes bytes on until the end or until a COMMIT, or the answer to one, is not to pass. */
+    /**
+     * Passes bytes on until the end or until a COMMIT, or the answer to one, is not to pass. A
+     * silent connection still takes bytes until the client closes it; then the server's side goes
+     * too, as the server's keepalive would do it.
+     */
     private void pass(Socket from, Socket to, Supplier<Boolean> cutAtCommit) {
       byte[] buffer = new byte[1 << 16];
       try {
         InputStream in = from.getInputStream();
         OutputStream out = to.getOutputStream();
         for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
-          if (hasCommit(buffer, n) && cutAtCommit.get()) {
+          if (!silent && hasCommit(buffer, n) && cutAtCommit.get()) {
             cuts.incrementAndGet();
-            break;
+            if (cut == Cut.BEFORE || cut == Cut.AFTER) {
+              break;
+            }
+            silent = true;
           }
-          out.write(buffer, 0, n);
+          if (!silent) {
+            out.write(buffer, 0, n);
+          }
         }
       } catch (IOException e) {
         // The other end is gone, so this one goes too.

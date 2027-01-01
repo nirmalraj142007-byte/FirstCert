@@ -8,6 +8,7 @@ import firstcert.app.pipeline.RetryPolicy;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.Map;
 import org.flywaydb.core.Flyway;
 
 /** The PostgreSQL connection pool. Thread-safe. */
@@ -19,6 +20,22 @@ public final class Db implements AutoCloseable {
 
   /** Longer than the query timeout, which ends a slow statement without breaking the connection. */
   private static final String HEARTBEAT_SOCKET_SECONDS = "3";
+
+  /**
+   * How long to wait for any answer of the database. Longer than every query timeout (30 s at most,
+   * in commits), which ends a slow statement without breaking the connection.
+   */
+  private static final int SOCKET_SECONDS = 60;
+
+  /**
+   * The server looks after a client that it has not heard of for 30 s, and gives it up 30 s later.
+   * Otherwise a transaction whose COMMIT got lost would hold its locks for two hours.
+   */
+  private static final String SERVER_KEEPALIVE =
+      "-c tcp_keepalives_idle=30 -c tcp_keepalives_interval=10 -c tcp_keepalives_count=3";
+
+  private static final Map<String, String> KEEPALIVE =
+      Map.of("tcpKeepAlive", "true", "options", SERVER_KEEPALIVE);
 
   private static final RetryPolicy RETRIES = RetryPolicy.forDatabase();
 
@@ -46,6 +63,7 @@ public final class Db implements AutoCloseable {
   public static Db open(Config c, boolean migrate, Duration connectionWait) {
     HikariConfig h = settings(c, "firstcert", MAX_CONNECTIONS, connectionWait);
     h.addDataSourceProperty("reWriteBatchedInserts", "true");
+    h.addDataSourceProperty("socketTimeout", String.valueOf(SOCKET_SECONDS));
     return open(c, h, migrate);
   }
 
@@ -69,6 +87,7 @@ public final class Db implements AutoCloseable {
     h.setPassword(c.dbPassword());
     h.setMaximumPoolSize(connections);
     h.setConnectionTimeout(wait.toMillis());
+    KEEPALIVE.forEach(h::addDataSourceProperty);
     return h;
   }
 
@@ -77,7 +96,12 @@ public final class Db implements AutoCloseable {
     try {
       pool = new HikariDataSource(h);
       if (migrate) {
-        Flyway.configure().dataSource(pool).load().migrate();
+        // On connections of its own: a migration may take longer than the pool waits for an answer.
+        Flyway.configure()
+            .dataSource(c.dbUrl(), c.dbUser(), c.dbPassword())
+            .jdbcProperties(KEEPALIVE)
+            .load()
+            .migrate();
       }
       return new Db(pool);
     } catch (RuntimeException e) {

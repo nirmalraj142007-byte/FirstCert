@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import firstcert.app.db.Db;
+import firstcert.app.db.Db.Work;
 import firstcert.app.db.FencedCommitException;
 import firstcert.app.db.JobResults;
 import firstcert.app.db.JobStore;
@@ -20,6 +21,8 @@ import firstcert.app.pipeline.RunStats;
 import firstcert.app.pipeline.TestDb;
 import firstcert.ct.MalformedEntryException;
 import java.io.IOException;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /** The connection to a real PostgreSQL breaks at the worst moments (R11). */
 class UnknownCommitIT {
@@ -51,6 +56,10 @@ class UnknownCommitIT {
   }
 
   private void commit(Lease l, long from) {
+    commit(leases, l, from);
+  }
+
+  private static void commit(LeaseRepository leases, Lease l, long from) {
     leases.commit(
         l,
         from,
@@ -95,6 +104,44 @@ class UnknownCommitIT {
     assertEquals("1024 1 1023 1 1 1 1", stored(l), "and not once more by the repetition");
     commit(l, 1024); // the worker goes on with the same lease
     assertEquals("2048 1 2046 2 2 2 2", stored(l));
+  }
+
+  /** The network goes silent at the COMMIT: nothing is closed, and nothing arrives any more. */
+  @ParameterizedTest
+  @EnumSource(names = {"SILENT_BEFORE", "SILENT_AFTER"})
+  void aCommitIntoSilenceIsGivenUpAndCountsOnce(Cut silence) {
+    try (Db impatient = TestDb.openVia(proxy, Duration.ofSeconds(2))) {
+      LeaseRepository waits2s = new LeaseRepository(impatient, Duration.ofSeconds(10));
+      Lease l = waits2s.claim(job(4), "w").orElseThrow();
+      cutNext(silence);
+      long start = System.nanoTime();
+      commit(waits2s, l, 0);
+      long millis = (System.nanoTime() - start) / 1_000_000;
+      assertTrue(millis >= 1_900 && millis < 15_000, "took " + millis + " ms");
+      assertEquals(1, proxy.cuts());
+      assertEquals("1024 1 1023 1 1 1 1", stored(l));
+    }
+  }
+
+  /** What a worker really gets: no answer may take longer to give up than the longest statement. */
+  @Test
+  void everyPoolWatchesItsConnections() {
+    String keepalive =
+        "SELECT current_setting('tcp_keepalives_idle') || ' ' || current_setting('tcp_keepalives_count')";
+    record Settings(int socketMillis, String serverKeepalive) {}
+    Work<Settings> read =
+        c -> {
+          try (PreparedStatement s = c.prepareStatement(keepalive);
+              ResultSet r = s.executeQuery()) {
+            r.next();
+            return new Settings(c.getNetworkTimeout(), r.getString(1));
+          }
+        };
+    assertEquals(new Settings(60_000, "30 3"), TestDb.DB.transaction(read));
+    assertTrue(60 > LeaseRepository.COMMIT_TIMEOUT_SECONDS);
+    try (Db beats = TestDb.openForHeartbeats()) {
+      assertEquals(new Settings(3_000, "30 3"), beats.transaction(read));
+    }
   }
 
   @Test

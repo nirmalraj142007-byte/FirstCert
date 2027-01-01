@@ -51,7 +51,7 @@ public final class LeaseRepository {
   /** For the statements that only touch one unit. A heartbeat has to fail well within a lease. */
   static final int UNIT_TIMEOUT_SECONDS = 2;
 
-  private static final int COMMIT_TIMEOUT_SECONDS = 30;
+  static final int COMMIT_TIMEOUT_SECONDS = 30;
 
   private static final int MAX_DETAIL = 200;
 

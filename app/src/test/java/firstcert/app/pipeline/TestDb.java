@@ -60,20 +60,26 @@ public final class TestDb {
   }
 
   public static Db openVia(DbProxy proxy) {
-    return Db.open(via(proxy), false);
+    return Db.open(via(proxy, ""), false);
+  }
+
+  /** With a shorter wait for answers; the address overrides what {@link Db} sets. */
+  public static Db openVia(DbProxy proxy, Duration socketTimeout) {
+    return Db.open(via(proxy, "&socketTimeout=" + socketTimeout.toSeconds()), false);
   }
 
   public static Db openForHeartbeatsVia(DbProxy proxy) {
-    return Db.openForHeartbeats(via(proxy));
+    return Db.openForHeartbeats(via(proxy, ""));
   }
 
-  private static Config via(DbProxy proxy) {
+  private static Config via(DbProxy proxy, String parameters) {
     return config(
         "jdbc:postgresql://localhost:"
             + proxy.port()
             + "/"
             + POSTGRES.getDatabaseName()
-            + "?prepareThreshold=0");
+            + "?prepareThreshold=0"
+            + parameters);
   }
 
   private static Config start() {

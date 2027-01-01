@@ -210,7 +210,7 @@ Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-
 - `alerts.score` and `jobs.scorer_sha` are NULL in jobs from before phase 10; `watchlists.rules` and `jobs.instance_types` are always NULL. `unit_audits.digest` is not used.
 - A unit that a failed tail leaves behind stays 'leased' without an expiry and no command continues it. Short database outages are survived (8 attempts, about 12 s of waiting, and up to 30 s for a connection in each); a longer one ends a worker, tail or replay, and `replay --reuse` or a new worker goes on afterwards.
 - A tile that fails 8 times while the log answers others ends the whole worker, not only its unit; so does an outage of more than 10 minutes. The units are released with their progress, and another worker or a new start goes on.
-- The main connection pool has no socket timeout: if the network goes silent without closing the connection, a commit waits until TCP gives up. The heartbeats (3 s) notice it and the unit is lost, but the thread hangs.
+- A network that goes silent without closing the connection: an answer is waited for at most 60 s (`Db.SOCKET_SECONDS`), then the commit is repeated on a new connection; PostgreSQL drops the old session after about 60 s. Statements without a query timeout (digest, audit, planning) have the same 60 s. During that time the thread of the unit waits, and the unit is lost to another worker as before.
 - During a log outage all workers wait on their own and each sends about one request a minute.
 - `tail` does not use `GracefulStop`: SIGTERM ends it with exit code 143.
 - A source of tiles that ignored interrupts would hold up the end of a run, because a scope waits for its tasks. `HttpTileSource` obeys them; the fixtures are short reads from disk.
