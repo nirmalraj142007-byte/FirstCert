@@ -34,7 +34,7 @@ export default function ClusterPage() {
             {stale && data && ` Below is the state of ${time(data.taken_at)}.`}
           </StateView>
         )}
-        {data && <JobView cluster={data} />}
+        {data && <JobView cluster={data} chosen={job !== null} />}
       </div>
     </section>
   )
@@ -51,7 +51,8 @@ function time(iso: string): string {
   return `${iso.slice(0, 19).replace('T', ' ')} UTC`
 }
 
-function JobView({ cluster }: { cluster: Cluster }) {
+/** `chosen`: a job from the URL, which says nothing about whether another one is running. */
+function JobView({ cluster, chosen }: { cluster: Cluster; chosen: boolean }) {
   const { job, workers, units, counters, audit, last_audited_job } = cluster
   if (job === null) return <StateView kind="empty">No job running, and none has been created yet.</StateView>
   const running = job.finished_at === null
@@ -63,7 +64,8 @@ function JobView({ cluster }: { cluster: Cluster }) {
         </p>
       ) : (
         <StateView kind="empty">
-          No job running. The last one, job {job.id} ({job.kind}), ended at {time(job.finished_at ?? '')}.
+          {chosen ? `Job ${job.id} (${job.kind})` : `No job running. The last one, job ${job.id} (${job.kind}),`} ended at{' '}
+          {time(job.finished_at ?? '')}.
         </StateView>
       )}
       <Card title="Audit">

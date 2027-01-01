@@ -90,6 +90,7 @@ Current phase: 16b. The matcher, its configuration, the watchlists and the phish
 - `make fixtures`: 31 December 2026, 10:00 to 12:00 UTC of sycamore2027h1 into `fixtures/slice` (not in git): 7,366 tiles, 1,885,696 entries, about 1.2 GB, about 20 minutes; run again it goes on where it stopped. `make fixtures-pack`: parts under 2 GB for a release, needs `zstd`
 - `make reference-local`, then `make kill-local` (needs `jq`, a clean commit, ports 5432 free or `make up` running): one worker over the slice, then three with the second one killed; results in `results/raw/reference/` and `results/raw/failure/`. The reference job has to stay in the database. `chaos/kill_local.sh --trial 1600` (after `chaos/reference_local.sh --trial 1600`) takes under a minute and writes only to `build/chaos/`, where the logs of every run are too
 - `make outage-local` (like `kill-local`, about 5 minutes): three workers, the log is cut off the network for 3 minutes at half of the job; result in `results/raw/failure/`. `--trial 1600` cuts it for 15 s only
+- After a kill or outage test run `make results` and commit `results/failure.json` with the raw files, or results-check (and CI) fails. The page shows the digest of that job only after the next `make up`
 - `curl -s 'localhost:8080/api/cluster?job=27'`: workers, units and audit of a job (without `job` the newest); `curl -s localhost:8080/api/results/jmh`: a published results file, 404 if there is none
 - `watchlist tiers [--out eval/tiers]`; `python3 scripts/build_top500.py --feeds-public <clone> --public-commit <sha> --feeds-private <clone> --private-commit <sha> [--counts]`: the phished-brand list. Commit first. phishunt's API forgets entries that are offline
 - `./gradlew :app:test -PtestForks=3`: the app tests in three JVMs, about 75 s instead of 4 minutes
@@ -123,7 +124,7 @@ Current phase: 16b. The matcher, its configuration, the watchlists and the phish
 | 13 | 2026-12-31 | 2.0 | ~0.7 (est.) | 14 (gate 3): kill of one of three workers under load, twice in a row: reclaimed in 10.8 and 9.6 s, digest equal to the reference | pass |
 | 14 | 2027-01-01 | 2.0 | ~0.8 (est.) | 15: signed checkpoints, audit by tile roots, retro-hunt, backpressure | pass: audit of a kill run proves 7,366 of 7,366 tiles |
 | 14 | 2027-01-01 | 2.0 | ~1.5 (est.) | 16a: retries, breaker, unknown commits, tiers, phished-brand list | pass: a log outage of 3 minutes ends with the digest of the reference, every tile proven |
-| 14 | 2027-01-01 | 2.0 | ~1.0 (est.) | 16b: cluster, results and bench pages | in progress |
+| 14 | 2027-01-01 | 2.0 | ~1.0 (est.) | 16b: cluster, results and bench pages | pass: a kill test watched on /cluster, 4 expired units seen and taken over within 11 s, every tile proven |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 

@@ -144,6 +144,8 @@ describe('ClusterPage', () => {
   it('asks for the job in the URL and links to the last audit', async () => {
     const stub = open(() => json(cluster({ job: ended, last_audited_job: 12 })), '/cluster?job=27')
     expect(await screen.findByRole('link', { name: /Show job 12/ })).toHaveAttribute('href', '/cluster?job=12')
+    expect(screen.getByText('Job 27 (replay) ended at 2027-01-01 08:04:00 UTC.')).toBeInTheDocument()
+    expect(screen.queryByText(/No job running/)).toBeNull()
     expect(stub.mock.calls[0]?.[0]).toBe('/api/cluster?job=27')
   })
 
