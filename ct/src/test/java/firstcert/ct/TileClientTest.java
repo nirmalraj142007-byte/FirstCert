@@ -7,16 +7,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import firstcert.ct.LogList.LogInfo;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Random;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +44,15 @@ class TileClientTest {
         ex -> {
           ex.getResponseHeaders().add("Content-Encoding", "gzip");
           respond(ex, 200, gzip(new byte[TileClient.MAX_BODY_BYTES + 1]));
+        });
+    server.createContext(
+        "/parts/",
+        ex -> {
+          ex.getResponseHeaders().add("Content-Encoding", "gzip");
+          ByteArrayOutputStream parts = new ByteArrayOutputStream();
+          parts.write(gzip("a first part, ".getBytes(StandardCharsets.US_ASCII)));
+          parts.write(gzip("and its end".getBytes(StandardCharsets.US_ASCII)));
+          respond(ex, 200, parts.toByteArray());
         });
     server.createContext(
         "/slow/",
@@ -200,6 +214,47 @@ class TileClientTest {
     CtFetchException bomb =
         assertThrows(CtFetchException.class, () -> client.fetchDataTile(logAt("/bomb/"), 0, 256));
     assertEquals(CtFetchException.Reason.TOO_LARGE, bomb.reason());
+  }
+
+  @Test
+  void theSizeThatTheSenderTellsNeverChangesTheBody() throws IOException {
+    int max = TileClient.MAX_BODY_BYTES;
+    URI uri = URI.create("http://log.test/tile");
+    for (int size : new int[] {0, 1, 300, 16 * 1024, 16 * 1024 + 1, 100_000, max}) {
+      byte[] body = new byte[size];
+      new Random(size).nextBytes(body);
+      for (long told : new long[] {-1, 0, 1, size - 1, size, size + 1, max, 4L * max}) {
+        assertArrayEquals(
+            body, TileClient.readCapped(inPieces(body), told, uri), size + " told as " + told);
+      }
+    }
+    for (long told : new long[] {-1, 10, max, max + 1}) {
+      CtFetchException e =
+          assertThrows(
+              CtFetchException.class,
+              () -> TileClient.readCapped(inPieces(new byte[max + 1]), told, uri));
+      assertEquals(CtFetchException.Reason.TOO_LARGE, e.reason());
+    }
+  }
+
+  @Test
+  void aGzipBodyOfTwoPartsIsReadToItsEnd() {
+    // The last part gives its own size only.
+    assertEquals(
+        "a first part, and its end",
+        new String(
+            client.fetch(logAt("/parts/"), TileClient.CHECKPOINT).content(),
+            StandardCharsets.US_ASCII));
+  }
+
+  /** Gives at most 1,000 bytes at once, as a network does. */
+  private static InputStream inPieces(byte[] body) {
+    return new FilterInputStream(new ByteArrayInputStream(body)) {
+      @Override
+      public int read(byte[] b, int off, int len) throws IOException {
+        return super.read(b, off, Math.min(len, 1_000));
+      }
+    };
   }
 
   @Test

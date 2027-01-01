@@ -3,7 +3,6 @@ package firstcert.ct;
 import firstcert.ct.CtFetchException.Reason;
 import firstcert.ct.LogList.LogInfo;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -11,10 +10,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.LongAdder;
@@ -171,12 +173,12 @@ public final class TileClient {
     if (declared > MAX_BODY_BYTES) {
       throw new CtFetchException(Reason.TOO_LARGE, declared + " bytes declared by " + uri);
     }
-    byte[] raw = readCapped(body, uri);
+    byte[] raw = readCapped(body, declared, uri);
     bytesReceived.add(raw.length);
     String encoding = response.headers().firstValue("Content-Encoding").orElse("identity").trim();
     if (encoding.equalsIgnoreCase("gzip")) {
       try (InputStream gz = new GZIPInputStream(new ByteArrayInputStream(raw))) {
-        return new Body(raw, true, readCapped(gz, uri));
+        return new Body(raw, true, readCapped(gz, gzipContentSize(raw), uri));
       } catch (ZipException e) {
         throw new CtFetchException(Reason.BAD_BODY, "bad gzip from " + uri, e);
       }
@@ -187,20 +189,43 @@ public final class TileClient {
     return new Body(raw, false, raw);
   }
 
-  /** Reads at most {@link #MAX_BODY_BYTES}; one byte more means the body is too large. */
-  private static byte[] readCapped(InputStream in, URI uri) throws IOException {
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
-    byte[] buf = new byte[64 * 1024];
-    long total = 0;
-    int n;
-    while ((n = in.read(buf)) > 0) {
-      total += n;
-      if (total > MAX_BODY_BYTES) {
-        throw new CtFetchException(Reason.TOO_LARGE, "over " + MAX_BODY_BYTES + " bytes: " + uri);
+  /**
+   * Reads at most {@link #MAX_BODY_BYTES}; one byte more means the body is too large.
+   *
+   * @param expected the size the sender tells, or below 1 if it does not. It only saves growing and
+   *     copying the array: a wrong one changes nothing else.
+   */
+  static byte[] readCapped(InputStream in, long expected, URI uri) throws IOException {
+    byte[] buf = new byte[expected > 0 ? (int) Math.min(expected, MAX_BODY_BYTES) : 16 * 1024];
+    int size = 0;
+    while (true) {
+      if (size == buf.length) {
+        int next = in.read(); // the end, if the sender told the truth
+        if (next < 0) {
+          return buf;
+        }
+        if (size == MAX_BODY_BYTES) {
+          throw new CtFetchException(Reason.TOO_LARGE, "over " + MAX_BODY_BYTES + " bytes: " + uri);
+        }
+        buf = Arrays.copyOf(buf, Math.min(Math.max(2 * size, 16 * 1024), MAX_BODY_BYTES));
+        buf[size++] = (byte) next;
+      } else {
+        int n = in.read(buf, size, buf.length - size);
+        if (n < 0) {
+          return Arrays.copyOf(buf, size);
+        }
+        size += n;
       }
-      out.write(buf, 0, n);
     }
-    return out.toByteArray();
+  }
+
+  /** The size that the end of a gzip file gives for its content (RFC 1952, ISIZE). */
+  private static long gzipContentSize(byte[] gzip) {
+    if (gzip.length < 4) {
+      return -1;
+    }
+    return Integer.toUnsignedLong(
+        ByteBuffer.wrap(gzip).order(ByteOrder.LITTLE_ENDIAN).getInt(gzip.length - 4));
   }
 
   /** Parses Retry-After as delta-seconds or an HTTP-date. */
