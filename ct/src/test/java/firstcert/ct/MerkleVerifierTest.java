@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
@@ -127,7 +128,7 @@ class MerkleVerifierTest {
       if (file == null) {
         throw partialTiles
             ? new TileNotFoundException(path)
-            : new CtFetchException(CtFetchException.Reason.UNEXPECTED_STATUS, "status 403");
+            : new ForbiddenException(Optional.empty(), path);
       }
       return file;
     };

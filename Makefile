@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: chaos-build build test fuzz-short stress ui-check web-dev up down logs fixtures fixtures-pack reference-local kill-local bench bench-quick results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
+.PHONY: chaos-build build test fuzz-short stress ui-check web-dev up down logs fixtures fixtures-pack reference-local kill-local outage-local bench bench-quick results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
 
 build:
 	./gradlew build
@@ -71,6 +71,10 @@ reference-local: chaos-build
 # Three workers over the slice, the second one killed in the middle.
 kill-local: chaos-build
 	chaos/kill_local.sh
+
+# Three workers over the slice, the log is away for three minutes.
+outage-local: chaos-build
+	chaos/log_outage_local.sh
 
 bench:
 	@echo "added in a later phase"

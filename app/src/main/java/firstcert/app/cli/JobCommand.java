@@ -7,6 +7,7 @@ import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.Kind;
 import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
+import firstcert.app.pipeline.LogAccess;
 import firstcert.core.score.NameScorer;
 import firstcert.core.watchlist.Watchlist;
 import firstcert.ct.LogList;
@@ -96,9 +97,10 @@ final class JobCommand {
       }
     } else {
       TileClient client = CtSupport.tileClient();
-      TileSource source = CtSupport.patientSource(client);
+      LogAccess access = CtSupport.access(client);
+      TileSource source = CtSupport.tiles(access, client);
       for (LogInfo log : logs) {
-        CtSupport.EntryRange r = CtSupport.range(client, source, log, a);
+        CtSupport.EntryRange r = CtSupport.range(access, source, log, a);
         ranges.add(new TileRange(log, r.firstTile(), r.endTile()));
       }
     }

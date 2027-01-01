@@ -106,6 +106,7 @@ project(":app") {
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logstash-encoder").get())
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("jackson-databind").get())
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("hikaricp").get())
+        add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("micrometer-core").get())
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("flyway-core").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("flyway-postgresql").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("postgresql").get())
@@ -123,6 +124,8 @@ project(":app") {
         jvmArgs("--enable-preview")
         // Otherwise Gradle would take the results of one implementation for the other.
         inputs.property("FC_SCOPE", providers.environmentVariable("FC_SCOPE").orElse(""))
+        // -PtestForks=3 runs the test classes in several JVMs, each with a PostgreSQL of its own.
+        maxParallelForks = providers.gradleProperty("testForks").map { it.toInt() }.getOrElse(1)
     }
     // CLI paths (data/, results/) are relative to the repository root.
     tasks.named<JavaExec>("run") { workingDir = rootProject.projectDir }

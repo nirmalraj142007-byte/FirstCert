@@ -22,8 +22,9 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipException;
 
 /**
- * Fetches the files of a static-ct-api log (c2sp.org/static-ct-api, c2sp.org/tlog-tiles). No
- * retries here (phase 16a); failures surface as {@link CtFetchException} subclasses.
+ * Fetches the files of a static-ct-api log (c2sp.org/static-ct-api, c2sp.org/tlog-tiles). It asks
+ * once and never waits: failures surface as {@link CtFetchException} subclasses, and the one place
+ * that tries again is {@code LogAccess} in app.
  */
 public final class TileClient {
   /** Bodies larger than this are rejected, compressed or not (R10). */
@@ -147,6 +148,10 @@ public final class TileClient {
       }
       if (status == 404) {
         throw new TileNotFoundException(uri.toString());
+      }
+      if (status == 403) {
+        throw new ForbiddenException(
+            retryAfter(response.headers().firstValue("Retry-After")), uri.toString());
       }
       if (status == 429 || status >= 500) {
         throw new LogUnavailableException(

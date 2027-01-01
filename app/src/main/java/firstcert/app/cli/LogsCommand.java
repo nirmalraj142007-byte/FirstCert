@@ -2,6 +2,7 @@ package firstcert.app.cli;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import firstcert.app.config.Config;
+import firstcert.app.pipeline.LogAccess;
 import firstcert.app.results.ResultFiles;
 import firstcert.app.results.RunInfo;
 import firstcert.ct.CtFetchException;
@@ -82,7 +83,8 @@ final class LogsCommand {
             CtSupport.loadLogList(a.get("log-list", CtSupport.DEFAULT_LOG_LIST)),
             a.required("log"));
     TileClient client = CtSupport.tileClient();
-    CtSupport.EntryRange r = CtSupport.range(client, CtSupport.patientSource(client), log, a);
+    LogAccess access = CtSupport.access(client);
+    CtSupport.EntryRange r = CtSupport.range(access, CtSupport.tiles(access, client), log, a);
     out.println("log\t" + log.name());
     out.println("first entry\t" + r.from());
     out.println("end entry (exclusive)\t" + r.to());
@@ -193,6 +195,7 @@ final class LogsCommand {
   private static void sample(TileClient client, Series s, BufferedWriter w, RunInfo run)
       throws IOException {
     try {
+      // Asked only once: a failure is part of what is measured here.
       VerifiedCheckpoint cp = LogFiles.of(client).checkpoint(s.log);
       Instant t = Instant.now();
       s.add(t, cp.treeSize());

@@ -1,5 +1,6 @@
 package firstcert.app.cli;
 
+import firstcert.app.cli.JobSupport.LogSource;
 import firstcert.app.config.Config;
 import firstcert.app.coord.JobPlanner;
 import firstcert.app.db.Db;
@@ -14,7 +15,6 @@ import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
-import firstcert.ct.TileSource;
 import java.io.PrintStream;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +42,7 @@ final class ReplayCommand {
     Args a = Args.parse(args, Set.of("reuse"));
     String sourceName = a.required("source");
     boolean fixtures = sourceName.equals("fixtures");
-    TileSource source = JobSupport.tileSource(a, sourceName);
+    LogSource source = JobSupport.logSource(a, sourceName);
     String sink = a.get("sink", "stdout");
     if (!sink.equals("stdout") && !sink.equals("jdbc")) {
       throw new Args.UsageException("--sink must be stdout or jdbc, got " + sink);
@@ -73,7 +73,8 @@ final class ReplayCommand {
             config.maxFetchPerLog(),
             threads,
             config.scope());
-    RunStats stats = pipeline.run(source, log, from, to, new StdoutSink(out, index.watchlist()));
+    RunStats stats =
+        pipeline.run(source.tiles(), log, from, to, new StdoutSink(out, index.watchlist()));
     LOG.info(
         "replay done: log={} tiles={} entries={} rejected={} alerts={} millis={}",
         log.name(),
@@ -87,7 +88,7 @@ final class ReplayCommand {
   /** Works on a job for the range until it is finished; an earlier run may have done that. */
   private static void replayJob(
       Args a,
-      TileSource source,
+      LogSource source,
       LogInfo log,
       long from,
       long to,

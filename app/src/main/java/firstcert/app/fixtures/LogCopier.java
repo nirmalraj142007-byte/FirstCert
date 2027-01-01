@@ -1,6 +1,7 @@
 package firstcert.app.fixtures;
 
 import firstcert.app.eval.SliceFetcher;
+import firstcert.app.pipeline.LogAccess;
 import firstcert.ct.CtFetchException;
 import firstcert.ct.CtFetchException.Reason;
 import firstcert.ct.LeafDecoder;
@@ -21,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import java.util.stream.LongStream;
 
 /**
@@ -33,6 +33,7 @@ public final class LogCopier {
   private static final int HASH_BYTES = 32;
 
   private final TileClient client;
+  private final LogAccess access;
   private final LogInfo log;
   private final SavedLog saved;
   private final TileSource copying;
@@ -40,14 +41,14 @@ public final class LogCopier {
   /**
    * A copier for one log.
    *
-   * @param patience adds waiting and new attempts to a source
+   * @param access through which the client is used
    */
-  public LogCopier(
-      TileClient client, LogInfo log, SavedLog saved, UnaryOperator<TileSource> patience) {
+  public LogCopier(TileClient client, LogAccess access, LogInfo log, SavedLog saved) {
     this.client = client;
+    this.access = access;
     this.log = log;
     this.saved = saved;
-    this.copying = patience.apply((l, tile, width) -> copy(client, l, tile, width));
+    this.copying = access.tiles((l, tile, width) -> copy(client, l, tile, width));
   }
 
   /**
@@ -142,7 +143,7 @@ public final class LogCopier {
           } catch (IOException e) {
             throw new UncheckedIOException("cannot read " + path, e);
           }
-          Body body = client.fetch(l, path);
+          Body body = access.call(l, path, () -> client.fetch(l, path));
           fetched.put(path, body);
           return body.content();
         };

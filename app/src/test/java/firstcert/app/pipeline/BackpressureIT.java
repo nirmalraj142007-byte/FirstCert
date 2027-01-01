@@ -40,11 +40,8 @@ class BackpressureIT {
 
   private static final long MAX_GROWTH = 200L << 20;
 
-  /**
-   * With the 10 s of a real worker the units would be lost during the pause: nothing repeats a
-   * failed transaction yet.
-   */
-  private static final Duration LEASE = Duration.ofSeconds(60);
+  /** As in a real worker, so units are lost during the pause and claimed again. */
+  private static final Duration LEASE = Duration.ofSeconds(10);
 
   @Test
   void aDatabaseThatStandsStillStopsTheFetching() throws Exception {
@@ -111,15 +108,19 @@ class BackpressureIT {
     assertTrue(stalled > UNITS_AT_ONCE * BEFORE, "fetched " + stalled);
     assertTrue(stalled <= UNITS_AT_ONCE * UNIT_TILES, "fetched " + stalled);
 
-    assertEquals(256L * UNITS * UNIT_TILES, run.get(60, TimeUnit.SECONDS).entries());
+    // The worker outlasts the pause. It does not count what it did of units that it lost.
+    assertTrue(run.get(60, TimeUnit.SECONDS).entries() <= 256L * UNITS * UNIT_TILES);
     assertTrue(pipeline.maxQueueSize() <= Pipeline.QUEUE_TILES, "" + pipeline.maxQueueSize());
     assertTrue(growth < MAX_GROWTH, "the heap grew by " + (growth >> 20) + " MiB");
     assertEquals(reference, new JobResults(db).digest(job));
     assertTrue(new JobResults(db).audit(job).ok());
-    assertEquals(1, number(db, "SELECT max(lease_epoch) FROM work_units WHERE job_id = ?", job));
     System.out.printf(
-        "pause of 10 s: %d of %d tiles fetched, at most %d waited, heap %+d MiB%n",
-        stalled, UNITS * UNIT_TILES, pipeline.maxQueueSize(), growth >> 20);
+        "pause of 10 s: %d of %d tiles fetched, at most %d waited, heap %+d MiB, %d units lost%n",
+        stalled,
+        UNITS * UNIT_TILES,
+        pipeline.maxQueueSize(),
+        growth >> 20,
+        number(db, "SELECT count(*) FROM work_units WHERE job_id = ? AND lease_epoch > 1", job));
   }
 
   private static long replay(Db db, Heartbeater heartbeater, TileSource source) {

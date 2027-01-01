@@ -39,7 +39,7 @@ final class AuditCommand {
           new JobStore(db)
               .job(jobId)
               .orElseThrow(() -> new IllegalArgumentException("there is no job " + jobId));
-      Auditor auditor = new Auditor(db, JobSupport.logFiles(a, a.get("source", "http")));
+      Auditor auditor = new Auditor(db, JobSupport.logSource(a, a.get("source", "http")).files());
       return report(auditor.audit(jobId, JobSupport.logs(a, job)), a, RunInfo.create(config), out);
     }
   }

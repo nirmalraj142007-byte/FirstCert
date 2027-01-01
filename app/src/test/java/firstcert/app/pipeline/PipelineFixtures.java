@@ -11,15 +11,19 @@ import firstcert.core.watchlist.Watchlist;
 import firstcert.ct.FileTileSource;
 import firstcert.ct.LeafDecoder.DecodedTile;
 import firstcert.ct.LogEntry;
+import firstcert.ct.LogFiles;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
+import firstcert.ct.TileNotFoundException;
 import firstcert.ct.TileSource;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -93,6 +97,24 @@ public final class PipelineFixtures {
   /** A pipeline of its own for the committed watchlist. */
   public static Pipeline pipeline(int maxFetchPerLog, int threads) {
     return new Pipeline(INDEX, SCORER, maxFetchPerLog, threads, SCOPE);
+  }
+
+  /** The layer in front of a log with other waiting times. It knows no checkpoint. */
+  public static LogAccess access(Duration open, Duration patience) {
+    return new LogAccess(
+        (log, path) -> {
+          throw new TileNotFoundException(path);
+        },
+        Ticker.SYSTEM,
+        LogAccess.THREAD_LOCAL_RANDOM,
+        new SimpleMeterRegistry(),
+        new LogAccess.Times(open, patience));
+  }
+
+  /** The layer in front of a log, with new attempts at once. */
+  public static LogAccess eager(LogFiles files) {
+    return new LogAccess(
+        files, Ticker.SYSTEM, () -> 0, new SimpleMeterRegistry(), LogAccess.Times.NORMAL);
   }
 
   /** Collects alerts as comparable text; the record itself compares the leaf hash by identity. */

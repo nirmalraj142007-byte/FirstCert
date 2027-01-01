@@ -10,6 +10,10 @@ public class CtFetchException extends RuntimeException {
     NOT_FOUND,
     /** 429, 5xx, timeout or connection failure: try again later. */
     UNAVAILABLE,
+    /** The log has given no answer for so long that nobody waits for it any more. */
+    OUTAGE,
+    /** 403: the log refuses to answer, or it does not have the file. */
+    FORBIDDEN,
     /** The body is over the size cap (R10). */
     TOO_LARGE,
     /** Any other HTTP status, including redirects (tlog-tiles forbids them). */

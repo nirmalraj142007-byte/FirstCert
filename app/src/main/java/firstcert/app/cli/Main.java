@@ -94,6 +94,7 @@ public final class Main {
       [--index <file.fcix> | --watchlist <json>]
         names --tile <path> --first-index <n>
         watchlist build --tranco-id <ID> [--limit 200000] [--out data/watchlist/watchlist-v1.json]
+        watchlist tiers [--watchlist data/watchlist/watchlist-v1.json] [--out eval/tiers]
         index build --watchlist <json> --out <dir> [--if-missing]
         match <name> [--index <file.fcix> | --watchlist data/watchlist/watchlist-v1.json]
         replay --source fixtures|http --log <name> --from-tile <a> --to-tile <b, exclusive> \

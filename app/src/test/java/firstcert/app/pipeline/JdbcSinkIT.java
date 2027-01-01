@@ -223,6 +223,7 @@ class JdbcSinkIT {
         START, START + 1024, 1024, List.of(alert("paypal-first.com", 1)), List.of(), List.of());
     TestDb.execute(
         "ALTER TABLE alerts ADD CONSTRAINT refused CHECK (name <> 'paypal-refused.com')");
+    long retries = Metrics.total("retries");
     try {
       DbException e =
           assertThrows(
@@ -236,6 +237,7 @@ class JdbcSinkIT {
                       List.of(rejected(START + 1030, 1, "x")),
                       List.of()));
       assertEquals(DbException.Reason.TRANSACTION_FAILED, e.reason());
+      assertEquals(retries, Metrics.total("retries"), "this error stays");
       assertInstanceOf(java.sql.SQLException.class, e.getCause());
       assertEquals(START + 1024, TestDb.doneUpto(unit));
       assertEquals(

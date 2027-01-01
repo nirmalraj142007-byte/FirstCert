@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import firstcert.app.fixtures.LogCopier.Result;
+import firstcert.app.pipeline.PipelineFixtures;
 import firstcert.ct.CtFetchException;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LogEntry;
@@ -34,7 +35,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.UnaryOperator;
 import java.util.stream.LongStream;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.AfterEach;
@@ -105,8 +105,8 @@ class LogCopierTest {
     return out.toByteArray();
   }
 
-  private LogCopier copier(UnaryOperator<TileSource> patience) {
-    return new LogCopier(client, log, copy, patience);
+  private LogCopier copier() {
+    return new LogCopier(client, PipelineFixtures.eager(LogFiles.of(client)), log, copy);
   }
 
   private HttpResponse<byte[]> get(String path) throws IOException, InterruptedException {
@@ -117,7 +117,7 @@ class LogCopierTest {
 
   @Test
   void theCopyHasTheBytesOfTheLog() throws IOException {
-    Result r = copier(s -> s).copy(FROM, TO, 3);
+    Result r = copier().copy(FROM, TO, 3);
     assertEquals(TO - FROM, r.tiles());
     assertEquals(TO - FROM, r.fetched());
     long bytes = 0;
@@ -135,23 +135,16 @@ class LogCopierTest {
 
   @Test
   void anInterruptedCopyGoesOnWhereItStopped() throws IOException {
-    TileSource[] real = new TileSource[1];
-    LogCopier breaksOff =
-        copier(s -> {
-          real[0] = s;
-          return (l, tile, width) -> {
-            if (tile == FROM + 2) {
-              throw new CtFetchException(CtFetchException.Reason.UNAVAILABLE, "gone");
-            }
-            return s.fetch(l, tile, width);
-          };
-        });
-    assertThrows(IllegalStateException.class, () -> breaksOff.copy(FROM, TO, 1));
-    assertEquals(2, copier(s -> s).size(FROM, TO).tiles());
+    String missing = TileClient.leafHashTilePath(FROM + 2);
+    byte[] content = origin.content(missing).orElseThrow();
+    Files.delete(dir.resolve("origin/sycamore2027h1").resolve(missing));
+    assertThrows(IllegalStateException.class, () -> copier().copy(FROM, TO, 1));
+    origin.write(missing, new Body(content, false, content));
+    assertEquals(2, copier().size(FROM, TO).tiles());
     long before = server.dataTileRequests();
-    assertEquals(TO - FROM - 2, copier(s -> s).copy(FROM, TO, 1).fetched());
+    assertEquals(TO - FROM - 2, copier().copy(FROM, TO, 1).fetched());
     assertEquals(TO - FROM - 2, server.dataTileRequests() - before);
-    assertEquals(0, copier(s -> s).copy(FROM, TO, 1).fetched());
+    assertEquals(0, copier().copy(FROM, TO, 1).fetched());
     assertEquals(TO - FROM - 2, server.dataTileRequests() - before);
   }
 
@@ -159,14 +152,13 @@ class LogCopierTest {
   void aHashTileOfOtherEntriesIsNotSaved() throws IOException {
     byte[] other = Files.readAllBytes(TILES.resolve(TileClient.leafHashTilePath(FROM + 1)));
     origin.write(TileClient.leafHashTilePath(FROM), new Body(other, false, other));
-    CtFetchException e =
-        assertThrows(CtFetchException.class, () -> copier(s -> s).copy(List.of(FROM)));
+    CtFetchException e = assertThrows(CtFetchException.class, () -> copier().copy(List.of(FROM)));
     assertEquals(CtFetchException.Reason.BAD_BODY, e.reason());
-    assertEquals(0, copier(s -> s).size(FROM, TO).tiles());
+    assertEquals(0, copier().size(FROM, TO).tiles());
   }
 
   private void saveWithoutHigherTiles() throws IOException {
-    copier(s -> s).copy(FROM, TO, 3);
+    copier().copy(FROM, TO, 3);
     byte[] checkpoint = Files.readAllBytes(TILES.resolve("checkpoint"));
     copy.write("checkpoint", new Body(checkpoint, false, checkpoint));
   }
@@ -175,12 +167,12 @@ class LogCopierTest {
   void hashTilesAreAddedWithoutLoadingDataAgain() throws IOException {
     saveWithoutHigherTiles();
     long before = server.dataTileRequests();
-    assertEquals(HIGHER.size(), copier(s -> s).copyHashTiles(FROM, TO));
+    assertEquals(HIGHER.size(), copier().copyHashTiles(FROM, TO));
     for (String path : HIGHER) {
       assertArrayEquals(
           Files.readAllBytes(TILES.resolve(path)), copy.content(path).orElseThrow(), path);
     }
-    assertEquals(0, copier(s -> s).copyHashTiles(FROM, TO));
+    assertEquals(0, copier().copyHashTiles(FROM, TO));
     assertEquals(before, server.dataTileRequests());
   }
 
@@ -194,7 +186,7 @@ class LogCopierTest {
     byte[] grown = Arrays.copyOf(hashes, 8192);
     origin.write(full, new Body(grown, false, grown));
     Files.delete(dir.resolve("origin/sycamore2027h1").resolve(partial));
-    assertEquals(HIGHER.size(), copier(s -> s).copyHashTiles(FROM, TO));
+    assertEquals(HIGHER.size(), copier().copyHashTiles(FROM, TO));
     assertArrayEquals(grown, copy.content(full).orElseThrow());
     assertTrue(copy.content(partial).isEmpty());
 
@@ -211,7 +203,7 @@ class LogCopierTest {
     byte[] wrong = Files.readAllBytes(TILES.resolve(HIGHER.get(2)));
     wrong[0] ^= 1;
     origin.write(HIGHER.get(2), new Body(wrong, false, wrong));
-    assertThrows(CtFetchException.class, () -> copier(s -> s).copyHashTiles(FROM, TO));
+    assertThrows(CtFetchException.class, () -> copier().copyHashTiles(FROM, TO));
     for (String path : HIGHER) {
       assertTrue(copy.content(path).isEmpty(), path);
     }

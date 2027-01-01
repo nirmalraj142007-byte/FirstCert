@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import firstcert.app.config.Config;
 import firstcert.app.db.DbException.Reason;
+import firstcert.app.pipeline.RetryPolicy;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -18,6 +19,8 @@ public final class Db implements AutoCloseable {
 
   /** Longer than the query timeout, which ends a slow statement without breaking the connection. */
   private static final String HEARTBEAT_SOCKET_SECONDS = "3";
+
+  private static final RetryPolicy RETRIES = RetryPolicy.forDatabase();
 
   private final HikariDataSource pool;
 
@@ -95,13 +98,15 @@ public final class Db implements AutoCloseable {
   /**
    * Runs the work in one transaction and commits it. Any exception rolls everything back.
    *
-   * @throws DbException if a statement or the commit fails
+   * @throws DbException if a statement fails, or with {@link Reason#COMMIT_UNKNOWN} the commit
    */
   public <T> T transaction(Work<T> work) {
+    boolean committing = false;
     try (Connection c = pool.getConnection()) {
       c.setAutoCommit(false);
       try {
         T result = work.run(c);
+        committing = true;
         c.commit();
         return result;
       } catch (Throwable t) {
@@ -109,8 +114,21 @@ public final class Db implements AutoCloseable {
         throw t;
       }
     } catch (SQLException e) {
-      throw new DbException(Reason.TRANSACTION_FAILED, "SQL state " + e.getSQLState(), e);
+      throw new DbException(
+          committing ? Reason.COMMIT_UNKNOWN : Reason.TRANSACTION_FAILED,
+          "SQL state " + e.getSQLState(),
+          e);
     }
+  }
+
+  /**
+   * {@link #transaction}, again and again while the database is away for a short time (see {@link
+   * DbErrors} and {@link RetryPolicy}).
+   *
+   * @param work may be stored more than once, so a repetition must do no harm
+   */
+  public <T> T retrying(Work<T> work) {
+    return RETRIES.call(() -> transaction(work), DbErrors::isTransient);
   }
 
   private static void rollback(Connection c, Throwable cause) {

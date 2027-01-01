@@ -1,11 +1,13 @@
 package firstcert.app.coord;
 
 import firstcert.app.db.Db;
+import firstcert.app.db.DbErrors;
 import firstcert.app.db.DbException;
 import firstcert.app.db.FencedCommitException;
 import firstcert.app.db.MatchCodes;
 import firstcert.app.pipeline.AlertCandidate;
 import firstcert.app.pipeline.Rejected;
+import firstcert.app.pipeline.RetryPolicy;
 import firstcert.core.match.Match;
 import firstcert.ct.MalformedEntryException;
 import firstcert.ct.TileClient;
@@ -22,7 +24,10 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Who works on which unit, and the only place that writes the progress of units, alerts, rejected
@@ -34,6 +39,10 @@ import org.jspecify.annotations.Nullable;
  * expired lease alone does not stop a commit, as long as nobody has claimed the unit since.
  */
 public final class LeaseRepository {
+  private static final Logger LOG = LoggerFactory.getLogger(LeaseRepository.class);
+
+  private static final RetryPolicy RETRIES = RetryPolicy.forDatabase();
+
   /** Owner and epoch of units that a single node processes without leases. */
   private static final String LOCAL_OWNER = "local";
 
@@ -71,9 +80,12 @@ public final class LeaseRepository {
    * Takes the first unit of the job that is pending or whose lease has run out, with a new epoch.
    * Never waits for another worker. Empty if there is no such unit now; units that others hold may
    * still come back.
+   *
+   * <p>Survives a short outage of the database. If a claim was stored but its answer was lost, that
+   * unit becomes free again when the lease runs out.
    */
   public Optional<Lease> claim(long jobId, String workerId) {
-    return db.transaction(c -> {
+    return db.retrying(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """
@@ -122,7 +134,7 @@ public final class LeaseRepository {
    * unit is returned with its progress, a missing one is created.
    */
   public Lease openLocal(long jobId, short logId, long startIdx, long endIdx) {
-    return db.transaction(c -> {
+    return db.retrying(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """
@@ -251,6 +263,11 @@ public final class LeaseRepository {
    * <p>The counts are added to the unit's row in {@code unit_audits}, whoever committed before, so
    * at the end processed + rejected must equal the size of the unit.
    *
+   * <p>Repeated if the database is away for a short time. When the connection breaks during the
+   * COMMIT nobody knows whether it was stored. If it was, the repetition finds the progress moved
+   * already, by exactly this step and with the epoch still ours: nobody else can have done that, so
+   * it counts as success.
+   *
    * @param processed how many entries were matched; those in {@code rejected} are not among them
    * @param alerts at most one for each certificate, brand and registrable domain; any that the job
    *     has already are left out
@@ -278,31 +295,67 @@ public final class LeaseRepository {
       throw new IllegalArgumentException(
           tileRoots.size() + " roots for " + oldDoneUpto + " to " + newDoneUpto);
     }
-    db.transaction(c -> {
-      try (PreparedStatement s =
-          c.prepareStatement(
-              """
-              UPDATE work_units
-              SET done_upto = ?, state = CASE WHEN ? = end_idx THEN 'done' ELSE 'leased' END,
-                  updated_at = now()
-              WHERE unit_id = ? AND lease_epoch = ? AND done_upto = ?
-              """)) {
-        s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
-        s.setLong(1, newDoneUpto);
-        s.setLong(2, newDoneUpto);
-        s.setLong(3, l.unitId());
-        s.setLong(4, l.epoch());
-        s.setLong(5, oldDoneUpto);
-        if (s.executeUpdate() == 0) {
-          throw new FencedCommitException(l.unitId(), l.epoch());
-        }
+    AtomicBoolean maybeStored = new AtomicBoolean();
+    RETRIES.call(
+        () -> {
+          try {
+            return db.transaction(c -> {
+              if (advance(c, l, oldDoneUpto, newDoneUpto)) {
+                insertAlerts(c, l, alerts);
+                insertRejected(c, l, rejected);
+                count(c, l, newDoneUpto, processed, rejected);
+                insertRoots(c, l, oldDoneUpto, tileRoots);
+              } else if (maybeStored.get() && isAt(c, l, newDoneUpto)) {
+                LOG.info("unit {}: the commit up to {} was stored", l.unitId(), newDoneUpto);
+              } else {
+                throw new FencedCommitException(l.unitId(), l.epoch());
+              }
+              return true;
+            });
+          } catch (DbException e) {
+            if (e.reason() == DbException.Reason.COMMIT_UNKNOWN) {
+              maybeStored.set(true);
+            }
+            throw e;
+          }
+        },
+        DbErrors::isTransient);
+  }
+
+  /** Whether the unit had the epoch and the progress that were expected. */
+  private static boolean advance(Connection c, Lease l, long oldDoneUpto, long newDoneUpto)
+      throws SQLException {
+    // Waits for a commit whose connection is gone but which the server still works on.
+    try (PreparedStatement s =
+        c.prepareStatement(
+            """
+            UPDATE work_units
+            SET done_upto = ?, state = CASE WHEN ? = end_idx THEN 'done' ELSE 'leased' END,
+                updated_at = now()
+            WHERE unit_id = ? AND lease_epoch = ? AND done_upto = ?
+            """)) {
+      s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
+      s.setLong(1, newDoneUpto);
+      s.setLong(2, newDoneUpto);
+      s.setLong(3, l.unitId());
+      s.setLong(4, l.epoch());
+      s.setLong(5, oldDoneUpto);
+      return s.executeUpdate() == 1;
+    }
+  }
+
+  private static boolean isAt(Connection c, Lease l, long doneUpto) throws SQLException {
+    try (PreparedStatement s =
+        c.prepareStatement(
+            "SELECT 1 FROM work_units WHERE unit_id = ? AND lease_epoch = ? AND done_upto = ?")) {
+      s.setQueryTimeout(UNIT_TIMEOUT_SECONDS);
+      s.setLong(1, l.unitId());
+      s.setLong(2, l.epoch());
+      s.setLong(3, doneUpto);
+      try (ResultSet r = s.executeQuery()) {
+        return r.next();
       }
-      insertAlerts(c, l, alerts);
-      insertRejected(c, l, rejected);
-      count(c, l, newDoneUpto, processed, rejected);
-      insertRoots(c, l, oldDoneUpto, tileRoots);
-      return true;
-    });
+    }
   }
 
   /** One row. That it cannot be there yet follows from the epoch and the progress checked above. */

@@ -28,7 +28,7 @@ final class HashTiles {
       partial = files.read(log, path);
     } catch (CtFetchException e) {
       // Some logs answer 403 instead of 404 for a file that does not exist.
-      if (e.reason() != Reason.NOT_FOUND && e.reason() != Reason.UNEXPECTED_STATUS) {
+      if (e.reason() != Reason.NOT_FOUND && e.reason() != Reason.FORBIDDEN) {
         throw e;
       }
       try {

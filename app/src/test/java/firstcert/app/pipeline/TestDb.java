@@ -8,6 +8,8 @@ import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.Kind;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.results.RunInfo;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Duration;
@@ -48,11 +50,41 @@ public final class TestDb {
     return Db.openForHeartbeats(CONFIG);
   }
 
+  /** Stands between the clients that are opened with it and this database. */
+  public static DbProxy proxy() {
+    try {
+      return new DbProxy(POSTGRES.getHost(), POSTGRES.getMappedPort(5432));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  public static Db openVia(DbProxy proxy) {
+    return Db.open(via(proxy), false);
+  }
+
+  public static Db openForHeartbeatsVia(DbProxy proxy) {
+    return Db.openForHeartbeats(via(proxy));
+  }
+
+  private static Config via(DbProxy proxy) {
+    return config(
+        "jdbc:postgresql://localhost:"
+            + proxy.port()
+            + "/"
+            + POSTGRES.getDatabaseName()
+            + "?prepareThreshold=0");
+  }
+
   private static Config start() {
     POSTGRES.start();
+    return config(POSTGRES.getJdbcUrl());
+  }
+
+  private static Config config(String url) {
     return Config.fromEnv(
         Map.of(
-            "FC_DB_URL", POSTGRES.getJdbcUrl(),
+            "FC_DB_URL", url,
             "FC_DB_USER", POSTGRES.getUsername(),
             "FC_DB_PASSWORD", POSTGRES.getPassword()));
   }

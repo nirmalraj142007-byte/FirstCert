@@ -8,6 +8,7 @@ import firstcert.app.pipeline.PipelineException;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.app.pipeline.RunStats;
 import firstcert.app.pipeline.UnitRunner;
+import firstcert.ct.CtFetchException;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileSource;
 import java.time.Duration;
@@ -26,6 +27,10 @@ import org.slf4j.MDC;
 /**
  * Works on a job, several units at a time, together with any number of other workers. All units
  * share the limits of one {@link Pipeline}. For one run.
+ *
+ * <p>An outage of the log does not end it while {@link firstcert.app.pipeline.LogAccess} waits: a
+ * unit without progress is given up after two minutes, and the next claim goes on waiting. Nor does
+ * a short outage of the database, in which units may be lost.
  */
 public final class Worker {
   private static final Logger LOG = LoggerFactory.getLogger(Worker.class);
@@ -139,7 +144,7 @@ public final class Worker {
     }
   }
 
-  /** The totals are 0 if the unit was lost; whoever has claimed it goes on from its last commit. */
+  /** The totals are 0 if the unit was given up; whoever claims it goes on from its last commit. */
   private RunStats process(
       Lease unit, long claimedNanos, TileSource src, Map<Short, LogInfo> logs) {
     CompletableFuture<Void> lost = new CompletableFuture<>();
@@ -159,14 +164,17 @@ public final class Worker {
       if (e.reason() == Reason.STOPPED) {
         return givenUp(e);
       }
-      release(unit, e);
+      release(unit);
+      if (stopping && e.getCause() instanceof CtFetchException) { // not waiting for the log now
+        return givenUp(e);
+      }
       throw e;
     } catch (RuntimeException e) {
-      release(unit, e);
+      release(unit);
       throw e;
     }
     if (!UnitRunner.isWhole(stats, unit)) { // only when stopping
-      leases.release(unit);
+      release(unit);
     }
     return stats;
   }
@@ -179,13 +187,13 @@ public final class Worker {
     return RunStats.NONE;
   }
 
-  private void release(Lease unit, RuntimeException failure) {
+  private void release(Lease unit) {
     // The pool gives no connection to an interrupted thread.
     boolean interrupted = Thread.interrupted();
     try {
       leases.release(unit);
     } catch (DbException e) {
-      failure.addSuppressed(e); // the lease runs out by itself
+      LOG.warn("unit {} not released, its lease runs out by itself", unit.unitId(), e);
     } finally {
       if (interrupted) {
         Thread.currentThread().interrupt();

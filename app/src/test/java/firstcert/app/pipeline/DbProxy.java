@@ -1,0 +1,181 @@
+package firstcert.app.pipeline;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+
+/**
+ * A cable to the real PostgreSQL that can be cut at chosen moments around a COMMIT. It only passes
+ * bytes on; the driver must send every COMMIT as text ({@code prepareThreshold=0}).
+ */
+public final class DbProxy implements AutoCloseable {
+  /** What happens to a COMMIT. */
+  public enum Cut {
+    NONE,
+    /** The server never sees it and rolls back. */
+    BEFORE,
+    /** The server has stored everything, but its answer never arrives. */
+    AFTER
+  }
+
+  private static final byte[] COMMIT = "COMMIT\0".getBytes(StandardCharsets.US_ASCII);
+
+  private final ServerSocket listener;
+  private final String host;
+  private final int port;
+  private final AtomicInteger cuts = new AtomicInteger();
+  private volatile Supplier<Cut> plan = () -> Cut.NONE;
+  private volatile Runnable afterStored = () -> {};
+  private volatile boolean down;
+  private final AtomicInteger generation = new AtomicInteger();
+
+  public DbProxy(String host, int port) throws IOException {
+    this.host = host;
+    this.port = port;
+    this.listener = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+    Thread.ofVirtual().start(this::accept);
+  }
+
+  public int port() {
+    return listener.getLocalPort();
+  }
+
+  /** Asked at every COMMIT of any connection, by several threads. */
+  public void plan(Supplier<Cut> next) {
+    plan = next;
+  }
+
+  /** Runs when a COMMIT is stored and before the connection is cut. */
+  public void afterStored(Runnable r) {
+    afterStored = r;
+  }
+
+  /** Cuts all connections and refuses new ones, or ends that. */
+  public void down(boolean isDown) {
+    down = isDown;
+    generation.incrementAndGet();
+  }
+
+  public int cuts() {
+    return cuts.get();
+  }
+
+  private void accept() {
+    while (!listener.isClosed()) {
+      try {
+        Socket client = listener.accept();
+        if (down) {
+          client.close();
+          continue;
+        }
+        Connection c = new Connection(client, new Socket(host, port), generation.get());
+        Thread.ofVirtual().start(c::fromClient);
+        Thread.ofVirtual().start(c::fromServer);
+        Thread.ofVirtual().start(c::watch);
+      } catch (IOException e) {
+        // Closed, or a client that is gone already.
+      }
+    }
+  }
+
+  private static boolean hasCommit(byte[] bytes, int length) {
+    for (int i = 0; i + COMMIT.length <= length; i++) {
+      int same = 0;
+      while (same < COMMIT.length && bytes[i + same] == COMMIT[same]) {
+        same++;
+      }
+      if (same == COMMIT.length) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private final class Connection {
+    private final Socket client;
+    private final Socket server;
+    private final int born;
+    private volatile boolean loseAnswer;
+
+    Connection(Socket client, Socket server, int born) {
+      this.client = client;
+      this.server = server;
+      this.born = born;
+    }
+
+    void fromClient() {
+      pass(
+          client,
+          server,
+          () -> {
+            Cut cut = plan.get();
+            loseAnswer = cut == Cut.AFTER;
+            return cut == Cut.BEFORE;
+          });
+    }
+
+    void fromServer() {
+      pass(
+          server,
+          client,
+          () -> {
+            if (loseAnswer) {
+              afterStored.run();
+            }
+            return loseAnswer;
+          });
+    }
+
+    /** Passes bytes on until the end or until a COMMIT, or the answer to one, is not to pass. */
+    private void pass(Socket from, Socket to, Supplier<Boolean> cutAtCommit) {
+      byte[] buffer = new byte[1 << 16];
+      try {
+        InputStream in = from.getInputStream();
+        OutputStream out = to.getOutputStream();
+        for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
+          if (hasCommit(buffer, n) && cutAtCommit.get()) {
+            cuts.incrementAndGet();
+            break;
+          }
+          out.write(buffer, 0, n);
+        }
+      } catch (IOException e) {
+        // The other end is gone, so this one goes too.
+      } finally {
+        close();
+      }
+    }
+
+    void watch() {
+      try {
+        while (born == generation.get() && !client.isClosed()) {
+          Thread.sleep(5);
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+      close();
+    }
+
+    private void close() {
+      try (client;
+          server) {
+        // Both are closed here.
+      } catch (IOException e) {
+        // They are of no use anyway.
+      }
+    }
+  }
+
+  @Override
+  public void close() throws IOException {
+    down(true);
+    listener.close();
+  }
+}

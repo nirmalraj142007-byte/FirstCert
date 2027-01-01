@@ -1,11 +1,11 @@
 package firstcert.app.cli;
 
 import firstcert.app.config.Config;
+import firstcert.app.pipeline.LogAccess;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LogFiles;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
-import firstcert.ct.RetryingTileSource;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileSearch;
 import firstcert.ct.TileSource;
@@ -71,8 +71,8 @@ final class CtSupport {
   }
 
   /** {@link #range(long, TileSource, LogInfo, Args)} for the current, verified checkpoint. */
-  static EntryRange range(TileClient client, TileSource source, LogInfo log, Args a) {
-    return range(LogFiles.of(client).checkpoint(log).treeSize(), source, log, a);
+  static EntryRange range(LogAccess access, TileSource source, LogInfo log, Args a) {
+    return range(access.files().checkpoint(log).treeSize(), source, log, a);
   }
 
   /** The entries from {@code --from} to {@code --to} in a log of this size. */
@@ -95,14 +95,14 @@ final class CtSupport {
     return threads;
   }
 
-  /** Tiles over HTTP; a busy or unreachable log is asked again for about half an hour. */
-  static TileSource patientSource(TileClient client) {
-    return patient(new HttpTileSource(client));
+  /** Access to the logs themselves through this client. */
+  static LogAccess access(TileClient client) {
+    return new LogAccess(LogFiles.of(client));
   }
 
-  /** {@link #patientSource} for another source. */
-  static TileSource patient(TileSource source) {
-    return new RetryingTileSource(source, 35);
+  /** The data tiles of the logs themselves. */
+  static TileSource tiles(LogAccess access, TileClient client) {
+    return access.tiles(new HttpTileSource(client));
   }
 
   static TileClient tileClient() {

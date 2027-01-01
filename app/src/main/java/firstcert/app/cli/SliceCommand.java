@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import firstcert.app.cli.CtSupport.EntryRange;
 import firstcert.app.config.Config;
 import firstcert.app.eval.SliceFetcher;
+import firstcert.app.pipeline.LogAccess;
 import firstcert.app.results.RunInfo;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
@@ -74,8 +75,9 @@ final class SliceCommand {
     }
     for (LogInfo log : logs) {
       TileClient client = CtSupport.tileClient();
-      TileSource source = CtSupport.patientSource(client);
-      EntryRange range = CtSupport.range(client, source, log, a);
+      LogAccess access = CtSupport.access(client);
+      TileSource source = CtSupport.tiles(access, client);
+      EntryRange range = CtSupport.range(access, source, log, a);
       long tiles = range.endTile() - range.firstTile();
       List<Long> sample = new ArrayList<>();
       for (int i = 0; i < tilesPerLog; i++) {
@@ -138,9 +140,10 @@ final class SliceCommand {
 
   private static String fetch(Args a, LogInfo log, int threads) throws IOException {
     TileClient client = CtSupport.tileClient();
-    TileSource source = CtSupport.patientSource(client);
+    LogAccess access = CtSupport.access(client);
+    TileSource source = CtSupport.tiles(access, client);
     Path dir = Path.of(a.get("out", "build/tuning/slice")).resolve(log.name());
-    EntryRange range = savedRange(dir, client, source, log, a);
+    EntryRange range = savedRange(dir, access, source, log, a);
     SliceFetcher.Result r =
         new SliceFetcher(source, log, threads).fetch(dir, range.firstTile(), range.endTile());
     return String.format(
@@ -157,7 +160,7 @@ final class SliceCommand {
 
   /** The range of the slice, searched in the log once and then kept in {@code slice.json}. */
   private static EntryRange savedRange(
-      Path dir, TileClient client, TileSource source, LogInfo log, Args a) throws IOException {
+      Path dir, LogAccess access, TileSource source, LogInfo log, Args a) throws IOException {
     String from = CtSupport.time(a, "from").toString();
     String to = CtSupport.time(a, "to").toString();
     Path file = dir.resolve("slice.json");
@@ -169,7 +172,7 @@ final class SliceCommand {
       return new EntryRange(
           saved.path("first_entry").longValue(), saved.path("end_entry").longValue());
     }
-    EntryRange range = CtSupport.range(client, source, log, a);
+    EntryRange range = CtSupport.range(access, source, log, a);
     RunInfo run = RunInfo.create(Config.fromEnv(System.getenv()));
     ObjectNode doc =
         JSON.createObjectNode()

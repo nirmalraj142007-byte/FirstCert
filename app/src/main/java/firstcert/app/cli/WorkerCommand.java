@@ -1,5 +1,6 @@
 package firstcert.app.cli;
 
+import firstcert.app.cli.JobSupport.LogSource;
 import firstcert.app.config.Config;
 import firstcert.app.db.Db;
 import firstcert.app.db.JobStore;
@@ -10,7 +11,6 @@ import firstcert.app.retrohunt.AddedBrands;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
 import firstcert.core.watchlist.Watchlist;
-import firstcert.ct.TileSource;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
@@ -26,7 +26,7 @@ final class WorkerCommand {
   static void run(List<String> args) {
     Args a = Args.parse(args, Set.of());
     long jobId = a.index("job");
-    TileSource source = JobSupport.tileSource(a, a.get("source", "http"));
+    LogSource source = JobSupport.logSource(a, a.get("source", "http"));
     int threads = JobSupport.threads(a);
     GracefulStop.run(stop -> {
       Config config = Config.fromEnv(System.getenv());

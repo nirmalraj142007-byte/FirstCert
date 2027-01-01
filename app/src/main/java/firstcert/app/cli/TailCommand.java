@@ -4,13 +4,12 @@ import firstcert.app.config.Config;
 import firstcert.app.db.Db;
 import firstcert.app.db.JobStore;
 import firstcert.app.pipeline.LiveTail;
+import firstcert.app.pipeline.LogAccess;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
-import firstcert.ct.HttpTileSource;
 import firstcert.ct.LeafDecoder.DecodedTile;
 import firstcert.ct.LogEntry;
-import firstcert.ct.LogFiles;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
@@ -61,6 +60,7 @@ final class TailCommand {
     }
     LogInfo log = log(a, a.get("log", DEFAULT_LOG));
     TileClient client = CtSupport.tileClient();
+    LogAccess access = CtSupport.access(client);
     Config config = Config.fromEnv(System.getenv());
     BrandIndex index = MatchCommand.index(a);
     NameScorer scorer = JobSupport.scorer(a, index.watchlist());
@@ -77,8 +77,8 @@ final class TailCommand {
                   pipeline,
                   new JobStore(db),
                   JobSupport.leases(db, config),
-                  new HttpTileSource(client),
-                  LogFiles.of(client)::checkpoint,
+                  CtSupport.tiles(access, client),
+                  access.files()::checkpoint,
                   log,
                   JobSupport.provenance(index.watchlist(), a.get("index"), scorer, config))
               .run(Duration.ofMinutes(minutes));
@@ -96,12 +96,13 @@ final class TailCommand {
   private static void once(Args a, PrintStream out) {
     LogInfo log = log(a, a.required("log"));
     TileClient client = CtSupport.tileClient();
-    long fullTiles = LogFiles.of(client).checkpoint(log).treeSize() / TileClient.FULL_WIDTH;
+    LogAccess access = CtSupport.access(client);
+    long fullTiles = access.files().checkpoint(log).treeSize() / TileClient.FULL_WIDTH;
     if (fullTiles == 0) {
       throw new IllegalStateException(log.name() + " has no full tile yet");
     }
     long tile = fullTiles - 1;
-    DecodedTile d = new HttpTileSource(client).fetch(log, tile, TileClient.FULL_WIDTH);
+    DecodedTile d = CtSupport.tiles(access, client).fetch(log, tile, TileClient.FULL_WIDTH);
     for (LogEntry e : d.entries()) {
       out.println(
           e.index() + "\t" + Instant.ofEpochMilli(e.timestampMillis()) + "\t" + e.type().name());

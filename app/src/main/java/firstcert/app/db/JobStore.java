@@ -76,7 +76,7 @@ public final class JobStore {
 
   /** The database id of a log; the log is added on first use. */
   public short logId(LogInfo log) {
-    return db.transaction(c -> {
+    return db.retrying(c -> {
       Short known = findLog(c, log);
       if (known != null) {
         return known;
@@ -117,7 +117,7 @@ public final class JobStore {
    *     trees to different readers
    */
   public void saveCheckpoint(short logId, VerifiedCheckpoint checkpoint) {
-    db.transaction(c -> {
+    db.retrying(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """
@@ -224,7 +224,7 @@ public final class JobStore {
    */
   public Optional<ReplayJob> findReplay(Provenance p, List<LogRange> ranges) {
     byte[] watchlistSha = p.watchlist().sha256();
-    return db.transaction(c -> {
+    return db.retrying(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """
@@ -262,7 +262,7 @@ public final class JobStore {
 
   /** Empty if there is no such job. */
   public Optional<Job> job(long jobId) {
-    return db.transaction(c -> {
+    return db.retrying(c -> {
       Map<Short, String> logs = new HashMap<>();
       try (PreparedStatement s =
           c.prepareStatement(
@@ -300,7 +300,7 @@ public final class JobStore {
    * @return whether the job is finished
    */
   public boolean finishJob(long jobId) {
-    return db.transaction(c -> {
+    return db.retrying(c -> {
       try (PreparedStatement s =
           c.prepareStatement(
               """

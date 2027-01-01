@@ -24,34 +24,14 @@ import org.slf4j.LoggerFactory;
  *
  * <p>For a single node: the units have no expiry, so no other worker ever claims them.
  *
- * <p>A log that is briefly unavailable does not end the run: the unit continues from its stored
- * progress at the next checkpoint. Every poll logs how far the tail is behind.
+ * <p>{@link LogAccess} waits for a log that does not answer. A tile that fails nevertheless does
+ * not end the run: the unit continues from its stored progress at the next checkpoint. Only an
+ * outage that took too long ends it. Every poll logs how far the tail is behind.
  */
 public final class LiveTail {
   static final Duration POLL = Duration.ofSeconds(5);
 
   private static final Logger LOG = LoggerFactory.getLogger(LiveTail.class);
-
-  /** Time for the poll loop; replaced in tests. */
-  interface Ticker {
-    long nanoTime();
-
-    /** Returns at once if the time has passed. */
-    void sleepUntil(long nanoTime) throws InterruptedException;
-
-    Ticker SYSTEM =
-        new Ticker() {
-          @Override
-          public long nanoTime() {
-            return System.nanoTime();
-          }
-
-          @Override
-          public void sleepUntil(long nanoTime) throws InterruptedException {
-            Thread.sleep(Duration.ofNanos(Math.max(0, nanoTime - System.nanoTime())));
-          }
-        };
-  }
 
   /**
    * What a run did.
@@ -252,6 +232,9 @@ public final class LiveTail {
             && m.reason() == MalformedCheckpointException.Reason.SIGNATURE) {
           throw e;
         }
+        if (e instanceof CtFetchException c && c.reason() == CtFetchException.Reason.OUTAGE) {
+          throw e;
+        }
         LOG.warn("no checkpoint of {}, the lag may be higher: {}", log.name(), e.getMessage());
         lastFailure = e;
         return;
@@ -268,7 +251,7 @@ public final class LiveTail {
       }
     }
 
-    /** The log is overloaded, or a cache does not have the newest tile yet. */
+    /** The log refuses this tile, or a cache does not have the newest one yet. */
     private static boolean isTemporary(PipelineException e) {
       return e.getCause() instanceof CtFetchException c
           && (c.reason() == CtFetchException.Reason.UNAVAILABLE

@@ -10,6 +10,8 @@ import firstcert.app.db.JobStore.Job;
 import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.fixtures.SavedLog;
+import firstcert.app.pipeline.LogAccess;
+import firstcert.app.pipeline.Metrics;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.app.pipeline.RunStats;
 import firstcert.app.results.RunInfo;
@@ -79,33 +81,34 @@ final class JobSupport {
   }
 
   /**
-   * The log itself ({@code http}), or the copy of it at {@code FC_LOG_BASE_URL} if that is set, or
-   * saved tiles ({@code fixtures}).
+   * Where the files of the logs come from.
+   *
+   * @param stopWaiting ends the waiting for a log that does not answer
    */
-  static TileSource tileSource(Args a, String name) {
-    return switch (name) {
-      case "http" -> {
-        URI base = Config.fromEnv(System.getenv()).logBaseUrl();
-        yield base == null
-            ? new HttpTileSource(CtSupport.tileClient())
-            : HttpTileSource.at(CtSupport.tileClient(), base);
-      }
-      case "fixtures" -> new FileTileSource(Path.of(a.get("fixtures-dir", FIXTURES_DIR)));
-      default -> throw new Args.UsageException("--source must be fixtures or http, got " + name);
-    };
-  }
+  record LogSource(TileSource tiles, LogFiles files, Runnable stopWaiting) {}
 
-  /** Checkpoints and hash tiles from the same places as {@link #tileSource}. */
-  static LogFiles logFiles(Args a, String name) {
+  /**
+   * The logs themselves ({@code http}), or the copy of them at {@code FC_LOG_BASE_URL} if that is
+   * set, or saved tiles ({@code fixtures}).
+   */
+  static LogSource logSource(Args a, String name) {
     return switch (name) {
       case "http" -> {
         URI base = Config.fromEnv(System.getenv()).logBaseUrl();
-        yield base == null
-            ? LogFiles.of(CtSupport.tileClient())
-            : LogFiles.of(
-                CtSupport.tileClient(), log -> log.readFrom(base.resolve(log.name() + "/")));
+        TileClient client = CtSupport.tileClient();
+        LogAccess access =
+            new LogAccess(
+                base == null
+                    ? LogFiles.of(client)
+                    : LogFiles.of(client, log -> log.readFrom(base.resolve(log.name() + "/"))));
+        TileSource tiles =
+            base == null ? new HttpTileSource(client) : HttpTileSource.at(client, base);
+        yield new LogSource(access.tiles(tiles), access.files(), access::stopWaiting);
       }
-      case "fixtures" -> SavedLog.filesIn(Path.of(a.get("fixtures-dir", FIXTURES_DIR)));
+      case "fixtures" -> {
+        Path dir = Path.of(a.get("fixtures-dir", FIXTURES_DIR));
+        yield new LogSource(new FileTileSource(dir), SavedLog.filesIn(dir), () -> {});
+      }
       default -> throw new Args.UsageException("--source must be fixtures or http, got " + name);
     };
   }
@@ -141,7 +144,7 @@ final class JobSupport {
       Db db,
       Config config,
       long job,
-      TileSource source,
+      LogSource source,
       Map<Short, LogInfo> logs,
       GracefulStop stop) {
     JobStore store = new JobStore(db);
@@ -157,8 +160,11 @@ final class JobSupport {
               heartbeater,
               config.workerId(),
               config.maxUnits());
-      stop.onRequest(worker::stop);
-      RunStats stats = worker.run(job, source, logs);
+      stop.onRequest(() -> {
+        worker.stop(); // first, so that a request given up now is no failure
+        source.stopWaiting().run();
+      });
+      RunStats stats = worker.run(job, source.tiles(), logs);
       LOG.atInfo()
           .addKeyValue("entries", stats.entries())
           .addKeyValue("rejected", stats.rejected())
@@ -166,6 +172,8 @@ final class JobSupport {
           .addKeyValue("bytes", stats.bytes())
           .addKeyValue("millis", stats.millis())
           .addKeyValue("fenced_commits", worker.fencedCommits())
+          .addKeyValue("retries", Metrics.total("retries"))
+          .addKeyValue("breaker_open_total", Metrics.total("breaker_open_total"))
           .log("job {} {}", job, store.finishJob(job) ? "is finished" : "is not finished yet");
     }
   }

@@ -8,8 +8,10 @@ public final class DbException extends RuntimeException {
   public enum Reason {
     /** No connection, or the migration failed. */
     CANNOT_OPEN,
-    /** A statement or commit failed; its transaction was rolled back. */
+    /** There was no connection or a statement failed; nothing of the transaction is stored. */
     TRANSACTION_FAILED,
+    /** The commit failed, for example with the connection: everything is stored, or nothing. */
+    COMMIT_UNKNOWN,
     /** A stored row contradicts the request. */
     CONFLICTING_ROW
   }

@@ -172,6 +172,17 @@ class TileClientTest {
     assertEquals(CtFetchException.Reason.UNEXPECTED_STATUS, e.reason());
   }
 
+  /** What it means depends on the size of the signed tree, which the client does not know. */
+  @Test
+  void forbiddenIsNeitherMissingNorUnavailable() {
+    ForbiddenException e =
+        assertThrows(
+            ForbiddenException.class,
+            () -> client.fetch(logAt("/status/403/"), TileClient.CHECKPOINT));
+    assertEquals(CtFetchException.Reason.FORBIDDEN, e.reason());
+    assertEquals(Optional.empty(), e.retryAfter());
+  }
+
   @Test
   void timeoutIsUnavailableWithStatusZero() {
     LogUnavailableException e =

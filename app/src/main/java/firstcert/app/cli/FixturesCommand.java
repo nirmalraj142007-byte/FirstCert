@@ -7,6 +7,7 @@ import firstcert.app.cli.CtSupport.EntryRange;
 import firstcert.app.config.Config;
 import firstcert.app.fixtures.LogCopier;
 import firstcert.app.fixtures.SavedLog;
+import firstcert.app.pipeline.LogAccess;
 import firstcert.app.results.ResultFiles;
 import firstcert.app.results.RunInfo;
 import firstcert.ct.LogFiles;
@@ -62,8 +63,8 @@ final class FixturesCommand {
       if (command.equals("fetch")) {
         fetch(a, log, dir, CtSupport.requests(a), out);
       } else {
-        LogCopier copier =
-            new LogCopier(CtSupport.tileClient(), log, new SavedLog(dir), CtSupport::patient);
+        TileClient client = CtSupport.tileClient();
+        LogCopier copier = new LogCopier(client, CtSupport.access(client), log, new SavedLog(dir));
         hashTiles(copier, a.index("from-tile"), a.index("to-tile"), out);
       }
     } catch (IOException e) {
@@ -75,10 +76,11 @@ final class FixturesCommand {
       throws IOException {
     TileClient client = CtSupport.tileClient();
     SavedLog saved = new SavedLog(dir);
-    EntryRange range = savedRange(a, client, log, saved);
+    LogAccess access = CtSupport.access(client);
+    EntryRange range = savedRange(a, client, access, log, saved);
     long from = range.firstTile();
     long to = range.endTile();
-    LogCopier copier = new LogCopier(client, log, saved, CtSupport::patient);
+    LogCopier copier = new LogCopier(client, access, log, saved);
     requireSpace(copier, dir, from, to);
     LogCopier.Result r = copier.copy(from, to, threads);
     out.println("log\t" + log.name());
@@ -119,8 +121,8 @@ final class FixturesCommand {
   }
 
   /** The checkpoint is saved before the range, so that the range tells that both are there. */
-  private static EntryRange savedRange(Args a, TileClient client, LogInfo log, SavedLog saved)
-      throws IOException {
+  private static EntryRange savedRange(
+      Args a, TileClient client, LogAccess access, LogInfo log, SavedLog saved) throws IOException {
     String from = CtSupport.time(a, "from").toString();
     String to = CtSupport.time(a, "to").toString();
     Path file = saved.dir().resolve("range.json");
@@ -132,10 +134,11 @@ final class FixturesCommand {
       return new EntryRange(
           kept.path("first_entry").longValue(), kept.path("end_entry").longValue());
     }
-    TileClient.Body checkpoint = client.fetch(log, TileClient.CHECKPOINT);
+    TileClient.Body checkpoint =
+        access.call(log, TileClient.CHECKPOINT, () -> client.fetch(log, TileClient.CHECKPOINT));
     LogFiles fetched = (l, path) -> checkpoint.content();
     long treeSize = fetched.checkpoint(log).treeSize();
-    EntryRange range = CtSupport.range(treeSize, CtSupport.patientSource(client), log, a);
+    EntryRange range = CtSupport.range(treeSize, CtSupport.tiles(access, client), log, a);
     saved.write(TileClient.CHECKPOINT, checkpoint);
     RunInfo run = RunInfo.create(Config.fromEnv(System.getenv()));
     ObjectNode fields =

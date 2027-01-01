@@ -148,3 +148,70 @@ finish_job() {
   not_found=$(($(stat not_found) - not_found_before))
   say "job $job is finished; $requests tiles were requested, the range has $tiles"
 }
+
+# The newest reference of this range.
+find_reference() {
+  local file
+  reference=
+  # shellcheck disable=SC2045
+  for file in $(ls -r "$REFERENCES"/*.json 2>/dev/null); do
+    if jq -e --arg log $LOG --argjson from $((from_tile * 256)) --argjson to $((to_tile * 256)) \
+      '.range == [{log: $log, from: $from, to: $to}]' "$file" >/dev/null; then
+      reference=$file
+      return
+    fi
+  done
+  die "there is no reference of this range; run chaos/reference_local.sh first"
+}
+
+# Compares the finished job with the reference and audits it. A failed audit is saved like a passed
+# one; the test fails later. Sets check_args for jq, which CHECKED and CHECKS need.
+check_job() {
+  local report audits audit_file
+  report=$(fc digest --job "$job" --reference "$reference") || die "the digest failed, see $OUT/firstcert.log"
+  echo "$report" >"$OUT/digest.txt"
+  value() { field "$1" <"$OUT/digest.txt"; }
+  audits=results/raw/audit
+  [ "$TRIAL_TILES" = 0 ] || audits=$OUT
+  fc audit --job "$job" --source fixtures --fixtures-dir "$(dirname "$SLICE")" --save --out "$audits" \
+    >"$OUT/audit.txt" || true
+  audited() { field "$1" <"$OUT/audit.txt"; }
+  audit_file=$(audited saved)
+  [ -f "$audit_file" ] || die "the audit has no result, see $OUT/firstcert.log"
+  cat "$OUT/audit.txt" >&2
+  check_args=(
+    --arg log "$LOG" --argjson from "$((from_tile * 256))" --argjson to "$((to_tile * 256))"
+    --arg reference "$(basename "$reference" .json)" --argjson job "$job"
+    --argjson requests "$requests" --argjson not_found "$not_found" --argjson tiles "$tiles"
+    --argjson alerts "$(value alerts)" --arg digest "$(value digest)"
+    --argjson match "$(value digest_match)" --argjson missing "$(value missing_keys)"
+    --argjson extra "$(value extra_keys)" --argjson changed "$(value changed_alerts)"
+    --argjson open "$(value open_units)" --argjson bad "$(value bad_audits)"
+    --argjson processed "$(value processed)" --argjson rejected "$(value rejected)"
+    --argjson audit_ok "$(value audit_ok)"
+    --arg audit "$(basename "$audit_file" .json)" --argjson audit_passed "$(jq .passed "$audit_file")"
+    --argjson proven "$(audited tiles_proven)" --argjson root_ok "$(audited root_ok_units)")
+}
+
+# jq: what check_job found, and whether nothing is lost, changed or unproven.
+# shellcheck disable=SC2016,SC2034
+CHECKED='{job_id: $job, range: [{log: $log, from: $from, to: $to}], reference_run_id: $reference,
+  tile_requests: $requests, tiles: $tiles, requests_not_found: $not_found,
+  refetched_entries: (($requests - $tiles) * 256),
+  alerts: $alerts, digest: $digest, digest_match: $match, missing_keys: $missing,
+  extra_keys: $extra, changed_alerts: $changed, open_units: $open, bad_audits: $bad,
+  processed: $processed, rejected: $rejected,
+  audit_run_id: $audit, audit_passed: $audit_passed, tiles_proven: $proven, root_ok_units: $root_ok}'
+# shellcheck disable=SC2016,SC2034
+CHECKS='.digest_match and .missing_keys == 0 and .extra_keys == 0 and .changed_alerts == 0
+  and $audit_ok and $audit_passed and $proven == $tiles and $root_ok == $units
+  and .requests_not_found == 0 and .refetched_entries >= 0'
+
+# Saves $result under this name; that of a trial stays in build/chaos/.
+save_failure() {
+  if [ "$TRIAL_TILES" = 0 ]; then
+    fc save-result --kind failure --name "$1" <<<"$result"
+  else
+    echo "$result" >"$OUT/$1.json"
+  fi
+}

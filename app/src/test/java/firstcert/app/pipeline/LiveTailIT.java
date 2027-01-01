@@ -5,6 +5,7 @@ import static firstcert.app.pipeline.PipelineFixtures.TILE_FILES;
 import static firstcert.app.pipeline.PipelineFixtures.TO;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,21 +31,6 @@ import org.junit.jupiter.api.function.Executable;
 /** Saved tiles and a scripted tree size on a simulated clock; a real PostgreSQL. */
 class LiveTailIT {
   private static final long UNAVAILABLE = -1;
-
-  /** Jumps to the time that is waited for. */
-  private static final class FakeTicker implements LiveTail.Ticker {
-    long now = 1_000;
-
-    @Override
-    public long nanoTime() {
-      return now;
-    }
-
-    @Override
-    public void sleepUntil(long nanoTime) {
-      now = Math.max(now, nanoTime);
-    }
-  }
 
   private final FakeTicker ticker = new FakeTicker();
   private final List<Long> pollSeconds = new ArrayList<>();
@@ -194,6 +180,34 @@ class LiveTailIT {
     short log = TestDb.STORE.logId(TestLog.INFO);
     assertThrows(
         DbException.class, () -> TestDb.STORE.saveCheckpoint(log, TestLog.checkpoint(size, other)));
+  }
+
+  /** The layer below has waited for ten minutes already. */
+  @Test
+  void anOutageThatTookTooLongEndsTheTailAtOnce() {
+    CtFetchException outage = new CtFetchException(CtFetchException.Reason.OUTAGE, "log");
+    TileSource down =
+        (log, tile, width) -> {
+          throw outage;
+        };
+    PipelineException e =
+        assertThrows(
+            PipelineException.class, () -> tail(down, FROM * 256, TO * 256, TO * 256, TO * 256));
+    assertSame(outage, e.getCause());
+    assertEquals(2, pollSeconds.size());
+    LiveTail tail =
+        new LiveTail(
+            PipelineFixtures.pipeline(8, 4),
+            TestDb.STORE,
+            TestDb.LEASES,
+            TILE_FILES,
+            log -> {
+              throw outage;
+            },
+            TestLog.INFO,
+            TestDb.PROVENANCE,
+            ticker);
+    assertSame(outage, assertThrows(CtFetchException.class, () -> tail.run(Duration.ofMinutes(1))));
   }
 
   /** Unlike an outage, it is not waited for, neither at the first poll nor later. */
