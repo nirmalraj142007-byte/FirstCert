@@ -9,3 +9,5 @@ web/dist
 .venv
 fixtures/slice
 chaos
+results/raw
+results/*.csv

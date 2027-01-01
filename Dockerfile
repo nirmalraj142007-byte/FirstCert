@@ -39,8 +39,11 @@ COPY data/watchlist/ data/watchlist/
 COPY config/ config/
 COPY data/tranco/ data/tranco/
 COPY ct/src/test/resources/tiles/ ct/src/test/resources/tiles/
+# What /api/results and /charts serve; .dockerignore keeps the raw results out.
+COPY results/ results/
 ARG GIT_SHA=""
 ENV FC_WEB_DIR=/opt/firstcert/web \
+    FC_RESULTS_DIR=/opt/firstcert/results \
     FC_INDEX_DIR=/opt/firstcert/index \
     FC_GIT_SHA=$GIT_SHA
 USER firstcert

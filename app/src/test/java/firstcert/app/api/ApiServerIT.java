@@ -92,7 +92,11 @@ class ApiServerIT {
   }
 
   private static ApiServer serve(Db db, Supplier<Optional<BrandIndex>> index) {
-    Config c = Config.fromEnv(Map.of("FC_WEB_DIR", dir().resolve("web").toString()));
+    return serve(db, dir().resolve("web"), dir().resolve("results"), index);
+  }
+
+  static ApiServer serve(Db db, Path web, Path results, Supplier<Optional<BrandIndex>> index) {
+    Config c = Config.fromEnv(Map.of());
     // Port 0 picks a free port; the environment cannot ask for that.
     Config anyPort =
         new Config(
@@ -109,7 +113,8 @@ class ApiServerIT {
             c.maxUnits(),
             c.scope(),
             c.indexDir(),
-            c.webDir(),
+            web.toString(),
+            results.toString(),
             c.gitSha());
     return ApiServer.start(anyPort, db, index);
   }

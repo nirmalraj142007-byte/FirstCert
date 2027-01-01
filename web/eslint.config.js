@@ -8,6 +8,15 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, reactHooks.configs.flat.recommended],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: 'No inline styles: the Content-Security-Policy will forbid them. Use classes.',
+        },
+      ],
+    },
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
 )

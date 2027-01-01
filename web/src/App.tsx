@@ -1,5 +1,8 @@
-import { Navigate, NavLink, Route, Routes } from 'react-router'
+import { NavLink, Route, Routes } from 'react-router'
 import AlertsPage from './pages/AlertsPage.tsx'
+import BenchPage from './pages/BenchPage.tsx'
+import ClusterPage from './pages/ClusterPage.tsx'
+import ResultsPage from './pages/ResultsPage.tsx'
 
 const links = [
   { to: '/', label: 'Results', end: true },
@@ -7,15 +10,6 @@ const links = [
   { to: '/cluster', label: 'Cluster', end: false },
   { to: '/bench', label: 'Bench', end: false },
 ] as const
-
-function Placeholder({ title }: { title: string }) {
-  return (
-    <section>
-      <h2 className="text-lg font-medium">{title}</h2>
-      <p className="mt-2 text-slate-600">Arrives in a later phase</p>
-    </section>
-  )
-}
 
 export default function App() {
   return (
@@ -41,11 +35,10 @@ export default function App() {
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6">
         <Routes>
-          {/* Until the results page exists (phase 16b). */}
-          <Route path="/" element={<Navigate to="/alerts" replace />} />
+          <Route path="/" element={<ResultsPage />} />
           <Route path="/alerts" element={<AlertsPage />} />
-          <Route path="/cluster" element={<Placeholder title="Cluster" />} />
-          <Route path="/bench" element={<Placeholder title="Bench" />} />
+          <Route path="/cluster" element={<ClusterPage />} />
+          <Route path="/bench" element={<BenchPage />} />
         </Routes>
       </main>
     </div>

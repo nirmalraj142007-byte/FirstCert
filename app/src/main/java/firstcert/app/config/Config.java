@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param logBaseUrl where workers and replays read tiles, as {@code <url><log name>/tile/...}; null
  *     for the logs themselves
+ * @param resultsDir the published results (not the raw ones) that the API serves
  * @param maxUnits units that a worker processes at the same time
  */
 public record Config(
@@ -29,6 +30,7 @@ public record Config(
     UnitScope.Kind scope,
     String indexDir,
     String webDir,
+    String resultsDir,
     String gitSha) {
 
   /** Builds a Config from the given environment map; invalid values name the variable. */
@@ -52,6 +54,7 @@ public record Config(
         scope(str(env, "FC_SCOPE", "structured")),
         str(env, "FC_INDEX_DIR", "build/index"),
         str(env, "FC_WEB_DIR", "web/dist"),
+        str(env, "FC_RESULTS_DIR", "results"),
         str(env, "FC_GIT_SHA", ""));
   }
 
@@ -135,6 +138,8 @@ public record Config(
         + indexDir
         + ", webDir="
         + webDir
+        + ", resultsDir="
+        + resultsDir
         + ", gitSha="
         + gitSha
         + "]";

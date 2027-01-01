@@ -7,6 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('App layout', () => {
   it('renders the header and the four nav links', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     render(
       <MemoryRouter initialEntries={['/bench']}>
         <App />
@@ -23,14 +24,27 @@ describe('App layout', () => {
     }
   })
 
-  it('redirects / to the alerts', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"items":[]}')))
-    render(
+  it('shows the results at / and the alerts at /alerts', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (url) =>
+        String(url).startsWith('/api/alerts')
+          ? new Response('{"items":[]}')
+          : new Response('{"error":"not_found"}', { status: 404 }),
+      ),
+    )
+    const page = render(
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: 'Alerts' })).toBeInTheDocument()
+    expect(await screen.findByText('No evaluation yet')).toBeInTheDocument()
+    page.unmount()
+    render(
+      <MemoryRouter initialEntries={['/alerts']}>
+        <App />
+      </MemoryRouter>,
+    )
     expect(await screen.findByText('No alerts for this day')).toBeInTheDocument()
   })
 })

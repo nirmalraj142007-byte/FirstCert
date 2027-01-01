@@ -1,0 +1,423 @@
+{
+ "run_id": "20270101T080455Z-10a3fd",
+ "env": "local",
+ "git_sha": "dd863ae28511fcd00d1aa6cf846a5055b0188016",
+ "runs": [
+  {
+   "run_id": "20261231T155204Z-bc0d3d",
+   "env": "local",
+   "git_sha": "4d8b7ad45eb6812a46233c45f2c487adbe654851",
+   "kind": "node_kill",
+   "workers": 3,
+   "job_id": 16,
+   "range": [
+    {
+     "log": "sycamore2027h1",
+     "from": 2145807104,
+     "to": 2147692800
+    }
+   ],
+   "reference_run_id": "20261231T155010Z-17901b",
+   "units": 116,
+   "units_done_at_kill": 60,
+   "units_of_others_at_kill": 8,
+   "units_held_before_kill": [
+    281,
+    285,
+    288,
+    291
+   ],
+   "units_held": [
+    {
+     "unit_id": 281,
+     "epoch": 1,
+     "entries_left": 1024,
+     "reclaim_s": 9.37
+    },
+    {
+     "unit_id": 285,
+     "epoch": 1,
+     "entries_left": 6144,
+     "reclaim_s": 9.72
+    },
+    {
+     "unit_id": 288,
+     "epoch": 1,
+     "entries_left": 14336,
+     "reclaim_s": 10.78
+    },
+    {
+     "unit_id": 291,
+     "epoch": 1,
+     "entries_left": 16384,
+     "reclaim_s": 10.83
+    }
+   ],
+   "not_reclaimed": 0,
+   "reclaim_s": 10.83,
+   "reclaim_median_s": 10.25,
+   "predicted_reclaim_s": 15,
+   "prediction_met": true,
+   "tile_requests": 7443,
+   "tiles": 7366,
+   "requests_not_found": 0,
+   "refetched_entries": 19712,
+   "alerts": 4292,
+   "digest": "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+   "digest_match": true,
+   "missing_keys": 0,
+   "extra_keys": 0,
+   "changed_alerts": 0,
+   "open_units": 0,
+   "bad_audits": 0,
+   "processed": 1885696,
+   "rejected": 0,
+   "memory_peak_mib": 2606,
+   "passed": true
+  },
+  {
+   "run_id": "20261231T155408Z-8df93a",
+   "env": "local",
+   "git_sha": "4d8b7ad45eb6812a46233c45f2c487adbe654851",
+   "kind": "node_kill",
+   "workers": 3,
+   "job_id": 17,
+   "range": [
+    {
+     "log": "sycamore2027h1",
+     "from": 2145807104,
+     "to": 2147692800
+    }
+   ],
+   "reference_run_id": "20261231T155010Z-17901b",
+   "units": 116,
+   "units_done_at_kill": 59,
+   "units_of_others_at_kill": 8,
+   "units_held_before_kill": [
+    398,
+    399,
+    402,
+    406
+   ],
+   "units_held": [
+    {
+     "unit_id": 398,
+     "epoch": 1,
+     "entries_left": 6144,
+     "reclaim_s": 7.63
+    },
+    {
+     "unit_id": 399,
+     "epoch": 1,
+     "entries_left": 8192,
+     "reclaim_s": 8.29
+    },
+    {
+     "unit_id": 402,
+     "epoch": 1,
+     "entries_left": 13312,
+     "reclaim_s": 8.89
+    },
+    {
+     "unit_id": 406,
+     "epoch": 1,
+     "entries_left": 16384,
+     "reclaim_s": 9.6
+    }
+   ],
+   "not_reclaimed": 0,
+   "reclaim_s": 9.6,
+   "reclaim_median_s": 8.59,
+   "predicted_reclaim_s": 15,
+   "prediction_met": true,
+   "tile_requests": 7442,
+   "tiles": 7366,
+   "requests_not_found": 0,
+   "refetched_entries": 19456,
+   "alerts": 4292,
+   "digest": "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+   "digest_match": true,
+   "missing_keys": 0,
+   "extra_keys": 0,
+   "changed_alerts": 0,
+   "open_units": 0,
+   "bad_audits": 0,
+   "processed": 1885696,
+   "rejected": 0,
+   "memory_peak_mib": 2581,
+   "passed": true
+  },
+  {
+   "run_id": "20270101T061047Z-c7381a",
+   "env": "local",
+   "git_sha": "ef33823aed6dda09f4533c22bb8bb9bbed5537b9",
+   "kind": "node_kill",
+   "workers": 3,
+   "job_id": 18,
+   "range": [
+    {
+     "log": "sycamore2027h1",
+     "from": 2145807104,
+     "to": 2147692800
+    }
+   ],
+   "reference_run_id": "20261231T155010Z-17901b",
+   "units": 116,
+   "units_done_at_kill": 58,
+   "units_of_others_at_kill": 8,
+   "units_held_before_kill": [
+    510,
+    515,
+    518,
+    521
+   ],
+   "units_held": [
+    {
+     "unit_id": 510,
+     "epoch": 1,
+     "entries_left": 1024,
+     "reclaim_s": 8.72
+    },
+    {
+     "unit_id": 515,
+     "epoch": 1,
+     "entries_left": 6144,
+     "reclaim_s": 10.33
+    },
+    {
+     "unit_id": 518,
+     "epoch": 1,
+     "entries_left": 14336,
+     "reclaim_s": 10.69
+    },
+    {
+     "unit_id": 521,
+     "epoch": 1,
+     "entries_left": 16384,
+     "reclaim_s": 11.14
+    }
+   ],
+   "not_reclaimed": 0,
+   "reclaim_s": 11.14,
+   "reclaim_median_s": 10.51,
+   "predicted_reclaim_s": 15,
+   "prediction_met": true,
+   "tile_requests": 7442,
+   "tiles": 7366,
+   "requests_not_found": 0,
+   "refetched_entries": 19456,
+   "alerts": 4292,
+   "digest": "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+   "digest_match": true,
+   "missing_keys": 0,
+   "extra_keys": 0,
+   "changed_alerts": 0,
+   "open_units": 0,
+   "bad_audits": 0,
+   "processed": 1885696,
+   "rejected": 0,
+   "audit_run_id": "20270101T061046Z-2c52fb",
+   "audit_passed": true,
+   "tiles_proven": 7366,
+   "root_ok_units": 116,
+   "memory_peak_mib": 2500,
+   "passed": true
+  },
+  {
+   "run_id": "20270101T072147Z-686c93",
+   "env": "local",
+   "git_sha": "41da39b11904634a1dbef4efe6f7d1b0aaf8f03f",
+   "kind": "node_kill",
+   "workers": 3,
+   "units": 116,
+   "units_done_at_kill": 59,
+   "units_of_others_at_kill": 8,
+   "units_held_before_kill": [
+    631,
+    632,
+    636,
+    638
+   ],
+   "units_held": [
+    {
+     "unit_id": 631,
+     "epoch": 1,
+     "entries_left": 2048,
+     "reclaim_s": 7.38
+    },
+    {
+     "unit_id": 632,
+     "epoch": 1,
+     "entries_left": 5120,
+     "reclaim_s": 7.83
+    },
+    {
+     "unit_id": 636,
+     "epoch": 1,
+     "entries_left": 10240,
+     "reclaim_s": 8.13
+    },
+    {
+     "unit_id": 638,
+     "epoch": 1,
+     "entries_left": 16384,
+     "reclaim_s": 9.29
+    }
+   ],
+   "not_reclaimed": 0,
+   "reclaim_s": 9.29,
+   "reclaim_median_s": 7.98,
+   "predicted_reclaim_s": 15,
+   "prediction_met": true,
+   "job_id": 20,
+   "range": [
+    {
+     "log": "sycamore2027h1",
+     "from": 2145807104,
+     "to": 2147692800
+    }
+   ],
+   "reference_run_id": "20261231T155010Z-17901b",
+   "tile_requests": 7444,
+   "tiles": 7366,
+   "requests_not_found": 0,
+   "refetched_entries": 19968,
+   "alerts": 4292,
+   "digest": "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+   "digest_match": true,
+   "missing_keys": 0,
+   "extra_keys": 0,
+   "changed_alerts": 0,
+   "open_units": 0,
+   "bad_audits": 0,
+   "processed": 1885696,
+   "rejected": 0,
+   "audit_run_id": "20270101T072147Z-e6af31",
+   "audit_passed": true,
+   "tiles_proven": 7366,
+   "root_ok_units": 116,
+   "memory_peak_mib": 2509,
+   "passed": true
+  },
+  {
+   "run_id": "20270101T073639Z-c97962",
+   "env": "local",
+   "git_sha": "5870eb6cc8c187bfe588682c10e1108c7bc791a6",
+   "kind": "log_outage",
+   "workers": 3,
+   "units": 116,
+   "units_done_at_outage": 58,
+   "outage_s": 184,
+   "resumed_after_s": 37,
+   "units_given_back": 12,
+   "tiles_stored_in_outage": 0,
+   "retries": 54,
+   "breaker_open_total": 9,
+   "job_id": 26,
+   "range": [
+    {
+     "log": "sycamore2027h1",
+     "from": 2145807104,
+     "to": 2147692800
+    }
+   ],
+   "reference_run_id": "20261231T155010Z-17901b",
+   "tile_requests": 7371,
+   "tiles": 7366,
+   "requests_not_found": 0,
+   "refetched_entries": 1280,
+   "alerts": 4292,
+   "digest": "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+   "digest_match": true,
+   "missing_keys": 0,
+   "extra_keys": 0,
+   "changed_alerts": 0,
+   "open_units": 0,
+   "bad_audits": 0,
+   "processed": 1885696,
+   "rejected": 0,
+   "audit_run_id": "20270101T073639Z-cd8306",
+   "audit_passed": true,
+   "tiles_proven": 7366,
+   "root_ok_units": 116,
+   "memory_peak_mib": 2590,
+   "passed": true
+  },
+  {
+   "run_id": "20270101T080455Z-10a3fd",
+   "env": "local",
+   "git_sha": "dd863ae28511fcd00d1aa6cf846a5055b0188016",
+   "kind": "node_kill",
+   "workers": 3,
+   "units": 116,
+   "units_done_at_kill": 59,
+   "units_of_others_at_kill": 8,
+   "units_held_before_kill": [
+    1078,
+    1083,
+    1086,
+    1088
+   ],
+   "units_held": [
+    {
+     "unit_id": 1078,
+     "epoch": 1,
+     "entries_left": 2048,
+     "reclaim_s": 8.27
+    },
+    {
+     "unit_id": 1083,
+     "epoch": 1,
+     "entries_left": 8192,
+     "reclaim_s": 8.42
+    },
+    {
+     "unit_id": 1086,
+     "epoch": 1,
+     "entries_left": 16384,
+     "reclaim_s": 9.12
+    },
+    {
+     "unit_id": 1088,
+     "epoch": 1,
+     "entries_left": 16384,
+     "reclaim_s": 10.13
+    }
+   ],
+   "not_reclaimed": 0,
+   "reclaim_s": 10.13,
+   "reclaim_median_s": 8.77,
+   "predicted_reclaim_s": 15,
+   "prediction_met": true,
+   "job_id": 27,
+   "range": [
+    {
+     "log": "sycamore2027h1",
+     "from": 2145807104,
+     "to": 2147692800
+    }
+   ],
+   "reference_run_id": "20261231T155010Z-17901b",
+   "tile_requests": 7443,
+   "tiles": 7366,
+   "requests_not_found": 0,
+   "refetched_entries": 19712,
+   "alerts": 4292,
+   "digest": "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+   "digest_match": true,
+   "missing_keys": 0,
+   "extra_keys": 0,
+   "changed_alerts": 0,
+   "open_units": 0,
+   "bad_audits": 0,
+   "processed": 1885696,
+   "rejected": 0,
+   "audit_run_id": "20270101T080454Z-1173a6",
+   "audit_passed": true,
+   "tiles_proven": 7366,
+   "root_ok_units": 116,
+   "memory_peak_mib": 2528,
+   "passed": true
+  }
+ ]
+}

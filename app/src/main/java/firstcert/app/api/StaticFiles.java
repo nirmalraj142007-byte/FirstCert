@@ -11,8 +11,9 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Serves the built web app. Nothing outside the web directory is readable. A path without a file
- * extension that is no file gets {@code index.html}, so that client routes survive a reload.
+ * Serves the files of one directory below a URL path; nothing outside the directory is readable.
+ * For the web app, a path without a file extension that is no file gets {@code index.html}, so that
+ * client routes survive a reload.
  */
 final class StaticFiles implements HttpHandler {
   private static final String INDEX = "index.html";
@@ -33,9 +34,23 @@ final class StaticFiles implements HttpHandler {
           "woff2", "font/woff2");
 
   private final Path root;
+  private final String prefix;
+  private final boolean clientRoutes;
 
-  StaticFiles(Path webDir) {
-    this.root = webDir.toAbsolutePath().normalize();
+  private StaticFiles(Path dir, String prefix, boolean clientRoutes) {
+    this.root = dir.toAbsolutePath().normalize();
+    this.prefix = prefix;
+    this.clientRoutes = clientRoutes;
+  }
+
+  /** The built web app. */
+  static StaticFiles webApp(Path dir) {
+    return new StaticFiles(dir, "/", true);
+  }
+
+  /** Plain files under {@code prefix}, which ends with a slash. */
+  static StaticFiles files(Path dir, String prefix) {
+    return new StaticFiles(dir, prefix, false);
   }
 
   @Override
@@ -52,7 +67,7 @@ final class StaticFiles implements HttpHandler {
       return;
     }
     Path file = regularFile(wanted);
-    if (file == null && !hasExtension(path)) {
+    if (file == null && clientRoutes && !hasExtension(path)) {
       file = regularFile(root.resolve(INDEX));
     }
     if (file == null) {
@@ -68,20 +83,20 @@ final class StaticFiles implements HttpHandler {
     Responses.send(x, 200, type, asset ? ASSET_CACHE : PAGE_CACHE, Files.readAllBytes(file));
   }
 
-  /** The file the path names, or null if the path leads outside the web directory. */
+  /** The file the path names, or null if the path leads outside the directory. */
   private @Nullable Path resolve(String path) {
-    if (!path.startsWith("/")) {
+    if (!path.startsWith(prefix)) {
       return null;
     }
     try {
-      Path resolved = root.resolve(path.substring(1)).normalize();
+      Path resolved = root.resolve(path.substring(prefix.length())).normalize();
       return resolved.startsWith(root) ? resolved : null;
     } catch (InvalidPathException e) {
       return null;
     }
   }
 
-  /** The file if it exists and, with links followed, is still inside the web directory. */
+  /** The file if it exists and, with links followed, is still inside the directory. */
   private @Nullable Path regularFile(Path file) throws IOException {
     if (!Files.isRegularFile(file) || !file.toRealPath().startsWith(root.toRealPath())) {
       return null;

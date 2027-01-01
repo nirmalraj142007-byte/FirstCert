@@ -12,7 +12,7 @@ final class Responses {
   static final ObjectMapper MAPPER = new ObjectMapper();
 
   static final String NO_STORE = "no-store";
-  private static final String JSON = "application/json; charset=utf-8";
+  static final String JSON = "application/json; charset=utf-8";
 
   private Responses() {}
 

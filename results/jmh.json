@@ -1,0 +1,126 @@
+{
+ "run_id": "20261226T171340Z-7aad84",
+ "env": "local",
+ "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435",
+ "columns": [
+  "engine",
+  "brands",
+  "ns_per_name",
+  "ci_low",
+  "ci_high",
+  "bytes_per_name",
+  "run_id",
+  "env",
+  "git_sha"
+ ],
+ "rows": [
+  {
+   "engine": "custom",
+   "brands": 1000,
+   "ns_per_name": 1111.1,
+   "ci_low": 1049.9,
+   "ci_high": 1172.2,
+   "bytes_per_name": 582.7,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  },
+  {
+   "engine": "custom",
+   "brands": 10000,
+   "ns_per_name": 885.0,
+   "ci_low": 833.2,
+   "ci_high": 936.8,
+   "bytes_per_name": 594.2,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  },
+  {
+   "engine": "custom",
+   "brands": 200000,
+   "ns_per_name": 1277.2,
+   "ci_low": 1199.5,
+   "ci_high": 1354.9,
+   "bytes_per_name": 563.6,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  },
+  {
+   "engine": "ahocorasick",
+   "brands": 1000,
+   "ns_per_name": 401.2,
+   "ci_low": 376.6,
+   "ci_high": 425.8,
+   "bytes_per_name": 520.7,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  },
+  {
+   "engine": "ahocorasick",
+   "brands": 10000,
+   "ns_per_name": 417.3,
+   "ci_low": 407.8,
+   "ci_high": 426.7,
+   "bytes_per_name": 532.2,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  },
+  {
+   "engine": "ahocorasick",
+   "brands": 200000,
+   "ns_per_name": 682.3,
+   "ci_low": 649.9,
+   "ci_high": 714.7,
+   "bytes_per_name": 619.9,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  },
+  {
+   "engine": "naive",
+   "brands": 1000,
+   "ns_per_name": 5686.1,
+   "ci_low": 5347.0,
+   "ci_high": 6025.1,
+   "bytes_per_name": 503.2,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  },
+  {
+   "engine": "naive",
+   "brands": 10000,
+   "ns_per_name": 72250.0,
+   "ci_low": 65361.4,
+   "ci_high": 79138.6,
+   "bytes_per_name": 515.1,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  },
+  {
+   "engine": "naive",
+   "brands": 200000,
+   "ns_per_name": 3142285.7,
+   "ci_low": 2961502.2,
+   "ci_high": 3323069.3,
+   "bytes_per_name": 582.6,
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  }
+ ],
+ "charts": [
+  {
+   "file": "scaling.svg",
+   "title": "Time per name by watchlist size",
+   "run_id": "20261226T171340Z-7aad84",
+   "env": "local",
+   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+  }
+ ]
+}

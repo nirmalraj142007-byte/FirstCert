@@ -2,6 +2,7 @@
 """Regenerates every summary and chart from the raw outputs under results/raw.
 
     python3 scripts/regen.py             writes results/jmh_summary.csv, results/charts/scaling.svg
+                                         and what the web page reads: results/jmh.json, failure.json
     python3 scripts/regen.py --check     writes to a temporary directory and compares, and
                                          looks for env, git_sha and run_id in every raw file
 
@@ -19,6 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "results" / "raw"
 SUMMARY = "jmh_summary.csv"
 CHART = "charts/scaling.svg"
+JMH_JSON = "jmh.json"
+FAILURE_JSON = "failure.json"
 COLUMNS = [
     "engine", "brands", "ns_per_name", "ci_low", "ci_high", "bytes_per_name",
     "run_id", "env", "git_sha",
@@ -116,13 +119,60 @@ def write_chart(rows: list, path: Path) -> None:
     plt.close(fig)
 
 
-def regenerate(out: Path) -> None:
-    rows = jmh_rows()
-    if not rows:
-        raise SystemExit("no raw results in results/raw/jmh; run make bench-quick first")
-    (out / "charts").mkdir(parents=True, exist_ok=True)
-    write_summary(rows, out / SUMMARY)
-    write_chart(rows, out / CHART)
+def origin(doc: dict) -> dict:
+    return {key: doc[key] for key in ("run_id", "env", "git_sha")}
+
+
+def write_json(doc: dict, path: Path) -> None:
+    path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def cell(text: str) -> int | float | str | None:
+    for number in (int, float):
+        try:
+            return number(text)
+        except ValueError:
+            pass
+    return text or None
+
+
+def write_jmh_json(summary: Path, path: Path) -> None:
+    """The summary with whatever columns it has; the page shows them in this order."""
+    with summary.open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        rows = [{key: cell(value) for key, value in row.items()} for row in reader]
+    newest = max(rows, key=lambda r: r["run_id"])
+    chart = {"file": Path(CHART).name, "title": "Time per name by watchlist size"} | origin(newest)
+    write_json(
+        origin(newest) | {"columns": reader.fieldnames, "rows": rows, "charts": [chart]}, path
+    )
+
+
+def write_failure_json(paths: list, path: Path) -> None:
+    """All failure tests as they were saved, the oldest first."""
+    runs = sorted((json.loads(p.read_text()) for p in paths), key=lambda r: r["run_id"])
+    write_json(origin(runs[-1]) | {"runs": runs}, path)
+
+
+def regenerate(out: Path) -> list:
+    """Writes every published file that there are raw results for, and returns their names."""
+    written = []
+    out.mkdir(parents=True, exist_ok=True)
+    raw = RAW / "jmh"
+    if raw.is_dir() and any(raw.iterdir()):
+        rows = jmh_rows()
+        if not rows:
+            raise SystemExit("no raw results in results/raw/jmh; run make bench-quick first")
+        (out / "charts").mkdir(exist_ok=True)
+        write_summary(rows, out / SUMMARY)
+        write_chart(rows, out / CHART)
+        write_jmh_json(out / SUMMARY, out / JMH_JSON)
+        written += [SUMMARY, CHART, JMH_JSON]
+    failures = sorted((RAW / "failure").glob("*.json"))
+    if failures:
+        write_failure_json(failures, out / FAILURE_JSON)
+        written.append(FAILURE_JSON)
+    return written
 
 
 def check_provenance() -> None:
@@ -145,20 +195,25 @@ def check_provenance() -> None:
 
 def check() -> None:
     check_provenance()
-    raw = RAW / "jmh"
-    if not raw.is_dir() or not any(raw.iterdir()):
-        print("no results yet")
-        return
+    results = ROOT / "results"
     with tempfile.TemporaryDirectory() as tmp:
-        regenerate(Path(tmp))
+        names = regenerate(Path(tmp))
         different = [
             name
-            for name in (SUMMARY, CHART)
-            if not (ROOT / "results" / name).is_file()
-            or (ROOT / "results" / name).read_bytes() != (Path(tmp) / name).read_bytes()
+            for name in names
+            if not (results / name).is_file()
+            or (results / name).read_bytes() != (Path(tmp) / name).read_bytes()
         ]
     if different:
         raise SystemExit(f"differ from the raw outputs: {', '.join(different)}; run make results")
+    # The image publishes all of these, so none may come from anywhere else.
+    published = [*results.glob("*.json"), *(results / "charts").glob("*")]
+    unknown = sorted({str(p.relative_to(results)) for p in published} - set(names))
+    if unknown:
+        raise SystemExit(f"not made from raw outputs: {', '.join(unknown)}")
+    if not names:
+        print("no results yet")
+        return
     print("results are up to date with results/raw")
 
 
@@ -166,4 +221,5 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--check"]:
         check()
     else:
-        regenerate(ROOT / "results")
+        if not regenerate(ROOT / "results"):
+            raise SystemExit("no raw results yet; run make bench-quick first")
