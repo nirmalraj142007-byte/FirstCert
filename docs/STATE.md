@@ -1,6 +1,6 @@
 # State
 
-Current phase: 16a. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-30 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
+Current phase: 16a. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -113,7 +113,7 @@ Current phase: 16a. The matcher, its configuration, the watchlists and the phish
 | 8 | 2026-12-25 / 2026-12-26 | 2.0 | ~1.3 (est.) | 8 (gate 2): phishing_catcher port, benchmark, results pipeline | pass |
 | 9 | 2026-12-27 / 2026-12-28 | 2.0 | ~0.8 (est.) | 9: typo matching with symmetric deletes | pass |
 | 10 | 2026-12-28 | 2.0 | ~0.4 (est.) | 10: approximate containment, tiers, scoring | pass |
-| 11 | 2026-12-28 / 2026-12-29 | 2.0 | ~6.0 (est.) | 11: tuning, evaluation rules, freeze | pass, frozen on 2026-12-30 |
+| 11 | 2026-12-28 / 2026-12-29 | 2.0 | ~6.0 (est.) | 11: tuning, evaluation rules, freeze | pass, frozen on 2026-12-29 |
 | 12 | 2026-12-30 | 2.0 | ~1.0 (est.) | 12: alert key V5, leases, heartbeats, epoch fencing | pass |
 | 13 | 2026-12-31 | 2.0 | ~1.5 (est.) | 13: worker with 4 units, watermark, structured concurrency, graceful stop | pass |
 | 13 | 2026-12-31 | 2.0 | ~0.7 (est.) | 14 (gate 3): kill of one of three workers under load, twice in a row: reclaimed in 10.8 and 9.6 s, digest equal to the reference | pass |
