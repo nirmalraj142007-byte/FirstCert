@@ -63,7 +63,8 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   `StoredDomains` counts domains above the floor without a stored alert (none since V5).
 - `app/coord`: `JobPlanner`, `LeaseRepository`, `Heartbeater`, `Lease`, `Worker`, `WatermarkTracker`, `UnitScope`. Only PostgreSQL's
   clock decides who may claim a unit; only the epoch decides who may commit, so a late commit counts if nobody has claimed the
-  unit since. All writes of progress, alerts, rejected entries and `unit_audits` go through `LeaseRepository.commit`; never write them
+  unit since. All writes of progress, alerts, rejected entries, `tile_roots` and `unit_audits` go through `LeaseRepository.commit`
+  (only `Auditor` adds its verdict: `checkpoint_size`, `root_ok`); never write them
   elsewhere, never retry a fenced commit. Units of a tail have owner `local`, epoch 0 and no expiry.
 - `Worker` runs a job, `FC_MAX_UNITS` (4) units at once; `worker` and `replay --sink jdbc` both use it. One `Pipeline` per process: fetches
   per log, 64 waiting tiles and matching threads are totals for all its units. `WatermarkTracker` alone decides what may be
@@ -76,6 +77,12 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
 - `app/fixtures`: `LogCopier` saves tiles as the log sent them (`fixtures fetch`), `SavedLog` is their layout (`.gz` = came with
   Content-Encoding gzip), `FixtureServer` serves them and counts requests (`/stats`). `FC_LOG_BASE_URL` makes `--source http` read
   from such a server. `db/JobResults`: digest, audit and comparison of jobs (`digest`).
+- `ct`: a checkpoint is used only as a `VerifiedCheckpoint`, which only `CheckpointVerifier` makes; a bad signature is never a
+  warning. `MerkleVerifier` proves roots of data tiles with the log's hash tiles, read through `LogFiles` (client or `SavedLog`).
+- `app/coord/Auditor` (`audit`): proves the stored root of every tile; a tile without a root, or a job from before V6, never passes.
+  Each `TileResult` carries the root of the entries that were really processed, or null.
+- `app/retrohunt/AddedBrands`: brands after the frozen watchlist, in a file outside `data/watchlist/`, append-only. A retro-hunt
+  stores only alerts of these (`CertificateMatcher.ofAddedBrands`).
 - `chaos/`: `reference_local.sh`, then `kill_local.sh` (`make reference-local`, `make kill-local`; `--trial <tiles>` keeps results out of
   `results/`). They never delete a job or a volume and remove only containers they started; `lib.sh` has the shared part.
   Workers in Compose (profile `workers`) read one index file that the service `index` builds before they start.

@@ -67,6 +67,8 @@ hour (00:07 to 01:07 UTC) scaled to a day; they are not a measured daily volume.
 - `tile/data/x007/x600/370.p/129`: the partial data tile of that checkpoint (129 entries).
 - `tile/0/...`: the level-0 hash tiles for the same six data tiles. The tests check that every
   decoded leaf hash equals the log's own hash.
+- `tile/1/x029/688.p/242`, `tile/2/115.p/248`, `tile/3/000.p/115`: the higher hash tiles that lead
+  from there to the checkpoint's root (added on 2027-01-01, `fixtures hash-tiles`).
 
 The prompt asked for "tiles 0..3 (full)" (4 tiles, 1,024 entries) and also for "1,280 entries".
 These two numbers disagree, so the fixture keeps five full tiles, which gives the stated 1,280.
@@ -86,11 +88,17 @@ These two numbers disagree, so the fixture keeps five full tiles, which gives th
 - tlog-tiles: "The resources defined in this document MUST NOT serve redirect responses." The
   client does not follow redirects: a 3xx is a `CtFetchException(UNEXPECTED_STATUS)`.
 - Clients MUST NOT fetch arbitrary partial tiles without verifying a checkpoint that requires
-  them. Checkpoint signature verification is phase 15. Until then, `tail` fetches only full
-  tiles, and the fixture's partial tile is the one its own checkpoint requires.
+  them. `CheckpointVerifier` does that. `tail` uses only full data tiles; partial hash tiles are
+  read only for the checkpoint that needs them, and every hash is proven.
+- The name of a log in its checkpoint is its submission prefix without scheme and trailing slash.
+  Key id: SHA-256(name || 0x0A || 0x05 || log id), first 4 bytes. Signature: timestamp (uint64)
+  and a TLS DigitallySigned over the RFC 6962 TreeHeadSignature (version 0, type 1, timestamp,
+  size, root).
+- A log may delete a partial tile once the full one exists. The first hashes of the full tile are
+  the same.
 - The live checkpoint carries four signature lines, among them a `grease.invalid` line and an
   ML-DSA-44 cosignature of about 2.4 KB. signed-note says to ignore unknown keys.
-  `Checkpoint.parse` keeps all of them, and phase 15 will pick the log's RFC 6962
+  `Checkpoint.parse` keeps all of them, and `CheckpointVerifier` picks the log's RFC 6962
   (type 0x05) signature by key name and key ID.
 - tlog-tiles lets a log list several URL prefixes, but the Chrome list gives one
   `monitoring_url` per log. Logs may also prune old tiles.

@@ -6,7 +6,10 @@ import firstcert.ct.CertNames;
 import firstcert.ct.LeafDecoder;
 import firstcert.ct.LogEntry;
 import firstcert.ct.MalformedEntryException;
+import firstcert.ct.MerkleTree;
+import firstcert.ct.TileClient;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -233,11 +236,13 @@ final class EntryProcessor {
     List<Rejected> rejected = new ArrayList<>();
     int entries = 0;
     int rejectedNames = 0;
+    LeafHashes leaves = new LeafHashes(t.tileIndex());
     for (LeafDecoder.Rejected r : t.tile().rejected()) {
       rejected.add(
           new Rejected(t.log(), r.index(), r.count(), r.reason(), "at byte " + r.offset()));
     }
     for (LogEntry e : t.tile().entries()) {
+      leaves.add(e);
       CertNames names;
       try {
         names = CertNames.extract(e);
@@ -254,6 +259,34 @@ final class EntryProcessor {
               .match(t.log(), e.index(), e.leafHash(), e.timestampMillis(), raw, alerts)
               .rejected();
     }
-    return new TileResult(t.log(), t.tileIndex(), entries, alerts, rejected, rejectedNames);
+    return new TileResult(
+        t.log(), t.tileIndex(), entries, alerts, rejected, rejectedNames, leaves.root());
+  }
+
+  /** The leaf hashes of the entries of one tile as they are processed. */
+  private static final class LeafHashes {
+    private final long firstIndex;
+    private final byte[] hashes = new byte[TileClient.FULL_WIDTH * MerkleTree.HASH_BYTES];
+    private final BitSet added = new BitSet(TileClient.FULL_WIDTH);
+
+    LeafHashes(long tile) {
+      this.firstIndex = tile * TileClient.FULL_WIDTH;
+    }
+
+    void add(LogEntry e) {
+      long inTile = e.index() - firstIndex;
+      if (inTile < 0 || inTile >= TileClient.FULL_WIDTH) {
+        throw new IllegalStateException(
+            "entry " + e.index() + " is not in the tile from " + firstIndex + " on");
+      }
+      int i = (int) inTile;
+      System.arraycopy(e.leafHash(), 0, hashes, i * MerkleTree.HASH_BYTES, MerkleTree.HASH_BYTES);
+      added.set(i);
+    }
+
+    /** Null if an entry of the tile is missing. */
+    byte @Nullable [] root() {
+      return added.cardinality() == TileClient.FULL_WIDTH ? MerkleTree.tileRoot(hashes) : null;
+    }
   }
 }

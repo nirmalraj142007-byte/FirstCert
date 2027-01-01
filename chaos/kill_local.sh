@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Three workers replay the slice; when half of the units are done, the second one is killed with
-# SIGKILL. The others must finish the job with exactly the alerts of the reference.
+# SIGKILL. The others must finish the job with exactly the alerts of the reference, and the audit must
+# prove every tile with the log's signed checkpoint.
 #   chaos/kill_local.sh [--trial <tiles>]
 # Needs a reference of the same range (chaos/reference_local.sh) in the same database. Writes
 # results/raw/failure/node_kill_local_<run_id>.json (a trial: build/chaos/). Exit code 1 if a check fails.
@@ -58,6 +59,16 @@ report=$(fc digest --job "$job" --reference "$reference") || die "the digest fai
 echo "$report" >"$OUT/digest.txt"
 value() { field "$1" <<<"$report"; }
 
+# A failed audit is saved like a passed one, and then this test fails below.
+AUDITS=results/raw/audit
+[ "$TRIAL_TILES" = 0 ] || AUDITS=$OUT
+fc audit --job "$job" --source fixtures --fixtures-dir "$(dirname "$SLICE")" --save --out "$AUDITS" \
+  >"$OUT/audit.txt" || true
+audited() { field "$1" <"$OUT/audit.txt"; }
+audit_file=$(audited saved)
+[ -f "$audit_file" ] || die "the audit has no result, see $OUT/firstcert.log"
+cat "$OUT/audit.txt" >&2
+
 result=$(jq -n \
   --argjson reclaim "$reclaim" \
   --arg log $LOG --argjson from $((from_tile * 256)) --argjson to $((to_tile * 256)) \
@@ -71,7 +82,9 @@ result=$(jq -n \
   --argjson extra "$(value extra_keys)" --argjson changed "$(value changed_alerts)" \
   --argjson open "$(value open_units)" --argjson bad "$(value bad_audits)" \
   --argjson processed "$(value processed)" --argjson rejected "$(value rejected)" \
-  --argjson audit_ok "$(value audit_ok)" '
+  --argjson audit_ok "$(value audit_ok)" \
+  --arg audit "$(basename "$audit_file" .json)" --argjson audit_passed "$(jq .passed "$audit_file")" \
+  --argjson proven "$(audited tiles_proven)" --argjson root_ok "$(audited root_ok_units)" '
   {kind: "node_kill", workers: 3, job_id: $job, range: [{log: $log, from: $from, to: $to}],
    reference_run_id: $reference, units: $units, units_done_at_kill: $done_units,
    units_of_others_at_kill: $others,
@@ -84,10 +97,12 @@ result=$(jq -n \
      alerts: $alerts, digest: $digest, digest_match: $match, missing_keys: $missing,
      extra_keys: $extra, changed_alerts: $changed,
      open_units: $open, bad_audits: $bad, processed: $processed, rejected: $rejected,
+     audit_run_id: $audit, audit_passed: $audit_passed, tiles_proven: $proven, root_ok_units: $root_ok,
      memory_peak_mib: $peak}
   # The prediction is shown but decides nothing: these are the checks.
   | .passed = (.digest_match and .missing_keys == 0 and .extra_keys == 0 and .changed_alerts == 0
-      and $audit_ok and (.units_held | length) > 0 and .not_reclaimed == 0
+      and $audit_ok and $audit_passed and $proven == $tiles and $root_ok == $units
+      and (.units_held | length) > 0 and .not_reclaimed == 0
       and .requests_not_found == 0 and .refetched_entries >= 0)')
 
 if [ "$TRIAL_TILES" = 0 ]; then
@@ -96,5 +111,6 @@ else
   echo "$result" >"$OUT/node_kill_local.json"
 fi
 jq '{units_held: (.units_held | length), reclaim_s, reclaim_median_s, prediction_met, refetched_entries,
-  missing_keys, extra_keys, changed_alerts, digest_match, open_units, bad_audits, memory_peak_mib, passed}' <<<"$result"
+  missing_keys, extra_keys, changed_alerts, digest_match, open_units, bad_audits, audit_passed,
+  tiles_proven, memory_peak_mib, passed}' <<<"$result"
 [ "$(jq .passed <<<"$result")" = true ] || die "a check failed"

@@ -8,6 +8,7 @@ import firstcert.app.pipeline.AlertCandidate;
 import firstcert.app.pipeline.Rejected;
 import firstcert.core.match.Match;
 import firstcert.ct.MalformedEntryException;
+import firstcert.ct.TileClient;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -25,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Who works on which unit, and the only place that writes the progress of units, alerts, rejected
- * entries and the counts of {@code unit_audits}. Thread-safe.
+ * entries, the counts of {@code unit_audits} and the Merkle roots of the tiles. Thread-safe.
  *
  * <p>Two rules keep workers apart. Only PostgreSQL's clock decides when a lease has run out and the
  * unit may be claimed again. And every claim raises the unit's epoch, which every commit compares:
@@ -253,7 +254,10 @@ public final class LeaseRepository {
    * @param processed how many entries were matched; those in {@code rejected} are not among them
    * @param alerts at most one for each certificate, brand and registrable domain; any that the job
    *     has already are left out
-   * @throws IllegalArgumentException if the progress would not move forward or leave the unit
+   * @param tileRoots the Merkle root of each tile in between, null for one that has none; or an
+   *     empty list, and then an audit can never prove these tiles
+   * @throws IllegalArgumentException if the progress would not move forward or leave the unit, or
+   *     if there are roots for another number of tiles
    * @throws FencedCommitException if the unit has another epoch or progress by now; nothing was
    *     written, and trying again can never succeed
    */
@@ -263,10 +267,16 @@ public final class LeaseRepository {
       long newDoneUpto,
       long processed,
       List<AlertCandidate> alerts,
-      List<Rejected> rejected) {
+      List<Rejected> rejected,
+      List<byte @Nullable []> tileRoots) {
     if (newDoneUpto <= oldDoneUpto || newDoneUpto > l.endIdx()) {
       throw new IllegalArgumentException(
           "progress from " + oldDoneUpto + " to " + newDoneUpto + " in " + l);
+    }
+    if (!tileRoots.isEmpty()
+        && (long) tileRoots.size() * TileClient.FULL_WIDTH != newDoneUpto - oldDoneUpto) {
+      throw new IllegalArgumentException(
+          tileRoots.size() + " roots for " + oldDoneUpto + " to " + newDoneUpto);
     }
     db.transaction(c -> {
       try (PreparedStatement s =
@@ -290,8 +300,28 @@ public final class LeaseRepository {
       insertAlerts(c, l, alerts);
       insertRejected(c, l, rejected);
       count(c, l, newDoneUpto, processed, rejected);
+      insertRoots(c, l, oldDoneUpto, tileRoots);
       return true;
     });
+  }
+
+  /** One row. That it cannot be there yet follows from the epoch and the progress checked above. */
+  private static void insertRoots(
+      Connection c, Lease l, long firstEntry, List<byte @Nullable []> tileRoots)
+      throws SQLException {
+    if (tileRoots.isEmpty()) {
+      return;
+    }
+    try (PreparedStatement s =
+        c.prepareStatement(
+            "INSERT INTO tile_roots (unit_id, first_tile, roots) VALUES (?, ?, ?)")) {
+      s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
+      s.setLong(1, l.unitId());
+      s.setLong(2, firstEntry / TileClient.FULL_WIDTH);
+      // As a byte[][]: the driver refuses byte[] in an Object[].
+      s.setArray(3, c.createArrayOf("bytea", tileRoots.toArray(new byte[0][])));
+      s.executeUpdate();
+    }
   }
 
   /** The commit that reaches the end also fills in {@code range_size}. */

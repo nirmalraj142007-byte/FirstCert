@@ -63,7 +63,7 @@ class StdoutSinkTest {
   }
 
   private static TileResult tile(AlertCandidate... alerts) {
-    return new TileResult("log", 0, 256, List.of(alerts), List.of(), 0);
+    return new TileResult("log", 0, 256, List.of(alerts), List.of(), 0, null);
   }
 
   private static Match match() {

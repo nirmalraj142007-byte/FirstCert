@@ -2,6 +2,7 @@ package firstcert.app.cli;
 
 import firstcert.app.config.Config;
 import firstcert.ct.HttpTileSource;
+import firstcert.ct.LogFiles;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.RetryingTileSource;
@@ -69,8 +70,9 @@ final class CtSupport {
     }
   }
 
+  /** {@link #range(long, TileSource, LogInfo, Args)} for the current, verified checkpoint. */
   static EntryRange range(TileClient client, TileSource source, LogInfo log, Args a) {
-    return range(client.fetchCheckpoint(log).treeSize(), source, log, a);
+    return range(LogFiles.of(client).checkpoint(log).treeSize(), source, log, a);
   }
 
   /** The entries from {@code --from} to {@code --to} in a log of this size. */

@@ -19,9 +19,38 @@ public final class CertificateMatcher {
   private final NameScorer scorer;
   private final Normalizer normalizer = new Normalizer();
 
+  /** Added to the brand ids of the index; above 0 only alerts with a brand are wanted. */
+  private final int firstBrandId;
+
   public CertificateMatcher(BrandIndex index, NameScorer scorer) {
+    this(index, scorer, 0);
+  }
+
+  private CertificateMatcher(BrandIndex index, NameScorer scorer, int firstBrandId) {
     this.index = index;
     this.scorer = scorer;
+    this.firstBrandId = firstBrandId;
+  }
+
+  /**
+   * For an index of brands that were added to a watchlist later. It gives only alerts of these
+   * brands, with their ids in the whole watchlist.
+   *
+   * @param index has the added brands alone, from id 0 on
+   * @param scorer made for the watchlist of this index
+   * @param firstBrandId the id of its first brand in the whole watchlist
+   */
+  public static CertificateMatcher ofAddedBrands(
+      BrandIndex index, NameScorer scorer, int firstBrandId) {
+    if (firstBrandId < 1) {
+      throw new IllegalArgumentException("brands are added after others, not at " + firstBrandId);
+    }
+    return new CertificateMatcher(index, scorer, firstBrandId);
+  }
+
+  /** Alerts with a lower score are not worth storing. */
+  double scoreFloor() {
+    return scorer.scoreFloor();
   }
 
   /**
@@ -95,6 +124,13 @@ public final class CertificateMatcher {
     for (Found f : search.found) {
       NormalizedName n = f.name();
       for (ScoredMatch s : scorer.rate(n, f.matches())) {
+        Match match = s.match();
+        if (firstBrandId > 0) {
+          if (match == null) {
+            continue; // suspicious without a brand, which the first run has seen
+          }
+          match = withBrandId(match, firstBrandId + match.brandId());
+        }
         out.add(
             new AlertCandidate(
                 log,
@@ -104,9 +140,13 @@ public final class CertificateMatcher {
                 n.ascii(),
                 n.skeleton(),
                 n.registrable(),
-                s.match(),
+                match,
                 s.score()));
       }
     }
+  }
+
+  private static Match withBrandId(Match m, int id) {
+    return new Match(id, m.labelIndex(), m.start(), m.end(), m.type(), m.distance());
   }
 }

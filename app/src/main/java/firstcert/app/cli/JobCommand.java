@@ -4,6 +4,7 @@ import firstcert.app.config.Config;
 import firstcert.app.coord.JobPlanner;
 import firstcert.app.db.Db;
 import firstcert.app.db.JobStore;
+import firstcert.app.db.JobStore.Kind;
 import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.core.score.NameScorer;
@@ -23,6 +24,7 @@ import org.slf4j.LoggerFactory;
 /**
  * {@code job create}: stores a replay job for {@code worker} and prints its id. It covers one or
  * more logs, either from one tile to another, with one number for each log, or for one time range.
+ * {@code --kind retrohunt --delta-brands <file>} looks only for brands added to the watchlist.
  */
 final class JobCommand {
   private static final Logger LOG = LoggerFactory.getLogger(JobCommand.class);
@@ -37,13 +39,23 @@ final class JobCommand {
       throw new Args.UsageException("job needs a subcommand: create");
     }
     Args a = Args.parse(args.subList(1, args.size()), Set.of());
-    if (!a.get("kind", "replay").equals("replay")) {
-      throw new Args.UsageException("--kind must be replay, got " + a.get("kind"));
+    Kind kind =
+        switch (a.get("kind", "replay")) {
+          case "replay" -> Kind.REPLAY;
+          case "retrohunt" -> Kind.RETROHUNT;
+          default ->
+              throw new Args.UsageException(
+                  "--kind must be replay or retrohunt, got " + a.get("kind"));
+        };
+    if ((kind == Kind.RETROHUNT) != (a.get("delta-brands") != null)) {
+      throw new Args.UsageException("--kind retrohunt and --delta-brands belong together");
     }
     List<TileRange> ranges = ranges(a);
     Config config = Config.fromEnv(System.getenv());
     Watchlist watchlist =
-        Watchlist.load(Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST)));
+        kind == Kind.RETROHUNT
+            ? JobSupport.addedBrands(a).all()
+            : Watchlist.load(Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST)));
     NameScorer scorer = JobSupport.scorer(a, watchlist);
     Provenance provenance = JobSupport.provenance(watchlist, null, scorer, config);
     try (Db db = Db.open(config, true)) {
@@ -52,7 +64,7 @@ final class JobCommand {
       for (TileRange r : ranges) {
         entries.add(JobSupport.entries(store.logId(r.log()), r.from(), r.to()));
       }
-      long job = JobPlanner.createReplayJob(db, provenance, entries);
+      long job = JobPlanner.createJob(db, kind, provenance, entries);
       for (TileRange r : ranges) {
         LOG.info("job {}: tiles {} to {} of {}", job, r.from(), r.to(), r.log().name());
       }

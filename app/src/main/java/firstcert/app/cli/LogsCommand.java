@@ -4,12 +4,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import firstcert.app.config.Config;
 import firstcert.app.results.ResultFiles;
 import firstcert.app.results.RunInfo;
-import firstcert.ct.Checkpoint;
 import firstcert.ct.CtFetchException;
+import firstcert.ct.LogFiles;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.MalformedCheckpointException;
 import firstcert.ct.TileClient;
+import firstcert.ct.VerifiedCheckpoint;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -192,7 +193,7 @@ final class LogsCommand {
   private static void sample(TileClient client, Series s, BufferedWriter w, RunInfo run)
       throws IOException {
     try {
-      Checkpoint cp = client.fetchCheckpoint(s.log);
+      VerifiedCheckpoint cp = LogFiles.of(client).checkpoint(s.log);
       Instant t = Instant.now();
       s.add(t, cp.treeSize());
       w.write(

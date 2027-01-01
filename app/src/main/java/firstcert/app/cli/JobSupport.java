@@ -6,15 +6,21 @@ import firstcert.app.coord.LeaseRepository;
 import firstcert.app.coord.Worker;
 import firstcert.app.db.Db;
 import firstcert.app.db.JobStore;
+import firstcert.app.db.JobStore.Job;
 import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
+import firstcert.app.fixtures.SavedLog;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.app.pipeline.RunStats;
 import firstcert.app.results.RunInfo;
+import firstcert.app.retrohunt.AddedBrands;
 import firstcert.core.score.NameScorer;
+import firstcert.core.watchlist.TrancoList;
 import firstcert.core.watchlist.Watchlist;
 import firstcert.ct.FileTileSource;
 import firstcert.ct.HttpTileSource;
+import firstcert.ct.LogFiles;
+import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
@@ -28,7 +34,9 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -57,6 +65,14 @@ final class JobSupport {
         RunInfo.create(config));
   }
 
+  /** The brands of --delta-brands, which come after those of --watchlist. */
+  static AddedBrands addedBrands(Args a) {
+    Path json = Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST));
+    Watchlist base = Watchlist.load(json);
+    return AddedBrands.load(
+        Path.of(a.required("delta-brands")), base, TrancoList.read(base.trancoFile(json)));
+  }
+
   /** The scorer of --scorer. */
   static NameScorer scorer(Args a, Watchlist watchlist) {
     return NameScorer.load(Path.of(a.get("scorer", DEFAULT_SCORER)), watchlist);
@@ -77,6 +93,29 @@ final class JobSupport {
       case "fixtures" -> new FileTileSource(Path.of(a.get("fixtures-dir", FIXTURES_DIR)));
       default -> throw new Args.UsageException("--source must be fixtures or http, got " + name);
     };
+  }
+
+  /** Checkpoints and hash tiles from the same places as {@link #tileSource}. */
+  static LogFiles logFiles(Args a, String name) {
+    return switch (name) {
+      case "http" -> {
+        URI base = Config.fromEnv(System.getenv()).logBaseUrl();
+        yield base == null
+            ? LogFiles.of(CtSupport.tileClient())
+            : LogFiles.of(
+                CtSupport.tileClient(), log -> log.readFrom(base.resolve(log.name() + "/")));
+      }
+      case "fixtures" -> SavedLog.filesIn(Path.of(a.get("fixtures-dir", FIXTURES_DIR)));
+      default -> throw new Args.UsageException("--source must be fixtures or http, got " + name);
+    };
+  }
+
+  /** The logs of a job by their database id. */
+  static Map<Short, LogInfo> logs(Args a, Job job) {
+    List<LogInfo> all = CtSupport.loadLogList(a.get("log-list", CtSupport.DEFAULT_LOG_LIST));
+    Map<Short, LogInfo> logs = new HashMap<>();
+    job.logs().forEach((id, name) -> logs.put(id, LogList.byName(all, name)));
+    return logs;
   }
 
   /** Matching threads: --threads, or one per core. */

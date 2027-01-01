@@ -64,6 +64,7 @@ class TileSourceTest {
             "Let's Encrypt Sycamore2027h1",
             new byte[0],
             new byte[0],
+            "localhost",
             URI.create("http://localhost:" + server.getAddress().getPort() + "/sycamore2027h1/"),
             Instant.MIN,
             Instant.MAX,

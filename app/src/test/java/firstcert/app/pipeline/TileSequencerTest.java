@@ -196,7 +196,7 @@ class TileSequencerTest {
   }
 
   private static TileResult tile(long index) {
-    return new TileResult("log", index, 256, List.of(), List.of(), 0);
+    return new TileResult("log", index, 256, List.of(), List.of(), 0, null);
   }
 
   private static void awaitQuietly(CountDownLatch latch) {

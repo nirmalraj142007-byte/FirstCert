@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Hands the results of one work unit to {@link LeaseRepository#commit}, every four tiles in index
@@ -117,7 +118,8 @@ public final class JdbcAlertSink implements AlertSink {
         from + (long) group.size() * TileClient.FULL_WIDTH,
         group.stream().mapToLong(TileResult::entries).sum(),
         group.stream().flatMap(t -> t.alerts().stream()).toList(),
-        group.stream().flatMap(t -> t.rejected().stream()).toList());
+        group.stream().flatMap(t -> t.rejected().stream()).toList(),
+        group.stream().map(TileResult::root).toList());
     committed.run();
     long now = System.nanoTime();
     long longest = 0;
@@ -147,10 +149,17 @@ public final class JdbcAlertSink implements AlertSink {
       long newDoneUpto,
       long processed,
       List<AlertCandidate> alerts,
-      List<Rejected> rejected) {
+      List<Rejected> rejected,
+      List<byte @Nullable []> tileRoots) {
     List<AlertCandidate> reached = alerts.stream().filter(a -> a.score() >= scoreFloor).toList();
     leases.commit(
-        unit, oldDoneUpto, newDoneUpto, processed, List.copyOf(onePerDomain(reached)), rejected);
+        unit,
+        oldDoneUpto,
+        newDoneUpto,
+        processed,
+        List.copyOf(onePerDomain(reached)),
+        rejected,
+        tileRoots);
   }
 
   /** As the key of the table, within one job and detector. */

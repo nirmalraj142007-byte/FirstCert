@@ -116,7 +116,8 @@ class LeaseStressTest {
         }
       }
       long next = Math.min(done + step, l.endIdx());
-      TestDb.LEASES.commit(l, done, next, next - done, List.of(alert(l, done)), List.of());
+      TestDb.LEASES.commit(
+          l, done, next, next - done, List.of(alert(l, done)), List.of(), List.of());
       commits.increment();
       done = next;
     }

@@ -1,12 +1,19 @@
 package firstcert.app.fixtures;
 
+import firstcert.ct.CtFetchException;
+import firstcert.ct.CtFetchException.Reason;
+import firstcert.ct.LogFiles;
 import firstcert.ct.TileClient.Body;
+import firstcert.ct.TileNotFoundException;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.zip.GZIPInputStream;
 
 /**
  * Files of a log as the log sent them, in its own path layout. What came with {@code
@@ -50,6 +57,30 @@ public record SavedLog(Path dir) {
       return Optional.of(new Saved(Files.readAllBytes(compressed(path)), true));
     }
     return Optional.empty();
+  }
+
+  /** The uncompressed content of a file. */
+  public Optional<byte[]> content(String path) throws IOException {
+    Optional<Saved> saved = read(path);
+    if (saved.isEmpty() || !saved.get().gzip()) {
+      return saved.map(Saved::raw);
+    }
+    try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(saved.get().raw()))) {
+      return Optional.of(in.readAllBytes());
+    }
+  }
+
+  /** The saved logs in a directory, each in one with its name. */
+  public static LogFiles filesIn(Path root) {
+    return (log, path) -> {
+      try {
+        return new SavedLog(root.resolve(log.name()))
+            .content(path)
+            .orElseThrow(() -> new TileNotFoundException(path + " in " + root));
+      } catch (IOException e) {
+        throw new CtFetchException(Reason.BAD_BODY, path + " in " + root, e);
+      }
+    };
   }
 
   /** Saves a file; it is there completely or not at all, also after a crash of this process. */

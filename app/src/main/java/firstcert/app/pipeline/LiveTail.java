@@ -6,12 +6,12 @@ import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.Kind;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.pipeline.PipelineException.Reason;
-import firstcert.ct.Checkpoint;
 import firstcert.ct.CtFetchException;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.MalformedCheckpointException;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
+import firstcert.ct.VerifiedCheckpoint;
 import java.time.Duration;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -79,13 +79,13 @@ public final class LiveTail {
   private final JobStore store;
   private final LeaseRepository leases;
   private final TileSource source;
-  private final Function<LogInfo, Checkpoint> checkpoints;
+  private final Function<LogInfo, VerifiedCheckpoint> checkpoints;
   private final LogInfo log;
   private final Provenance provenance;
   private final Ticker ticker;
 
   /**
-   * @param checkpoints fetches the current checkpoint of a log
+   * @param checkpoints fetches and verifies the current checkpoint of a log
    * @param provenance stored with the job
    */
   public LiveTail(
@@ -93,7 +93,7 @@ public final class LiveTail {
       JobStore store,
       LeaseRepository leases,
       TileSource source,
-      Function<LogInfo, Checkpoint> checkpoints,
+      Function<LogInfo, VerifiedCheckpoint> checkpoints,
       LogInfo log,
       Provenance provenance) {
     this(pipeline, store, leases, source, checkpoints, log, provenance, Ticker.SYSTEM);
@@ -104,7 +104,7 @@ public final class LiveTail {
       JobStore store,
       LeaseRepository leases,
       TileSource source,
-      Function<LogInfo, Checkpoint> checkpoints,
+      Function<LogInfo, VerifiedCheckpoint> checkpoints,
       LogInfo log,
       Provenance provenance,
       Ticker ticker) {
@@ -123,6 +123,7 @@ public final class LiveTail {
    * first.
    *
    * @throws PipelineException if a unit failed for good, or is still unfinished at the end
+   * @throws firstcert.ct.CheckpointInvalidException if the log has not signed a checkpoint
    */
   public Summary run(Duration d) {
     Run run = new Run(store.createJob(Kind.LIVE, provenance), store.logId(log));
@@ -238,16 +239,25 @@ public final class LiveTail {
       unit = null;
     }
 
-    /** Keeps the largest tree size: a cache may still serve an older checkpoint. */
+    /**
+     * Keeps the largest tree size: a cache may still serve an older checkpoint. A bad signature
+     * ends the tail, however it is bad.
+     */
     private void readCheckpoint() {
-      long size;
+      VerifiedCheckpoint checkpoint;
       try {
-        size = checkpoints.apply(log).treeSize();
+        checkpoint = checkpoints.apply(log);
       } catch (CtFetchException | MalformedCheckpointException e) {
+        if (e instanceof MalformedCheckpointException m
+            && m.reason() == MalformedCheckpointException.Reason.SIGNATURE) {
+          throw e;
+        }
         LOG.warn("no checkpoint of {}, the lag may be higher: {}", log.name(), e.getMessage());
         lastFailure = e;
         return;
       }
+      store.saveCheckpoint(logId, checkpoint);
+      long size = checkpoint.treeSize();
       if (size < treeSize) {
         LOG.warn("the checkpoint of {} went back from {} to {}", log.name(), treeSize, size);
       }

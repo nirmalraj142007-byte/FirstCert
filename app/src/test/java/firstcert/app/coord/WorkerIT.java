@@ -254,7 +254,7 @@ class WorkerIT {
             2,
             "new");
     Thread.sleep(1_000); // the old worker has stopped by now and waits for the unit
-    TestDb.LEASES.commit(taken, 4 * 256, 8 * 256, 4 * 256, List.of(), List.of());
+    TestDb.LEASES.commit(taken, 4 * 256, 8 * 256, 4 * 256, List.of(), List.of(), List.of());
     assertEquals(0, old.get(10, TimeUnit.SECONDS).entries());
     assertEquals(List.of("done 0 2 new"), units(job));
   }

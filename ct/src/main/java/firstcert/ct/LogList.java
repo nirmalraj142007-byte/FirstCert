@@ -19,13 +19,19 @@ public final class LogList {
 
   private LogList() {}
 
-  /** One tiled log as listed under {@code operators[].tiled_logs[]}. */
+  /**
+   * One tiled log as listed under {@code operators[].tiled_logs[]}.
+   *
+   * @param origin the first line of its checkpoints and the name of its key: the submission prefix
+   *     without the scheme and without a slash at the end
+   */
   @SuppressWarnings("ArrayRecordComponent") // byte[] fields are part of the phase-1 interface
   public record LogInfo(
       String operator,
       String description,
       byte[] logId,
       byte[] publicKeyDer,
+      String origin,
       URI monitoringPrefix,
       Instant temporalStart,
       Instant temporalEnd,
@@ -41,7 +47,15 @@ public final class LogList {
     /** The same log, read from another server that has the same files. */
     public LogInfo readFrom(URI prefix) {
       return new LogInfo(
-          operator, description, logId, publicKeyDer, prefix, temporalStart, temporalEnd, state);
+          operator,
+          description,
+          logId,
+          publicKeyDer,
+          origin,
+          prefix,
+          temporalStart,
+          temporalEnd,
+          state);
     }
 
     /** True when {@code at} lies in [temporalStart, temporalEnd). */
@@ -109,6 +123,7 @@ public final class LogList {
         description,
         b64.decode(required(log, "log_id")),
         b64.decode(required(log, "key")),
+        required(log, "submission_url").replaceFirst("^https?://", "").replaceFirst("/+$", ""),
         URI.create(prefix),
         start,
         end,

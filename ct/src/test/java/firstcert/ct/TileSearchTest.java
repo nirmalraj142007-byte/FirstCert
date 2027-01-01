@@ -22,6 +22,7 @@ class TileSearchTest {
           "Test log",
           new byte[0],
           new byte[0],
+          "localhost",
           URI.create("http://localhost/"),
           Instant.MIN,
           Instant.MAX,

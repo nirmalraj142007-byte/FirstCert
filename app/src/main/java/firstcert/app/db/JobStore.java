@@ -5,6 +5,7 @@ import firstcert.core.watchlist.Brand;
 import firstcert.core.watchlist.Watchlist;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
+import firstcert.ct.VerifiedCheckpoint;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -19,7 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** Reads and writes logs, watchlists and jobs. Thread-safe. */
+/** Reads and writes logs, their checkpoints, watchlists and jobs. Thread-safe. */
 public final class JobStore {
   /** Why a job runs. */
   public enum Kind {
@@ -106,6 +107,39 @@ public final class JobStore {
         throw new IllegalStateException("log " + log.name() + " was not stored");
       }
       return added;
+    });
+  }
+
+  /**
+   * Keeps a checkpoint that the log has signed. Of several with the same size the newest one stays.
+   *
+   * @throws DbException if the log has signed another root for the same size: it shows different
+   *     trees to different readers
+   */
+  public void saveCheckpoint(short logId, VerifiedCheckpoint checkpoint) {
+    db.transaction(c -> {
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              INSERT INTO checkpoints AS c (log_id, tree_size, root_hash, signed_note, signed_at)
+              VALUES (?, ?, ?, ?, ?)
+              ON CONFLICT (log_id, tree_size) DO UPDATE
+              SET signed_note = CASE WHEN excluded.signed_at > c.signed_at
+                    THEN excluded.signed_note ELSE c.signed_note END,
+                  signed_at = greatest(c.signed_at, excluded.signed_at), fetched_at = now()
+              WHERE c.root_hash = excluded.root_hash
+              """)) {
+        s.setShort(1, logId);
+        s.setLong(2, checkpoint.treeSize());
+        s.setBytes(3, checkpoint.rootHash());
+        s.setString(4, checkpoint.rawNote());
+        s.setObject(5, checkpoint.signedAt().atOffset(ZoneOffset.UTC));
+        if (s.executeUpdate() == 0) {
+          throw new DbException(
+              DbException.Reason.CONFLICTING_ROW, "another root is stored for " + checkpoint);
+        }
+      }
+      return true;
     });
   }
 

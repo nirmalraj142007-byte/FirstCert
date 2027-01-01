@@ -11,7 +11,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -23,9 +22,8 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipException;
 
 /**
- * Fetches checkpoints and data tiles from a static-ct-api log (c2sp.org/static-ct-api,
- * c2sp.org/tlog-tiles). No retries here (phase 16a); failures surface as {@link CtFetchException}
- * subclasses.
+ * Fetches the files of a static-ct-api log (c2sp.org/static-ct-api, c2sp.org/tlog-tiles). No
+ * retries here (phase 16a); failures surface as {@link CtFetchException} subclasses.
  */
 public final class TileClient {
   /** Bodies larger than this are rejected, compressed or not (R10). */
@@ -76,16 +74,6 @@ public final class TileClient {
     return get(log.monitoringPrefix().resolve(path));
   }
 
-  /** Fetches and parses {@code <monitoring prefix>/checkpoint}. */
-  public Checkpoint fetchCheckpoint(LogInfo log) {
-    return parseCheckpoint(fetch(log, CHECKPOINT));
-  }
-
-  /** The checkpoint in a body of {@link #CHECKPOINT}. */
-  public static Checkpoint parseCheckpoint(Body body) {
-    return Checkpoint.parse(new String(body.content(), StandardCharsets.UTF_8));
-  }
-
   /**
    * Fetches {@code <monitoring prefix>/tile/data/<N>[.p/<W>]}; {@code width} is 1..256, and 256
    * means a full tile.
@@ -96,16 +84,25 @@ public final class TileClient {
 
   /** {@code tile/data/<N>[.p/<W>]} for a data tile. */
   public static String dataTilePath(long tileIndex, int width) {
+    return "tile/data/" + encodeTile(tileIndex, width);
+  }
+
+  private static String encodeTile(long tileIndex, int width) {
     if (width < 1 || width > FULL_WIDTH) {
       throw new IllegalArgumentException("tile width must be in [1, 256], got " + width);
     }
-    String path = "tile/data/" + encodeIndex(tileIndex);
+    String path = encodeIndex(tileIndex);
     return width < FULL_WIDTH ? path + ".p/" + width : path;
   }
 
   /** {@code tile/0/<N>}: the leaf hashes of the entries in the full data tile N. */
   public static String leafHashTilePath(long tileIndex) {
-    return "tile/0/" + encodeIndex(tileIndex);
+    return hashTilePath(0, tileIndex, FULL_WIDTH);
+  }
+
+  /** {@code tile/<L>/<N>[.p/<W>]} for a hash tile with {@code width} hashes. */
+  public static String hashTilePath(int level, long tileIndex, int width) {
+    return "tile/" + level + "/" + encodeTile(tileIndex, width);
   }
 
   /**

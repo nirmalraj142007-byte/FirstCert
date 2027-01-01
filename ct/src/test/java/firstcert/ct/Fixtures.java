@@ -1,9 +1,12 @@
 package firstcert.ct;
 
+import firstcert.ct.LogList.LogInfo;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 /** Real tiles from Let's Encrypt Sycamore2027h1, stored with the server's path layout. */
@@ -18,7 +21,28 @@ final class Fixtures {
 
   static final int PARTIAL_WIDTH = 129;
 
+  /** As in the committed log list, with the log's real key. */
+  static final LogInfo INFO = info();
+
+  /** The saved files; asking for another one ends like a 404. */
+  static final LogFiles FILES =
+      (log, path) -> {
+        try {
+          return bytes(path);
+        } catch (IllegalStateException e) {
+          throw new TileNotFoundException(path);
+        }
+      };
+
   private Fixtures() {}
+
+  private static LogInfo info() {
+    try (InputStream in = Files.newInputStream(Path.of("../data/ct/log_list.json"))) {
+      return LogList.byName(LogList.parse(in), LOG);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
 
   static byte[] bytes(String path) {
     String resource = "/tiles/" + LOG + "/" + path;

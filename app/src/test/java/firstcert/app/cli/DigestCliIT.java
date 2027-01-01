@@ -55,7 +55,7 @@ class DigestCliIT {
           own.add(a);
         }
       }
-      TestDb.LEASES.commit(u, u.startIdx(), u.endIdx(), UNIT, own, List.of());
+      TestDb.LEASES.commit(u, u.startIdx(), u.endIdx(), UNIT, own, List.of(), List.of());
     }
     assertTrue(TestDb.STORE.finishJob(job));
     return job;
@@ -157,7 +157,7 @@ class DigestCliIT {
   void theAuditFindsOpenUnitsAndWrongCounts(@TempDir Path dir) {
     long job = job();
     Lease first = TestDb.LEASES.claim(job, "a").orElseThrow();
-    TestDb.LEASES.commit(first, 0, UNIT, UNIT, List.of(), List.of());
+    TestDb.LEASES.commit(first, 0, UNIT, UNIT, List.of(), List.of(), List.of());
     JobResults.Audit open = results.audit(job);
     assertEquals(new JobResults.Audit(2, 1, 1, 2L * UNIT, UNIT, 0), open);
     assertTrue(!open.ok());
@@ -165,7 +165,7 @@ class DigestCliIT {
         IllegalArgumentException.class, () -> digest(job, "--save", "--out", dir.toString()));
 
     Lease second = TestDb.LEASES.claim(job, "a").orElseThrow();
-    TestDb.LEASES.commit(second, UNIT, 2L * UNIT, UNIT - 1, List.of(), List.of());
+    TestDb.LEASES.commit(second, UNIT, 2L * UNIT, UNIT - 1, List.of(), List.of(), List.of());
     JobResults.Audit wrong = results.audit(job);
     assertEquals(new JobResults.Audit(2, 0, 1, 2L * UNIT, 2L * UNIT - 1, 0), wrong);
     assertTrue(!wrong.ok());

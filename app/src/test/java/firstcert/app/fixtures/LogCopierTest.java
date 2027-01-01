@@ -14,7 +14,10 @@ import firstcert.app.fixtures.LogCopier.Result;
 import firstcert.ct.CtFetchException;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LogEntry;
+import firstcert.ct.LogFiles;
 import firstcert.ct.LogList.LogInfo;
+import firstcert.ct.MerkleTree;
+import firstcert.ct.MerkleVerifier;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileClient.Body;
 import firstcert.ct.TileNotFoundException;
@@ -29,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.stream.LongStream;
@@ -45,6 +49,14 @@ import org.junit.jupiter.api.io.TempDir;
 @SuppressWarnings("NullAway.Init") // set in serve
 class LogCopierTest {
   private static final Path TILES = Path.of("../ct/src/test/resources/tiles/sycamore2027h1");
+
+  /** The partial tiles that the saved checkpoint needs; the fixtures need no other ones. */
+  private static final List<String> HIGHER =
+      List.of(
+          "tile/0/x007/x600/370.p/129",
+          "tile/1/x029/688.p/242",
+          "tile/2/115.p/248",
+          "tile/3/000.p/115");
 
   @TempDir Path dir;
 
@@ -67,6 +79,10 @@ class LogCopierTest {
       origin.write(data, new Body(gzip(content), true, content));
       content = Files.readAllBytes(TILES.resolve(hashes));
       origin.write(hashes, new Body(content, false, content));
+    }
+    for (String path : HIGHER) {
+      byte[] content = Files.readAllBytes(TILES.resolve(path));
+      origin.write(path, new Body(content, false, content));
     }
     byte[] checkpoint = Files.readAllBytes(TILES.resolve("checkpoint"));
     origin.write("checkpoint", new Body(checkpoint, false, checkpoint));
@@ -147,6 +163,58 @@ class LogCopierTest {
         assertThrows(CtFetchException.class, () -> copier(s -> s).copy(List.of(FROM)));
     assertEquals(CtFetchException.Reason.BAD_BODY, e.reason());
     assertEquals(0, copier(s -> s).size(FROM, TO).tiles());
+  }
+
+  private void saveWithoutHigherTiles() throws IOException {
+    copier(s -> s).copy(FROM, TO, 3);
+    byte[] checkpoint = Files.readAllBytes(TILES.resolve("checkpoint"));
+    copy.write("checkpoint", new Body(checkpoint, false, checkpoint));
+  }
+
+  @Test
+  void hashTilesAreAddedWithoutLoadingDataAgain() throws IOException {
+    saveWithoutHigherTiles();
+    long before = server.dataTileRequests();
+    assertEquals(HIGHER.size(), copier(s -> s).copyHashTiles(FROM, TO));
+    for (String path : HIGHER) {
+      assertArrayEquals(
+          Files.readAllBytes(TILES.resolve(path)), copy.content(path).orElseThrow(), path);
+    }
+    assertEquals(0, copier(s -> s).copyHashTiles(FROM, TO));
+    assertEquals(before, server.dataTileRequests());
+  }
+
+  /** The log has grown and deleted the partial tile; the full one begins with the same hashes. */
+  @Test
+  void aDeletedPartialTileIsTakenFromTheFullOne() throws IOException {
+    saveWithoutHigherTiles();
+    String partial = HIGHER.get(1);
+    String full = partial.substring(0, partial.indexOf(".p/"));
+    byte[] hashes = Files.readAllBytes(TILES.resolve(partial));
+    byte[] grown = Arrays.copyOf(hashes, 8192);
+    origin.write(full, new Body(grown, false, grown));
+    Files.delete(dir.resolve("origin/sycamore2027h1").resolve(partial));
+    assertEquals(HIGHER.size(), copier(s -> s).copyHashTiles(FROM, TO));
+    assertArrayEquals(grown, copy.content(full).orElseThrow());
+    assertTrue(copy.content(partial).isEmpty());
+
+    // What is read from the copy afterwards needs no more than that.
+    LogFiles files = SavedLog.filesIn(dir.resolve("copy"));
+    MerkleVerifier verifier = new MerkleVerifier(files.checkpoint(LOG), files, LOG);
+    byte[] leaves = files.read(LOG, TileClient.leafHashTilePath(FROM));
+    assertTrue(verifier.verify(FROM, MerkleTree.tileRoot(leaves)).ok());
+  }
+
+  @Test
+  void hashTilesThatProveNothingAreNotSaved() throws IOException {
+    saveWithoutHigherTiles();
+    byte[] wrong = Files.readAllBytes(TILES.resolve(HIGHER.get(2)));
+    wrong[0] ^= 1;
+    origin.write(HIGHER.get(2), new Body(wrong, false, wrong));
+    assertThrows(CtFetchException.class, () -> copier(s -> s).copyHashTiles(FROM, TO));
+    for (String path : HIGHER) {
+      assertTrue(copy.content(path).isEmpty(), path);
+    }
   }
 
   @Test

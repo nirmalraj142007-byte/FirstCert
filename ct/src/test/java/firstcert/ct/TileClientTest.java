@@ -67,7 +67,15 @@ class TileClientTest {
   private LogInfo logAt(String path) {
     URI prefix = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path);
     return new LogInfo(
-        "Test", "Test Log", new byte[32], new byte[0], prefix, Instant.MIN, Instant.MAX, "usable");
+        "Test",
+        "Test Log",
+        new byte[32],
+        new byte[0],
+        "localhost",
+        prefix,
+        Instant.MIN,
+        Instant.MAX,
+        "usable");
   }
 
   private void serveFixture(HttpExchange ex) throws IOException {
@@ -121,8 +129,8 @@ class TileClientTest {
 
   @Test
   void fetchesCheckpointAndGzippedTiles() {
-    Checkpoint cp = client.fetchCheckpoint(log);
-    assertEquals(1945694849L, cp.treeSize());
+    byte[] checkpoint = client.fetch(log, TileClient.CHECKPOINT).content();
+    assertArrayEquals(Fixtures.bytes("checkpoint"), checkpoint);
     long t = Fixtures.FULL_TILES.get(0);
     assertArrayEquals(Fixtures.dataTile(t, 256), client.fetchDataTile(log, t, 256));
     assertArrayEquals(
@@ -139,7 +147,8 @@ class TileClientTest {
   void rateLimitCarriesRetryAfter() {
     LogUnavailableException e =
         assertThrows(
-            LogUnavailableException.class, () -> client.fetchCheckpoint(logAt("/status/429/")));
+            LogUnavailableException.class,
+            () -> client.fetch(logAt("/status/429/"), TileClient.CHECKPOINT));
     assertEquals(429, e.status());
     assertEquals(Optional.of(Duration.ofSeconds(7)), e.retryAfter());
   }
@@ -148,7 +157,8 @@ class TileClientTest {
   void serverErrorIsUnavailable() {
     LogUnavailableException e =
         assertThrows(
-            LogUnavailableException.class, () -> client.fetchCheckpoint(logAt("/status/503/")));
+            LogUnavailableException.class,
+            () -> client.fetch(logAt("/status/503/"), TileClient.CHECKPOINT));
     assertEquals(503, e.status());
     assertEquals(Optional.empty(), e.retryAfter());
   }
@@ -156,14 +166,18 @@ class TileClientTest {
   @Test
   void redirectIsUnexpected() {
     CtFetchException e =
-        assertThrows(CtFetchException.class, () -> client.fetchCheckpoint(logAt("/status/302/")));
+        assertThrows(
+            CtFetchException.class,
+            () -> client.fetch(logAt("/status/302/"), TileClient.CHECKPOINT));
     assertEquals(CtFetchException.Reason.UNEXPECTED_STATUS, e.reason());
   }
 
   @Test
   void timeoutIsUnavailableWithStatusZero() {
     LogUnavailableException e =
-        assertThrows(LogUnavailableException.class, () -> client.fetchCheckpoint(logAt("/slow/")));
+        assertThrows(
+            LogUnavailableException.class,
+            () -> client.fetch(logAt("/slow/"), TileClient.CHECKPOINT));
     assertEquals(0, e.status());
   }
 

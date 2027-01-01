@@ -1,7 +1,6 @@
 package firstcert.app.pipeline;
 
 import static firstcert.app.pipeline.PipelineFixtures.FROM;
-import static firstcert.app.pipeline.PipelineFixtures.LOG;
 import static firstcert.app.pipeline.PipelineFixtures.TILE_FILES;
 import static firstcert.app.pipeline.PipelineFixtures.TO;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,11 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import firstcert.app.db.DbException;
 import firstcert.app.pipeline.LiveTail.Summary;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.ct.Checkpoint;
+import firstcert.ct.CheckpointInvalidException;
+import firstcert.ct.CheckpointVerifier;
 import firstcert.ct.CtFetchException;
 import firstcert.ct.LogUnavailableException;
+import firstcert.ct.MalformedCheckpointException;
 import firstcert.ct.TileNotFoundException;
 import firstcert.ct.TileSource;
 import java.time.Duration;
@@ -22,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /** Saved tiles and a scripted tree size on a simulated clock; a real PostgreSQL. */
 class LiveTailIT {
@@ -59,9 +63,9 @@ class LiveTailIT {
               if (size == UNAVAILABLE) {
                 throw new LogUnavailableException(503, Optional.empty(), "checkpoint");
               }
-              return new Checkpoint("origin", size, new byte[32], List.of(), "");
+              return TestLog.checkpoint(size, new byte[32]);
             },
-            LOG,
+            TestLog.INFO,
             TestDb.PROVENANCE,
             ticker);
     return tail.run(LiveTail.POLL.multipliedBy(treeSizes.length - 2));
@@ -169,5 +173,55 @@ class LiveTailIT {
             PipelineException.class, () -> tail(broken, FROM * 256, TO * 256, TO * 256, TO * 256));
     assertInstanceOf(CtFetchException.class, e.getCause());
     assertEquals(2, pollSeconds.size());
+  }
+
+  @Test
+  void everyCheckpointIsStoredWithItsSignedTime() {
+    long size = TO * 256 + 77;
+    tail(TILE_FILES, size, size, size);
+    assertEquals(
+        List.of("1 t 32 t"),
+        TestDb.query(
+            """
+            SELECT count(*), min(signed_at) = timestamptz 'epoch' + ? * interval '1 ms',
+              min(length(root_hash)), bool_and(signed_note LIKE 'test.example/%')
+            FROM checkpoints WHERE tree_size = ?
+            """,
+            1_798_761_600_000L + size, size));
+    // The same size with another root: the log does not show everybody the same tree.
+    byte[] other = new byte[32];
+    other[0] = 1;
+    short log = TestDb.STORE.logId(TestLog.INFO);
+    assertThrows(
+        DbException.class, () -> TestDb.STORE.saveCheckpoint(log, TestLog.checkpoint(size, other)));
+  }
+
+  /** Unlike an outage, it is not waited for, neither at the first poll nor later. */
+  @Test
+  void aBadSignatureEndsTheTail() {
+    String good = TestLog.note(FROM * 256, new byte[32]);
+    String forged = good.replace("\n" + FROM * 256 + "\n", "\n" + TO * 256 + "\n");
+    String broken = good.substring(0, good.length() - 2) + "!\n";
+    for (int goodPolls = 0; goodPolls < 2; goodPolls++) {
+      assertThrows(CheckpointInvalidException.class, tailOf(goodPolls, good, forged));
+      assertThrows(MalformedCheckpointException.class, tailOf(goodPolls, good, broken));
+    }
+  }
+
+  private Executable tailOf(int goodPolls, String good, String bad) {
+    AtomicInteger polls = new AtomicInteger();
+    LiveTail tail =
+        new LiveTail(
+            PipelineFixtures.pipeline(8, 4),
+            TestDb.STORE,
+            TestDb.LEASES,
+            TILE_FILES,
+            log ->
+                CheckpointVerifier.verify(
+                    Checkpoint.parse(polls.getAndIncrement() < goodPolls ? good : bad), log),
+            TestLog.INFO,
+            TestDb.PROVENANCE,
+            ticker);
+    return () -> tail.run(Duration.ofMinutes(1));
   }
 }

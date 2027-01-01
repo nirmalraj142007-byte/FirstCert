@@ -39,13 +39,15 @@ public final class Pipeline {
 
   private static final Logger LOG = LoggerFactory.getLogger(Pipeline.class);
 
-  private final NameScorer scorer;
+  private final CertificateMatcher matcher;
   private final EntryProcessor processor;
   private final int maxFetchPerLog;
   private final UnitScope.Kind scopes;
   private final Map<String, Semaphore> permits = new ConcurrentHashMap<>();
 
   /**
+   * With every match of the index.
+   *
    * @param scorer made for the watchlist of the index
    * @param maxFetchPerLog tiles of one log that are fetched at the same time
    * @param threads parsing and matching threads, normally one per core
@@ -53,12 +55,17 @@ public final class Pipeline {
    */
   public Pipeline(
       BrandIndex index, NameScorer scorer, int maxFetchPerLog, int threads, UnitScope.Kind scopes) {
+    this(new CertificateMatcher(index, scorer), maxFetchPerLog, threads, scopes);
+  }
+
+  /** Like the other constructor, for a matcher of any kind. */
+  public Pipeline(
+      CertificateMatcher matcher, int maxFetchPerLog, int threads, UnitScope.Kind scopes) {
     if (maxFetchPerLog < 1 || threads < 1) {
       throw new IllegalArgumentException("maxFetchPerLog and threads must be at least 1");
     }
-    this.scorer = scorer;
-    this.processor =
-        new EntryProcessor(new CertificateMatcher(index, scorer), threads, QUEUE_TILES);
+    this.matcher = matcher;
+    this.processor = new EntryProcessor(matcher, threads, QUEUE_TILES);
     this.maxFetchPerLog = maxFetchPerLog;
     this.scopes = scopes;
   }
@@ -167,7 +174,7 @@ public final class Pipeline {
 
   /** Alerts with a lower score are not worth storing. */
   double scoreFloor() {
-    return scorer.scoreFloor();
+    return matcher.scoreFloor();
   }
 
   /** What the units of a worker with this pipeline live in, too. */

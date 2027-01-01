@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * A log checkpoint (c2sp.org/tlog-checkpoint) in signed-note form (c2sp.org/signed-note).
- * Signatures are parsed, not verified (phase 15).
+ * Signatures are parsed here and verified by {@link CheckpointVerifier}.
  */
 // byte[] components are part of the phase-1 interface; equals() compares them by identity.
 @SuppressWarnings("ArrayRecordComponent")

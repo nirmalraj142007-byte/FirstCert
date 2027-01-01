@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 /** The committed watchlist, log list and tiles. Paths are relative to the app module. */
 public final class PipelineFixtures {
-  static final Path ROOT = Path.of("../ct/src/test/resources/tiles");
+  public static final Path ROOT = Path.of("../ct/src/test/resources/tiles");
   public static final long FROM = 7_600_365;
   public static final long TO = 7_600_370;
   static final int TILES = (int) (TO - FROM);
@@ -45,9 +45,12 @@ public final class PipelineFixtures {
   public static final Scorer SCORER = new Scorer(UNTUNED, INDEX.watchlist());
   public static final TileSource TILE_FILES = new FileTileSource(ROOT);
 
-  /** Any number of real tiles: tile n is one of the five saved ones. */
+  /** Any number of real tiles: tile n is one of the five saved ones, moved to its place. */
   public static final TileSource ENDLESS =
-      (log, tile, width) -> TILE_FILES.fetch(log, FROM + tile % TILES, width);
+      (log, tile, width) -> {
+        long saved = FROM + tile % TILES;
+        return moved(TILE_FILES.fetch(log, saved, width), tile - saved, false);
+      };
 
   /**
    * Like {@link #ENDLESS}, but every entry has a leaf hash of its own, as in a real log. So a tile
@@ -55,24 +58,32 @@ public final class PipelineFixtures {
    */
   public static final TileSource DISTINCT =
       (log, tile, width) -> {
-        DecodedTile d = ENDLESS.fetch(log, tile, width);
-        List<LogEntry> entries = new ArrayList<>();
-        for (int i = 0; i < d.entries().size(); i++) {
-          LogEntry e = d.entries().get(i);
-          byte[] leaf = e.leafHash().clone();
-          ByteBuffer.wrap(leaf).putLong(tile * width + i);
-          entries.add(
-              new LogEntry(
-                  tile * width + i,
-                  e.timestampMillis(),
-                  e.type(),
-                  e.certOrTbsDer(),
-                  e.issuerKeyHash(),
-                  e.chainFingerprints(),
-                  leaf));
-        }
-        return new DecodedTile(entries, d.rejected(), d.bytes());
+        long saved = FROM + tile % TILES;
+        return moved(TILE_FILES.fetch(log, saved, width), tile - saved, true);
       };
+
+  /** The entries of a tile as if they were in another one, this many tiles later in the log. */
+  public static DecodedTile moved(DecodedTile d, long tiles, boolean newLeafHashes) {
+    List<LogEntry> entries = new ArrayList<>();
+    for (LogEntry e : d.entries()) {
+      long index = e.index() + tiles * 256;
+      byte[] leaf = e.leafHash();
+      if (newLeafHashes) {
+        leaf = leaf.clone();
+        ByteBuffer.wrap(leaf).putLong(index);
+      }
+      entries.add(
+          new LogEntry(
+              index,
+              e.timestampMillis(),
+              e.type(),
+              e.certOrTbsDer(),
+              e.issuerKeyHash(),
+              e.chainFingerprints(),
+              leaf));
+    }
+    return new DecodedTile(entries, d.rejected(), d.bytes());
+  }
 
   /** From {@code FC_SCOPE}, so that the same tests can run with either implementation. */
   public static final UnitScope.Kind SCOPE = Config.fromEnv(System.getenv()).scope();

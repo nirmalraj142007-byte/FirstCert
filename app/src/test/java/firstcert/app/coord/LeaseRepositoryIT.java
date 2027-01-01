@@ -108,7 +108,8 @@ class LeaseRepositoryIT {
   void anExpiredUnitIsClaimedWithTheNextEpochAndTheOldHolderIsFenced() {
     long job = job(1);
     Lease old = claim(job, "old");
-    leases.commit(old, 0, 1024, 1023, List.of(alert("one.com", 1)), List.of(rejected(2)));
+    leases.commit(
+        old, 0, 1024, 1023, List.of(alert("one.com", 1)), List.of(rejected(2)), List.of());
     assertEquals(Optional.empty(), leases.claim(job, "new"));
     expire(old);
 
@@ -127,7 +128,8 @@ class LeaseRepositoryIT {
                     2048,
                     2048 - 1024,
                     List.of(alert("two.com", 1025)),
-                    List.of(rejected(1026))));
+                    List.of(rejected(1026)),
+                    List.of()));
     assertTrue(
         String.valueOf(e.getMessage()).contains("unit " + old.unitId() + " is not at epoch 1"));
     assertEquals(List.of(Beat.LOST), leases.heartbeat(List.of(old)));
@@ -136,7 +138,8 @@ class LeaseRepositoryIT {
     assertEquals(Optional.empty(), leases.claim(job, "third"), "release must not free it");
 
     assertEquals(List.of(Beat.KEPT), leases.heartbeat(List.of(now)));
-    leases.commit(now, 1024, UNIT, UNIT - 1024, List.of(alert("two.com", 1025)), List.of());
+    leases.commit(
+        now, 1024, UNIT, UNIT - 1024, List.of(alert("two.com", 1025)), List.of(), List.of());
     assertEquals(
         List.of(
             "alert one.com 1  1 old",
@@ -147,7 +150,7 @@ class LeaseRepositoryIT {
     // Also after the end.
     assertThrows(
         FencedCommitException.class,
-        () -> leases.commit(old, 1024, UNIT, UNIT - 1024, List.of(), List.of()));
+        () -> leases.commit(old, 1024, UNIT, UNIT - 1024, List.of(), List.of(), List.of()));
   }
 
   /** The epoch decides, not the time. */
@@ -156,7 +159,7 @@ class LeaseRepositoryIT {
     long job = job(1);
     Lease l = claim(job, "a");
     expire(l);
-    leases.commit(l, 0, 1024, 1024, List.of(alert("late.com", 1)), List.of());
+    leases.commit(l, 0, 1024, 1024, List.of(alert("late.com", 1)), List.of(), List.of());
     assertEquals(1024, TestDb.doneUpto(l));
     assertEquals(1, TestDb.alerts(job));
     // A late heartbeat too, and then the unit is held again.
@@ -206,19 +209,19 @@ class LeaseRepositoryIT {
     String audit = "SELECT processed, rejected, range_size FROM unit_audits WHERE unit_id = ?";
     Lease old = claim(job, "old");
     assertEquals(List.of(), TestDb.query(audit, old.unitId()));
-    leases.commit(old, 0, 1024, 1023, List.of(), List.of(rejected(2)));
-    leases.commit(old, 1024, 2048, 1024, List.of(), List.of());
+    leases.commit(old, 0, 1024, 1023, List.of(), List.of(rejected(2)), List.of());
+    leases.commit(old, 1024, 2048, 1024, List.of(), List.of(), List.of());
     assertEquals(List.of("2047 1 null"), TestDb.query(audit, old.unitId()));
     expire(old);
     Lease now = claim(job, "new");
-    leases.commit(now, 2048, 4096, 2048, List.of(), List.of());
+    leases.commit(now, 2048, 4096, 2048, List.of(), List.of(), List.of());
     assertThrows(
         FencedCommitException.class,
-        () -> leases.commit(old, 2048, 3072, 1024, List.of(), List.of(rejected(2050))));
+        () -> leases.commit(old, 2048, 3072, 1024, List.of(), List.of(rejected(2050)), List.of()));
     assertEquals(List.of("4095 1 null"), TestDb.query(audit, old.unitId()));
     Rejected many =
         new Rejected("log", 5000, 100, MalformedEntryException.Reason.TRUNCATED, "the rest");
-    leases.commit(now, 4096, UNIT, UNIT - 4096 - 100, List.of(), List.of(many));
+    leases.commit(now, 4096, UNIT, UNIT - 4096 - 100, List.of(), List.of(many), List.of());
     assertEquals(List.of((UNIT - 101) + " 101 " + UNIT), TestDb.query(audit, old.unitId()));
   }
 
@@ -231,14 +234,15 @@ class LeaseRepositoryIT {
     claim(job, "same");
     assertEquals(List.of(Beat.LOST), leases.heartbeat(List.of(old)));
     assertThrows(
-        FencedCommitException.class, () -> leases.commit(old, 0, 256, 256, List.of(), List.of()));
+        FencedCommitException.class,
+        () -> leases.commit(old, 0, 256, 256, List.of(), List.of(), List.of()));
   }
 
   @Test
   void aReleasedUnitIsClaimedAtOnceWithItsProgress() {
     long job = job(1);
     Lease l = claim(job, "a");
-    leases.commit(l, 0, 512, 512, List.of(), List.of());
+    leases.commit(l, 0, 512, 512, List.of(), List.of(), List.of());
     leases.release(l);
     Lease next = claim(job, "b");
     assertEquals(2, next.epoch());
@@ -249,7 +253,7 @@ class LeaseRepositoryIT {
   void aDoneUnitIsNeverClaimed() {
     long job = job(1);
     Lease l = claim(job, "a");
-    leases.commit(l, 0, UNIT, UNIT, List.of(), List.of());
+    leases.commit(l, 0, UNIT, UNIT, List.of(), List.of(), List.of());
     leases.release(l);
     expire(l);
     assertEquals(Optional.empty(), leases.claim(job, "b"));
@@ -259,12 +263,14 @@ class LeaseRepositoryIT {
   void progressOnlyMovesForwardAndStaysInTheUnit() {
     long job = job(2);
     Lease l = claim(job, "a");
-    leases.commit(l, 0, 1024, 1024, List.of(), List.of());
+    leases.commit(l, 0, 1024, 1024, List.of(), List.of(), List.of());
     long[][] bad = {{1024, 512}, {1024, 1024}, {1024, UNIT + 256}, {1024, -256}};
     for (long[] p : bad) {
       assertThrows(
           IllegalArgumentException.class,
-          () -> leases.commit(l, p[0], p[1], p[1] - p[0], List.of(alert("a.com", 1)), List.of()));
+          () ->
+              leases.commit(
+                  l, p[0], p[1], p[1] - p[0], List.of(alert("a.com", 1)), List.of(), List.of()));
     }
     // A wrong end in the process: the table itself refuses it.
     Lease tooLong = new Lease(l.unitId(), job, (short) 1, 0, 2 * UNIT, 1024, l.epoch(), l.owner());
@@ -277,12 +283,15 @@ class LeaseRepositoryIT {
                 UNIT + 256,
                 UNIT + 256 - 1024,
                 List.of(alert("a.com", 1)),
+                List.of(),
                 List.of()));
     // Progress that is not the stored one.
     for (long old : new long[] {0, 2048}) {
       assertThrows(
           FencedCommitException.class,
-          () -> leases.commit(l, old, 4096, 4096 - old, List.of(alert("a.com", 1)), List.of()));
+          () ->
+              leases.commit(
+                  l, old, 4096, 4096 - old, List.of(alert("a.com", 1)), List.of(), List.of()));
     }
     assertEquals(1024, TestDb.doneUpto(l));
     assertEquals(0, TestDb.alerts(job));
@@ -294,7 +303,7 @@ class LeaseRepositoryIT {
     long job = TestDb.newJob();
     Lease local = leases.openLocal(job, (short) 1, 0, 1024);
     assertEquals(Optional.empty(), leases.claim(job, "a"));
-    leases.commit(local, 0, 512, 512, List.of(), List.of());
+    leases.commit(local, 0, 512, 512, List.of(), List.of(), List.of());
     assertEquals(Optional.empty(), leases.claim(job, "a"));
     assertEquals(512, leases.openLocal(job, (short) 1, 0, 1024).doneUpto());
   }

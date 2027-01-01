@@ -423,7 +423,15 @@ class PipelineTest {
           batches.incrementAndGet();
           swallowInterruptsUntil(release);
         };
-    TileSource source = failingOnceTheQueueIsFull(failedAt);
+    TileSource failing = failingOnceTheQueueIsFull(failedAt);
+    TileSource source =
+        (log, tile, width) -> {
+          if (tile == 10) {
+            // A full queue alone does not mean that every worker has delivered its first tile.
+            awaitTrue(() -> batches.get() == WORKERS);
+          }
+          return failing.fetch(log, tile, width);
+        };
     try {
       PipelineException e = fails(() -> run(source, 0, MANY_TILES, stubborn));
       assertTrue(System.nanoTime() - failedAt.get() < LIMIT.toNanos());

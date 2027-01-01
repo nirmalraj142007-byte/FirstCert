@@ -46,6 +46,11 @@ public final class Main {
         case "fixtures" -> FixturesCommand.run(rest, System.out);
         case "fixture-server" -> FixtureLogServer.run(rest);
         case "digest" -> DigestCli.run(rest, System.out);
+        case "audit" -> {
+          if (!AuditCommand.run(rest, System.out)) {
+            System.exit(1);
+          }
+        }
         case "save-result" -> SaveResultCommand.run(rest, System.in, System.out);
         case "tune" -> TuneCommand.run(rest, System.out);
         case "dataset" -> DatasetCommand.run(rest, System.out);
@@ -79,8 +84,10 @@ public final class Main {
         slice fetch --log <a,b> --from <ISO> --to <ISO> [--out build/tuning/slice] [--threads 8]
         fixtures fetch --log <name> --from <ISO> --to <ISO> [--out fixtures/slice/<name>] \
       [--threads 8]
+        fixtures hash-tiles --log <name> --out <dir> --from-tile <n> --to-tile <n, exclusive>
         fixture-server --dir fixtures/slice [--port 8081]
         digest --job <id> [--save] [--reference results/raw/reference/<run_id>.json]
+        audit --job <id> [--source http|fixtures [--fixtures-dir <dir>]] [--save]
         save-result --kind <kind> [--name <name>] < <JSON object>
         tail --once --log <name>
         tail --follow [--log sycamore2027h1] --minutes <m> --sink jdbc \
@@ -94,8 +101,9 @@ public final class Main {
         job create --log <a,b> --from <ISO> --to <ISO, exclusive> [--kind replay] \
       [--watchlist <json>]
         job create --log <a,b> --from-tile <n,n> --to-tile <n,n, exclusive> [--kind replay]
+        job create --kind retrohunt --delta-brands <file> --log ... [--watchlist <json>]
         worker --job <id> [--source http|fixtures] [--threads <n>] \
-      [--index <file.fcix> | --watchlist <json>]
+      [--index <file.fcix> | --watchlist <json> [--delta-brands <file>]]
         tune [--slice build/tuning/slice] [--write-config] \
       [--feeds-public <data branch> --feeds-private <firstcert-feeds>]
         dataset names --slice <dir> --out <file>

@@ -7,10 +7,10 @@ import firstcert.app.pipeline.LiveTail;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
-import firstcert.ct.Checkpoint;
 import firstcert.ct.HttpTileSource;
 import firstcert.ct.LeafDecoder.DecodedTile;
 import firstcert.ct.LogEntry;
+import firstcert.ct.LogFiles;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
@@ -78,7 +78,7 @@ final class TailCommand {
                   new JobStore(db),
                   JobSupport.leases(db, config),
                   new HttpTileSource(client),
-                  client::fetchCheckpoint,
+                  LogFiles.of(client)::checkpoint,
                   log,
                   JobSupport.provenance(index.watchlist(), a.get("index"), scorer, config))
               .run(Duration.ofMinutes(minutes));
@@ -96,8 +96,7 @@ final class TailCommand {
   private static void once(Args a, PrintStream out) {
     LogInfo log = log(a, a.required("log"));
     TileClient client = CtSupport.tileClient();
-    Checkpoint cp = client.fetchCheckpoint(log);
-    long fullTiles = cp.treeSize() / TileClient.FULL_WIDTH;
+    long fullTiles = LogFiles.of(client).checkpoint(log).treeSize() / TileClient.FULL_WIDTH;
     if (fullTiles == 0) {
       throw new IllegalStateException(log.name() + " has no full tile yet");
     }

@@ -4,17 +4,16 @@ import firstcert.app.config.Config;
 import firstcert.app.db.Db;
 import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.Job;
+import firstcert.app.pipeline.CertificateMatcher;
 import firstcert.app.pipeline.Pipeline;
+import firstcert.app.retrohunt.AddedBrands;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
-import firstcert.ct.LogList;
-import firstcert.ct.LogList.LogInfo;
+import firstcert.core.watchlist.Watchlist;
 import firstcert.ct.TileSource;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,25 +36,44 @@ final class WorkerCommand {
             store
                 .job(jobId)
                 .orElseThrow(() -> new IllegalArgumentException("there is no job " + jobId));
-        if (job.kind() != JobStore.Kind.REPLAY) {
-          throw new IllegalArgumentException("job " + jobId + " is not a replay");
-        }
-        BrandIndex index = MatchCommand.index(a);
-        NameScorer scorer = JobSupport.scorer(a, index.watchlist());
-        requireSame(job, index, scorer);
-        List<LogInfo> all = CtSupport.loadLogList(a.get("log-list", CtSupport.DEFAULT_LOG_LIST));
-        Map<Short, LogInfo> logs = new HashMap<>();
-        job.logs().forEach((id, name) -> logs.put(id, LogList.byName(all, name)));
-        Pipeline pipeline =
-            new Pipeline(index, scorer, config.maxFetchPerLog(), threads, config.scope());
-        JobSupport.work(pipeline, db, config, jobId, source, logs, stop);
+        CertificateMatcher matcher = matcher(a, jobId, job);
+        Pipeline pipeline = new Pipeline(matcher, config.maxFetchPerLog(), threads, config.scope());
+        JobSupport.work(pipeline, db, config, jobId, source, JobSupport.logs(a, job), stop);
       }
     });
   }
 
+  /** The whole watchlist for a replay, only the added brands for a retro-hunt. */
+  private static CertificateMatcher matcher(Args a, long jobId, Job job) {
+    boolean added = a.get("delta-brands") != null;
+    switch (job.kind()) {
+      case REPLAY -> {
+        if (added) {
+          throw new Args.UsageException("job " + jobId + " is a replay, without --delta-brands");
+        }
+        BrandIndex index = MatchCommand.index(a);
+        NameScorer scorer = JobSupport.scorer(a, index.watchlist());
+        requireSame(job, index.watchlist(), scorer);
+        return new CertificateMatcher(index, scorer);
+      }
+      case RETROHUNT -> {
+        if (!added || a.get("index") != null) {
+          throw new Args.UsageException(
+              "job " + jobId + " is a retro-hunt: it needs --delta-brands and no --index");
+        }
+        AddedBrands brands = JobSupport.addedBrands(a);
+        NameScorer scorer = JobSupport.scorer(a, brands.added());
+        requireSame(job, brands.all(), scorer);
+        return CertificateMatcher.ofAddedBrands(brands.buildIndex(), scorer, brands.firstId());
+      }
+      case LIVE -> throw new IllegalArgumentException("job " + jobId + " belongs to a tail");
+    }
+    throw new IllegalStateException("unknown kind of job " + jobId);
+  }
+
   /** Alerts of two watchlists or scorers in one job could not be compared with anything. */
-  private static void requireSame(Job job, BrandIndex index, NameScorer scorer) {
-    if (!Arrays.equals(job.watchlistSha(), index.watchlist().sha256())) {
+  private static void requireSame(Job job, Watchlist watchlist, NameScorer scorer) {
+    if (!Arrays.equals(job.watchlistSha(), watchlist.sha256())) {
       throw new IllegalArgumentException("the job was created with another watchlist");
     }
     if (!Arrays.equals(job.scorerSha(), HexFormat.of().parseHex(scorer.sha256()))) {

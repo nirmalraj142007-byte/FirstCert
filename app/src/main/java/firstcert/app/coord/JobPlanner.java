@@ -16,9 +16,14 @@ public final class JobPlanner {
 
   private JobPlanner() {}
 
+  /** {@link #createJob} for a replay. */
+  public static long createReplayJob(Db db, Provenance p, List<LogRange> ranges) {
+    return createJob(db, Kind.REPLAY, p, ranges);
+  }
+
   /**
-   * Creates a replay job and its units, all in one transaction. The last unit of a range may be
-   * shorter than the others.
+   * Creates a job over ranges of logs and its units, all in one transaction. The last unit of a
+   * range may be shorter than the others.
    *
    * <p>Workers claim units in the order of their ids, in which the logs take turns until the
    * shorter ranges end. Otherwise all workers would first queue for the fetches of one log.
@@ -26,13 +31,13 @@ public final class JobPlanner {
    * @param ranges at least one, and at most one for each log
    * @return the job id
    */
-  public static long createReplayJob(Db db, Provenance p, List<LogRange> ranges) {
+  public static long createJob(Db db, Kind kind, Provenance p, List<LogRange> ranges) {
     if (ranges.isEmpty()
         || ranges.stream().map(LogRange::logId).distinct().count() != ranges.size()) {
-      throw new IllegalArgumentException("a replay needs one range for each log, got " + ranges);
+      throw new IllegalArgumentException("a job needs one range for each log, got " + ranges);
     }
     return db.transaction(c -> {
-      long job = JobStore.insertJob(c, Kind.REPLAY, p);
+      long job = JobStore.insertJob(c, kind, p);
       try (PreparedStatement s =
           c.prepareStatement(
               """

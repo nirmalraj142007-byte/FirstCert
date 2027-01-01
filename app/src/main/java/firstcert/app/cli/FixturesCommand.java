@@ -9,6 +9,7 @@ import firstcert.app.fixtures.LogCopier;
 import firstcert.app.fixtures.SavedLog;
 import firstcert.app.results.ResultFiles;
 import firstcert.app.results.RunInfo;
+import firstcert.ct.LogFiles;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
@@ -27,7 +28,9 @@ import org.slf4j.LoggerFactory;
 /**
  * {@code fixtures fetch}: copies the tiles of a time range and the checkpoint of a log, as the log
  * sends them, for {@link FixtureLogServer}. Run again after an interruption it goes on with what is
- * missing. The range is searched once and kept in {@code <out>/range.json}.
+ * missing. The range is searched once and kept in {@code <out>/range.json}. At the end it adds the
+ * hash tiles that prove the data tiles with the saved checkpoint; {@code fixtures hash-tiles} does
+ * only that, for a directory that holds the rest.
  */
 final class FixturesCommand {
   private static final Logger LOG = LoggerFactory.getLogger(FixturesCommand.class);
@@ -42,8 +45,9 @@ final class FixturesCommand {
   private FixturesCommand() {}
 
   static void run(List<String> args, PrintStream out) {
-    if (args.isEmpty() || !args.getFirst().equals("fetch")) {
-      throw new Args.UsageException("fixtures needs a subcommand: fetch");
+    String command = args.isEmpty() ? "" : args.getFirst();
+    if (!command.equals("fetch") && !command.equals("hash-tiles")) {
+      throw new Args.UsageException("fixtures needs a subcommand: fetch | hash-tiles");
     }
     Args a = Args.parse(args.subList(1, args.size()), Set.of());
     LogInfo log =
@@ -55,7 +59,13 @@ final class FixturesCommand {
       throw new Args.UsageException("--out must end with the name of the log, " + log.name());
     }
     try {
-      fetch(a, log, dir, CtSupport.requests(a), out);
+      if (command.equals("fetch")) {
+        fetch(a, log, dir, CtSupport.requests(a), out);
+      } else {
+        LogCopier copier =
+            new LogCopier(CtSupport.tileClient(), log, new SavedLog(dir), CtSupport::patient);
+        hashTiles(copier, a.index("from-tile"), a.index("to-tile"), out);
+      }
     } catch (IOException e) {
       throw new UncheckedIOException("fixtures fetch failed", e);
     }
@@ -77,6 +87,14 @@ final class FixturesCommand {
     out.println("tiles\t" + r.tiles() + " (" + r.fetched() + " in this run)");
     out.println("entries\t" + r.tiles() * TileClient.FULL_WIDTH);
     out.printf(Locale.ROOT, "size\t%.2f GB%n", r.bytes() / 1e9);
+    hashTiles(copier, from, to, out);
+  }
+
+  private static void hashTiles(LogCopier copier, long from, long to, PrintStream out)
+      throws IOException {
+    int fetched = copier.copyHashTiles(from, to);
+    out.println("hash tiles fetched in this run\t" + fetched);
+    out.println("proven by the signed checkpoint\t" + (to - from) + " tiles");
   }
 
   /** Copies some tiles of the range and refuses to go on if the rest may not fit on the disk. */
@@ -115,7 +133,8 @@ final class FixturesCommand {
           kept.path("first_entry").longValue(), kept.path("end_entry").longValue());
     }
     TileClient.Body checkpoint = client.fetch(log, TileClient.CHECKPOINT);
-    long treeSize = TileClient.parseCheckpoint(checkpoint).treeSize();
+    LogFiles fetched = (l, path) -> checkpoint.content();
+    long treeSize = fetched.checkpoint(log).treeSize();
     EntryRange range = CtSupport.range(treeSize, CtSupport.patientSource(client), log, a);
     saved.write(TileClient.CHECKPOINT, checkpoint);
     RunInfo run = RunInfo.create(Config.fromEnv(System.getenv()));

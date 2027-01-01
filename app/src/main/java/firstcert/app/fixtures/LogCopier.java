@@ -6,7 +6,10 @@ import firstcert.ct.CtFetchException.Reason;
 import firstcert.ct.LeafDecoder;
 import firstcert.ct.LeafDecoder.DecodedTile;
 import firstcert.ct.LogEntry;
+import firstcert.ct.LogFiles;
 import firstcert.ct.LogList.LogInfo;
+import firstcert.ct.MerkleTree;
+import firstcert.ct.MerkleVerifier;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileClient.Body;
 import firstcert.ct.TileSource;
@@ -14,18 +17,22 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.LongStream;
 
 /**
- * Copies full data tiles of a log, and the level-0 hash tile of each, as the log sends them. It
- * downloads like {@link SliceFetcher}; tiles that are there are not fetched again, so an
- * interrupted copy goes on where it stopped.
+ * Copies full data tiles of a log, the level-0 hash tile of each, and the hash tiles that lead from
+ * them to the signed root, as the log sends them. It downloads like {@link SliceFetcher}; tiles
+ * that are there are not fetched again, so an interrupted copy goes on where it stopped.
  */
 public final class LogCopier {
   private static final int HASH_BYTES = 32;
 
+  private final TileClient client;
   private final LogInfo log;
   private final SavedLog saved;
   private final TileSource copying;
@@ -37,6 +44,7 @@ public final class LogCopier {
    */
   public LogCopier(
       TileClient client, LogInfo log, SavedLog saved, UnaryOperator<TileSource> patience) {
+    this.client = client;
     this.log = log;
     this.saved = saved;
     this.copying = patience.apply((l, tile, width) -> copy(client, l, tile, width));
@@ -114,6 +122,42 @@ public final class LogCopier {
       throw new IllegalStateException("tiles are missing after the download: " + now);
     }
     return new Result(now.tiles(), now.tiles() - before, now.bytes());
+  }
+
+  /**
+   * Copies the hash tiles that prove the saved tiles of a range with the saved checkpoint, as far
+   * as they are missing. Nothing is saved unless every tile of the range is proven.
+   *
+   * @return how many were fetched
+   */
+  public int copyHashTiles(long from, long to) throws IOException {
+    Map<String, Body> fetched = new LinkedHashMap<>();
+    LogFiles files =
+        (l, path) -> {
+          try {
+            Optional<byte[]> there = saved.content(path);
+            if (there.isPresent()) {
+              return there.get();
+            }
+          } catch (IOException e) {
+            throw new UncheckedIOException("cannot read " + path, e);
+          }
+          Body body = client.fetch(l, path);
+          fetched.put(path, body);
+          return body.content();
+        };
+    MerkleVerifier verifier = new MerkleVerifier(files.checkpoint(log), files, log);
+    for (long tile = from; tile < to; tile++) {
+      byte[] leaves = files.read(log, TileClient.leafHashTilePath(tile));
+      MerkleVerifier.Result r = verifier.verify(tile, MerkleTree.tileRoot(leaves));
+      if (!r.ok()) {
+        throw new CtFetchException(Reason.BAD_BODY, log.name() + ": " + r.reason());
+      }
+    }
+    for (Map.Entry<String, Body> f : fetched.entrySet()) {
+      saved.write(f.getKey(), f.getValue());
+    }
+    return fetched.size();
   }
 
   /** What is there of a range; nothing is fetched. */
