@@ -1,7 +1,7 @@
 {
- "run_id": "20270101T061047Z-c7381a",
+ "run_id": "20270101T155457Z-cdf94b",
  "env": "local",
- "git_sha": "ef33823aed6dda09f4533c22bb8bb9bbed5537b9",
+ "git_sha": "4a268ea312f28a403b7c94e868a3eba9505a4466",
  "columns": [
   "prediction",
   "predicted",
@@ -46,22 +46,22 @@
   {
    "prediction": "Memory of the index, 200,000 brands",
    "predicted": "at most 200 MB",
-   "measured": null,
-   "result": "not measured yet",
+   "measured": "175 MB",
+   "result": "met",
    "note": null,
-   "run_id": null,
-   "env": null,
-   "git_sha": null
+   "run_id": "20270101T155457Z-cdf94b",
+   "env": "local",
+   "git_sha": "4a268ea312f28a403b7c94e868a3eba9505a4466"
   },
   {
    "prediction": "Memory of a HashMap<String,int[]> with the same keys",
    "predicted": "at least 600 MB",
-   "measured": null,
-   "result": "not measured yet",
+   "measured": "1,043 MB",
+   "result": "met",
    "note": null,
-   "run_id": null,
-   "env": null,
-   "git_sha": null
+   "run_id": "20270101T155457Z-cdf94b",
+   "env": "local",
+   "git_sha": "4a268ea312f28a403b7c94e868a3eba9505a4466"
   },
   {
    "prediction": "Recall at least 6 hours before the listing, 500 alerts a day: FirstCert",

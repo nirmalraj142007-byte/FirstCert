@@ -1,6 +1,6 @@
 # State
 
-Current phase: 16b. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
+Current phase: 17, waiting for the long benchmark run. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -49,6 +49,8 @@ Current phase: 16b. The matcher, its configuration, the watchlists and the phish
   - `UnitLegend` (added in phase 17) explains the squares and counts the units of each state, also those without any.
   Log outage 20270101T073639Z-c97962 (env=local): three workers, the log cut off the network for 184 s with 58 of 116 units done. No worker ended; 12 units were given back; first new tiles 37 s after the log was back; digest equal to the reference, 7,366 of 7,366 tiles proven, 5 tiles fetched twice; 54 retries, breakers opened 9 times.
   Kill run with audit 20270101T072147Z-686c93: 4 units reclaimed in 7.4 to 9.3 s, digest equal, 7,366 of 7,366 tiles proven, 19,968 entries read twice. Local checks on 2027-01-01 passed: build (10000 jqwik tries), app tests with `FC_SCOPE=executor`, fuzz-short, stress, ui-check, script-tests, results-check, make up and down.
+- 17: measurements. bench: `MatchBench` (replaces `ContainmentBench`), `BenchWatchlists`, `SliceTiles`, `EntryMatcher`, `JolReport`, `JfrAllocations`. app: `detect/NullDetector`, `EvalCount`, commands `eval count` and `null-counts`. Scripts: `bench.py` (was `bench_quick.py`), `jol_report.py`, `jfr_local.sh`, `jfr_fix.py`, `eval_count.sh`; `regen.py` also writes `jol.csv`, `jfr_fix.csv`, `predictions.csv` and `charts/paths.svg`. The bench page shows all of it. `TileClient.readCapped` allocates 72% less. Before that, in commits of their own: `UnitLegend`, the limit for a silent network, the check of five phished-brand labels. Tests: `NullDetectorTest`, `EvalCountTest`, `NullCountsCommandTest`, `TileClientTest`, `UnknownCommitIT`, `test_regen.py` (R11, R24, R26, R40, R41, R42, R69).
+  Recording of the two-hour slice (20270101T155348Z-838dbe, local): 1,885,696 entries in 27 s, 0.84 s of GC pauses in total, the longest 11.1 ms. The lookup in the delete-key table takes the most CPU time (about a third of the samples): random reads in a table of 140 MB. Most of the remaining allocation is BouncyCastle parsing certificates.
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -77,7 +79,7 @@ Current phase: 16b. The matcher, its configuration, the watchlists and the phish
 - CLI logs (JSON) go to stderr; command output goes to stdout
 - `python3 scripts/pc_diff.py`: regenerates `baselines/phishing-catcher/` (tables and expected scores) from the pinned original; needs git and uv
 - `make bench`: all paths, engines and sizes, about 80 minutes; needs a clean commit, 5 GB free and an idle machine (Windows host included), otherwise it stops; writes `results/raw/jmh/<run_id>.json` and `.env.json`. `make bench-quick`: exact matches only, 10 to 15 minutes. `python3 scripts/bench.py --allow-load` records the load instead of stopping; `--trial` runs everything once briefly and saves nothing
-- `make jol`: memory of the index and of two hash maps with the same keys, 6 minutes, up to 5 GB; `results/raw/jol/<run_id>.csv`
+- `make jol`: memory of the index and of two hash maps with the same keys, 3 minutes, up to 5 GB; `results/raw/jol/<run_id>.csv`
 - `make jfr-local`: replays `fixtures/slice` with Java Flight Recorder and compares the digest with the reference job; about 5 minutes; text summaries in `results/raw/jfr/`, the recording stays in `build/jfr/` (never commit or send it)
 - `B null-counts --from 2027-01-01 --to 2027-01-15` (B = `app/build/install/firstcert/bin/firstcert`): log entries of each day that is over, `results/raw/null/<run_id>.csv`; `--out build/null` for a try
 - `make eval-count`: listed domains since 1 January as totals, adds a row to "Evaluation counts" below; commit first
@@ -167,7 +169,7 @@ Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`)
 - The feed collector's scheduled runs all succeed, but GitHub starts only about 5 a day instead of 96: from 2026-12-25 21:07 to 2026-12-27 23:52 11 scheduled runs, 213 missed slots, gaps of up to 7 hours. Owner decision of 2026-12-28: leave it. PhishStats, phishunt and PhishTank carry their own listing times, so rare polls do not make those less exact; an entry of phishunt or PhishTank that comes and goes between two polls is missed. Only OpenPhish has no times (docs/feeds.md).
 - The evaluation rules are docs/eval_rules.md: OpenPhish times from its public commits (amendment 4), ranking by distinct registrable domain, CERT Polska as its own group.
 - The evaluation migration of phase 22 is V7: V3 holds the scores, V4 the leases, V5 the key of the alerts, V6 the signed checkpoints and the tile roots.
-- The secret `SAFEBROWSING_KEY` works (`key_ok` in every run of the poller, last seen 2026-12-29). Check that the first run after 2027-01-01 says `ok`.
+- The secret `SAFEBROWSING_KEY` works (`key_ok` in every run of the poller, last seen 2026-12-29); the run of 2027-01-01 08:44 UTC says `ok`.
 - Recount of 2026-12-31 (one-off totals, not results; public feeds 4f6f2a4, private 14d707e, OpenPhish 1ef349d): new domains of the main group that meet rules 1 and 2 (first listed that day, not on the Tranco list), by day:
 
   | day | own domains | hosting | main group | CERT Polska alone |
@@ -195,7 +197,7 @@ Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`)
 - No list of added brands is committed. In a container it would have to be copied or mounted, as the Dockerfile copies only the watchlists.
 - `version` prints `dev` when run from classes (`:app:run`); the jar manifest carries 0.1.0.
 - Benchmark run 20261226T171340Z-7aad84 (local, `results/jmh_summary.csv`): for exact matching the Aho-Corasick library is faster than `BrandIndex` at every size (682 against 1,277 ns per name at 200,000 brands). Naive search does 318 names/s at 200,000 brands, more than the predicted 200 at most.
-- Pre-registered but not measured as a result yet: the index with the typo path, the approximate path, and index memory at 200,000 brands. The run above covers exact matching only; the numbers below are local one-offs.
+- All predictions beside their results: `results/predictions.csv` and the bench page. The one-off numbers below are older than the results and not comparable to the last digit.
 - Typo path, local one-off numbers (2026-12-28, not results): exact + typo at 200,000 brands on one thread takes 14.3 +/- 1.0 us per name over the benchmark's 1,000 names, about 70,000 names/s against the predicted 50,000 at least. Without the 268 names that end at the Tranco check it is 21.4 +/- 3.3 us, about 47,000 names/s (JMH, 2 forks of 10 iterations). In the same session the larger table of 2026-12-27 took 15.1 +/- 1.4 us over all names.
 - Index memory at 200,000 brands: 157 MB in arrays, predicted at most 200 (355 MB before the table was shrunk, see DECISIONS.md): delete-key table 140.1, postings 1.1, containment 7.7, Tranco fingerprints 8.0. 8,754,831 delete-keys, 80,130 of them shared, capacity 17,509,662, load 0.500. Live heap after `index build`: 176 MiB. A build takes about 3.0 to 4.2 s (target: at most 5). watchlist-v0 (10,000 brands): 13.7 MB.
 - Approximate path, local one-off numbers (2026-12-28, not results), 200,000 brands, one thread, all 1,714 distinct fixture names: the whole match takes 7.9 us in the median (mean 31, 99th percentile 277); for the 1,251 names not on the Tranco list 20.9 us (mean 43, 99th percentile 287). Without APPROX: 3.4 and 9.6 us. Predicted: at most 40 us in the median. 30 names (1.8%, or 2.4% of the unlisted ones) reach the probe cap; against 10,000 brands the oracle finds 16 more matches in those 30. No name gave a match that the oracle does not have.
@@ -221,6 +223,7 @@ Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`)
 - `alerts.score` and `jobs.scorer_sha` are NULL in jobs from before phase 10; `watchlists.rules` and `jobs.instance_types` are always NULL. `unit_audits.digest` is not used.
 - A unit that a failed tail leaves behind stays 'leased' without an expiry and no command continues it. Short database outages are survived (8 attempts, about 12 s of waiting, and up to 30 s for a connection in each); a longer one ends a worker, tail or replay, and `replay --reuse` or a new worker goes on afterwards.
 - A tile that fails 8 times while the log answers others ends the whole worker, not only its unit; so does an outage of more than 10 minutes. The units are released with their progress, and another worker or a new start goes on.
+- `null-counts` cannot run for January before a day is over; the first try was on 29 to 31 December (`build/null/`, not a result). Run it on 16 January for all 15 days.
 - A network that goes silent without closing the connection: an answer is waited for at most 60 s (`Db.SOCKET_SECONDS`), then the commit is repeated on a new connection; PostgreSQL drops the old session after about 60 s. Statements without a query timeout (digest, audit, planning) have the same 60 s. During that time the thread of the unit waits, and the unit is lost to another worker as before.
 - During a log outage all workers wait on their own and each sends about one request a minute.
 - `tail` does not use `GracefulStop`: SIGTERM ends it with exit code 143.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Memory of the brand index and of two hash maps with the same delete-keys (bench, JolReport), with
-and without compact object headers, as results/raw/jol/<run_id>.csv. Takes about 5 minutes and up to
+and without compact object headers, as results/raw/jol/<run_id>.csv. Takes 3 to 5 minutes and up to
 5 GB. Stdlib only.
 
     python3 scripts/jol_report.py
