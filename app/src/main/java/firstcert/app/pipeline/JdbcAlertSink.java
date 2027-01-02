@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -54,7 +55,7 @@ public final class JdbcAlertSink implements AlertSink {
 
   private final LeaseRepository leases;
   private final Lease unit;
-  private final double scoreFloor;
+  private final Predicate<AlertCandidate> stored;
   private final Runnable committed;
   private final TileSequencer tiles;
 
@@ -66,16 +67,17 @@ public final class JdbcAlertSink implements AlertSink {
 
   /**
    * @param unit its {@code doneUpto} is where the run must start
-   * @param scoreFloor alerts with a lower score are not stored
+   * @param stored whether an alert reaches the floor of its detector
    * @param committed called after every commit
    */
-  public JdbcAlertSink(LeaseRepository leases, Lease unit, double scoreFloor, Runnable committed) {
+  public JdbcAlertSink(
+      LeaseRepository leases, Lease unit, Predicate<AlertCandidate> stored, Runnable committed) {
     if (unit.doneUpto() % TileClient.FULL_WIDTH != 0) {
       throw new IllegalArgumentException("done_upto is inside a tile: " + unit);
     }
     this.leases = leases;
     this.unit = unit;
-    this.scoreFloor = scoreFloor;
+    this.stored = stored;
     this.committed = committed;
     this.tiles =
         new TileSequencer(
@@ -151,7 +153,7 @@ public final class JdbcAlertSink implements AlertSink {
       List<AlertCandidate> alerts,
       List<Rejected> rejected,
       List<byte @Nullable []> tileRoots) {
-    List<AlertCandidate> reached = alerts.stream().filter(a -> a.score() >= scoreFloor).toList();
+    List<AlertCandidate> reached = alerts.stream().filter(stored).toList();
     leases.commit(
         unit,
         oldDoneUpto,
@@ -162,22 +164,24 @@ public final class JdbcAlertSink implements AlertSink {
         tileRoots);
   }
 
-  /** As the key of the table, within one job and detector. */
-  private record Key(ByteBuffer leafHash, int brandId, String registrable) {}
+  /** What one alert is kept of; the certificate for FirstCert, the day for the others. */
+  private record Key(short detector, @Nullable Object of, int brandId, String registrable) {
+    static Key of(AlertCandidate a) {
+      @Nullable Object of = a.isPerCertificate() ? ByteBuffer.wrap(a.leafHash()) : a.ctDay();
+      return new Key(a.detector(), of, a.brandId(), a.registrable());
+    }
+  }
 
   /**
-   * One alert per certificate, brand and registrable domain, which can match in several names and
-   * ways. Keeps the highest score, then EXACT over TYPO over APPROX, then the smallest distance,
-   * the lowest label index, the lowest start and the first name in alphabetical order. Alerts
-   * without a brand count as one brand.
+   * For FirstCert one alert per certificate, brand and registrable domain, which can match in
+   * several names and ways. For the other detectors one per domain and day. Keeps the highest
+   * score, then EXACT over TYPO over APPROX, then the smallest distance, the lowest label index,
+   * the lowest start and the first name in alphabetical order. Alerts without a brand count as one
+   * brand.
    */
   public static Collection<AlertCandidate> onePerDomain(List<AlertCandidate> alerts) {
     Map<Key, AlertCandidate> kept = new LinkedHashMap<>();
-    alerts.stream()
-        .sorted(PREFERENCE)
-        .forEach(a ->
-            kept.putIfAbsent(
-                new Key(ByteBuffer.wrap(a.leafHash()), a.brandId(), a.registrable()), a));
+    alerts.stream().sorted(PREFERENCE).forEach(a -> kept.putIfAbsent(Key.of(a), a));
     return kept.values();
   }
 }

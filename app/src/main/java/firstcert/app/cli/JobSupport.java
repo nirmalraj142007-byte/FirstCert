@@ -9,7 +9,10 @@ import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.Job;
 import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
+import firstcert.app.detect.Detectors;
+import firstcert.app.detect.Detectors.Detector;
 import firstcert.app.fixtures.SavedLog;
+import firstcert.app.pipeline.CertificateMatcher;
 import firstcert.app.pipeline.LogAccess;
 import firstcert.app.pipeline.Metrics;
 import firstcert.app.pipeline.Pipeline;
@@ -51,20 +54,29 @@ final class JobSupport {
   private static final String FIXTURES_DIR = "ct/src/test/resources/tiles";
   static final String DEFAULT_SCORER = "config/scorer-v3.json";
 
+  private static final Path TOP500 = Path.of("baselines/top500/top500-v1.txt");
+  private static final Path DNSTWIST = Path.of("baselines/dnstwist/permutations-v1.txt.gz");
+
   private JobSupport() {}
 
   /**
    * What the job row says about the watchlist, the scorer and this process.
    *
    * @param indexFile null if the index is built in memory
+   * @param detectors as {@link Detectors#of} reads them
    */
   static Provenance provenance(
-      Watchlist watchlist, @Nullable String indexFile, NameScorer scorer, Config config) {
+      Watchlist watchlist,
+      @Nullable String indexFile,
+      NameScorer scorer,
+      String detectors,
+      Config config) {
     return new Provenance(
         watchlist,
         indexFile == null ? null : sha256(Path.of(indexFile)),
         HexFormat.of().parseHex(scorer.sha256()),
-        RunInfo.create(config));
+        RunInfo.create(config),
+        detectors);
   }
 
   /** The brands of --delta-brands, which come after those of --watchlist. */
@@ -78,6 +90,23 @@ final class JobSupport {
   /** The scorer of --scorer. */
   static NameScorer scorer(Args a, Watchlist watchlist) {
     return NameScorer.load(Path.of(a.get("scorer", DEFAULT_SCORER)), watchlist);
+  }
+
+  /** What {@code --detectors} asks for: all, or names as {@link Detectors#of} reads them. */
+  static String detectors(Args a) {
+    String asked = a.get("detectors", "firstcert");
+    String names = asked.equals("all") ? Detectors.ALL : asked;
+    try {
+      Detectors.check(names);
+    } catch (IllegalArgumentException e) {
+      throw new Args.UsageException("--detectors must be all, or " + e.getMessage());
+    }
+    return names;
+  }
+
+  /** The detectors with these names, with the lists in this repository. */
+  static List<Detector> detectors(String names, CertificateMatcher matcher) {
+    return Detectors.of(names, matcher, TOP500, DNSTWIST);
   }
 
   /**

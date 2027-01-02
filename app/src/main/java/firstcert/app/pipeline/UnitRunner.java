@@ -51,7 +51,7 @@ public final class UnitRunner {
     MDC.put("job", Long.toString(unit.jobId()));
     MDC.put("unit", Long.toString(unit.unitId()));
     MDC.put("epoch", Long.toString(unit.epoch()));
-    JdbcAlertSink sink = new JdbcAlertSink(leases, unit, pipeline.scoreFloor(), committed);
+    JdbcAlertSink sink = new JdbcAlertSink(leases, unit, pipeline::isStored, committed);
     RunStats stats =
         pipeline.run(
             src,

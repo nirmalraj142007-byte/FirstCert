@@ -18,9 +18,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -54,9 +51,6 @@ public final class LeaseRepository {
   static final int COMMIT_TIMEOUT_SECONDS = 30;
 
   private static final int MAX_DETAIL = 200;
-
-  /** 9999-12-31T23:59:59.999Z. */
-  private static final long MAX_MILLIS = 253_402_300_799_999L;
 
   private final Db db;
   private final Duration lease;
@@ -269,8 +263,8 @@ public final class LeaseRepository {
    * it counts as success.
    *
    * @param processed how many entries were matched; those in {@code rejected} are not among them
-   * @param alerts at most one for each certificate, brand and registrable domain; any that the job
-   *     has already are left out
+   * @param alerts as {@code JdbcAlertSink.onePerDomain} gives them; any that the job has already
+   *     are left out
    * @param tileRoots the Merkle root of each tile in between, null for one that has none; or an
    *     empty list, and then an audit can never prove these tiles
    * @throws IllegalArgumentException if the progress would not move forward or leave the unit, or
@@ -400,7 +394,13 @@ public final class LeaseRepository {
     }
   }
 
-  private static void insertAlerts(Connection c, Lease l, List<AlertCandidate> alerts)
+  /**
+   * Makes room for better alerts of detectors that keep one for each domain and day of the unit.
+   * Only whoever holds the unit gets here, and the alerts come in index order, so at the end the
+   * unit has the best score of each domain and the first entry with it, however many workers had
+   * the unit and however large their commits were.
+   */
+  private static void deleteWorse(Connection c, Lease l, List<AlertCandidate> alerts)
       throws SQLException {
     if (alerts.isEmpty()) {
       return;
@@ -408,43 +408,77 @@ public final class LeaseRepository {
     try (PreparedStatement s =
         c.prepareStatement(
             """
-            INSERT INTO alerts (job_id, leaf_hash, log_id, entry_idx, ct_time, ct_day, name,
-                                skeleton, registrable, brand_id, match_type, span_start, span_end,
-                                score, epoch, committed_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT DO NOTHING
+            DELETE FROM alerts
+            WHERE registrable = ? AND job_id = ? AND detector = ? AND log_id = ?
+              AND entry_idx >= ? AND entry_idx < ? AND ct_day IS NOT DISTINCT FROM ?::date
+              AND score < ?
             """)) {
       s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
       for (AlertCandidate a : alerts) {
-        OffsetDateTime time = ctTime(a.ctTimeMillis());
-        s.setLong(1, l.jobId());
-        s.setBytes(2, a.leafHash());
-        s.setShort(3, l.logId());
-        s.setLong(4, a.entryIndex());
-        s.setObject(5, time);
-        s.setObject(6, time == null ? null : time.toLocalDate());
-        s.setString(7, a.name());
-        s.setString(8, a.skeleton().equals(a.name()) ? null : a.skeleton());
-        s.setString(9, a.registrable());
-        s.setInt(10, a.brandId());
-        Match match = a.match();
-        s.setObject(11, match == null ? null : MatchCodes.code(match.type()), Types.SMALLINT);
-        s.setObject(12, match == null ? null : (short) a.spanStart(), Types.SMALLINT);
-        s.setObject(13, match == null ? null : (short) a.spanEnd(), Types.SMALLINT);
-        s.setFloat(14, (float) a.score());
-        s.setLong(15, l.epoch());
-        s.setString(16, l.owner());
+        s.setString(1, a.registrable());
+        s.setLong(2, l.jobId());
+        s.setShort(3, a.detector());
+        s.setShort(4, l.logId());
+        s.setLong(5, l.startIdx());
+        s.setLong(6, l.endIdx());
+        s.setObject(7, a.ctDay());
+        s.setFloat(8, (float) a.score());
         s.addBatch();
       }
       s.executeBatch();
     }
   }
 
-  /** The log chooses the time freely, and PostgreSQL cannot store every 64-bit value. */
-  private static @Nullable OffsetDateTime ctTime(long millis) {
-    return millis < 0 || millis > MAX_MILLIS
-        ? null
-        : Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC);
+  private static void insertAlerts(Connection c, Lease l, List<AlertCandidate> alerts)
+      throws SQLException {
+    if (alerts.isEmpty()) {
+      return;
+    }
+    deleteWorse(c, l, alerts.stream().filter(a -> !a.isPerCertificate()).toList());
+    try (PreparedStatement s =
+        c.prepareStatement(
+            """
+            INSERT INTO alerts (job_id, leaf_hash, log_id, entry_idx, ct_time, ct_day, name,
+                                skeleton, registrable, brand_id, match_type, span_start, span_end,
+                                score, epoch, committed_by, detector)
+            SELECT ?, ?, ?, ?, ?::timestamptz, n.ct_day, ?, ?, n.registrable, ?, ?, ?, ?, ?, ?, ?, n.detector
+            FROM (VALUES (?::date, ?, ?::smallint)) AS n (ct_day, registrable, detector)
+            WHERE ? OR NOT EXISTS (
+              SELECT 1 FROM alerts a
+              WHERE a.registrable = n.registrable AND a.job_id = ? AND a.detector = n.detector
+                AND a.log_id = ? AND a.entry_idx >= ? AND a.entry_idx < ?
+                AND a.ct_day IS NOT DISTINCT FROM n.ct_day)
+            ON CONFLICT DO NOTHING
+            """)) {
+      s.setQueryTimeout(COMMIT_TIMEOUT_SECONDS);
+      for (AlertCandidate a : alerts) {
+        s.setLong(1, l.jobId());
+        s.setBytes(2, a.leafHash());
+        s.setShort(3, l.logId());
+        s.setLong(4, a.entryIndex());
+        s.setObject(5, a.ctTime());
+        s.setString(6, a.name());
+        s.setString(7, a.skeleton().equals(a.name()) ? null : a.skeleton());
+        s.setInt(8, a.brandId());
+        Match match = a.match();
+        s.setObject(9, match == null ? null : MatchCodes.code(match.type()), Types.SMALLINT);
+        s.setObject(10, match == null ? null : (short) a.spanStart(), Types.SMALLINT);
+        s.setObject(11, match == null ? null : (short) a.spanEnd(), Types.SMALLINT);
+        s.setFloat(12, (float) a.score());
+        s.setLong(13, l.epoch());
+        s.setString(14, l.owner());
+        s.setObject(15, a.ctDay());
+        s.setString(16, a.registrable());
+        s.setShort(17, a.detector());
+        s.setBoolean(18, a.isPerCertificate());
+        s.setLong(19, l.jobId());
+        s.setShort(20, l.logId());
+        s.setLong(21, l.startIdx());
+        s.setLong(22, l.endIdx());
+        s.addBatch();
+      }
+      s.executeBatch();
+    }
   }
 
   /** One row for every entry index. */

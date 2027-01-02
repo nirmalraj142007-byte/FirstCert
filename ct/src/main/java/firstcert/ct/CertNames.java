@@ -5,9 +5,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.ASN1String;
 import org.bouncycastle.asn1.x500.RDN;
+import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x509.Certificate;
 import org.bouncycastle.asn1.x509.Extension;
@@ -22,8 +24,14 @@ import org.bouncycastle.asn1.x509.TBSCertificate;
  * @param dnsNames the dNSName entries of the subjectAltName extension, as written
  * @param commonName the subject CN, present only when the certificate has no subjectAltName
  * @param precert whether the entry is a precertificate
+ * @param issuerOrganization the O of the issuer; for a precertificate that of the CA that issues
+ *     the final certificate
  */
-public record CertNames(List<String> dnsNames, Optional<String> commonName, boolean precert) {
+public record CertNames(
+    List<String> dnsNames,
+    Optional<String> commonName,
+    boolean precert,
+    Optional<String> issuerOrganization) {
   /** Cap on dNSName entries in one certificate. */
   public static final int MAX_NAMES = 1000;
 
@@ -45,11 +53,12 @@ public record CertNames(List<String> dnsNames, Optional<String> commonName, bool
           precert
               ? TBSCertificate.getInstance(der)
               : Certificate.getInstance(der).getTBSCertificate();
+      Optional<String> issuer = last(tbs.getIssuer(), BCStyle.O);
       Extensions extensions = tbs.getExtensions();
       Extension san =
           extensions == null ? null : extensions.getExtension(Extension.subjectAlternativeName);
       if (san == null) {
-        return new CertNames(List.of(), commonName(tbs), precert);
+        return new CertNames(List.of(), last(tbs.getSubject(), BCStyle.CN), precert, issuer);
       }
       List<String> names = new ArrayList<>();
       for (GeneralName name : GeneralNames.getInstance(san.getParsedValue()).getNames()) {
@@ -62,7 +71,7 @@ public record CertNames(List<String> dnsNames, Optional<String> commonName, bool
         }
         names.add(((ASN1String) name.getName()).getString());
       }
-      return new CertNames(names, Optional.empty(), precert);
+      return new CertNames(names, Optional.empty(), precert, issuer);
     } catch (MalformedEntryException ex) {
       throw ex;
     } catch (IOException | RuntimeException | StackOverflowError ex) {
@@ -72,9 +81,9 @@ public record CertNames(List<String> dnsNames, Optional<String> commonName, bool
     }
   }
 
-  /** The last (most specific) CN of the subject, if it is a string. */
-  private static Optional<String> commonName(TBSCertificate tbs) {
-    RDN[] rdns = tbs.getSubject().getRDNs(BCStyle.CN);
+  /** The last (most specific) value of an attribute, if it is a string. */
+  private static Optional<String> last(X500Name name, ASN1ObjectIdentifier attribute) {
+    RDN[] rdns = name.getRDNs(attribute);
     if (rdns.length == 0) {
       return Optional.empty();
     }

@@ -18,7 +18,9 @@ RUN --mount=type=cache,id=firstcert-gradle,target=/root/.gradle,sharing=locked \
 
 # (c) Runtime, for the target platform. Its RUN commands are emulated on another one.
 FROM eclipse-temurin:25-jre
-LABEL org.opencontainers.image.source=https://github.com/nirmalraj142007-byte/FirstCert
+# The app calls the port of phishing_catcher, so the whole image is under its licence; docs/licences.md.
+LABEL org.opencontainers.image.source=https://github.com/nirmalraj142007-byte/FirstCert \
+      org.opencontainers.image.licenses=GPL-3.0-only
 # curl is for the health check. The package lists stay in a temporary mount, out of the image.
 # The index directory is the one place the user writes to.
 RUN --mount=type=tmpfs,target=/var/lib/apt/lists \
@@ -39,6 +41,12 @@ COPY data/watchlist/ data/watchlist/
 COPY config/ config/
 COPY data/tranco/ data/tranco/
 COPY ct/src/test/resources/tiles/ ct/src/test/resources/tiles/
+# The lists of the detectors that FirstCert is compared with.
+COPY baselines/top500/top500-v1.txt baselines/top500/
+COPY baselines/dnstwist/ baselines/dnstwist/
+COPY LICENSE licences/Apache-2.0.txt
+COPY baselines/phishing-catcher/LICENSE licences/GPL-3.0.txt
+COPY docs/licences.md licences/README.md
 # What /api/results and /charts serve; .dockerignore keeps the raw results out.
 COPY results/ results/
 ARG GIT_SHA=""

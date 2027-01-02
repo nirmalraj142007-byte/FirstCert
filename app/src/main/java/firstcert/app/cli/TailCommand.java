@@ -80,7 +80,8 @@ final class TailCommand {
                   CtSupport.tiles(access, client),
                   access.files()::checkpoint,
                   log,
-                  JobSupport.provenance(index.watchlist(), a.get("index"), scorer, config))
+                  JobSupport.provenance(
+                      index.watchlist(), a.get("index"), scorer, "firstcert", config))
               .run(Duration.ofMinutes(minutes));
       out.println("job\t" + s.jobId());
       out.println("units\t" + s.units());

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import firstcert.app.detect.Detectors;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.app.pipeline.PipelineFixtures.CollectingSink;
 import firstcert.core.match.Match;
@@ -144,7 +145,11 @@ class PipelineTest {
     assertEquals(256, stats.entries() + stats.rejected());
     EntryProcessor processor =
         new EntryProcessor(
-            new CertificateMatcher(PipelineFixtures.INDEX, PipelineFixtures.SCORER), 1, 1);
+            List.of(
+                new Detectors.FirstCert(
+                    new CertificateMatcher(PipelineFixtures.INDEX, PipelineFixtures.SCORER))),
+            1,
+            1);
     FetchedTile cut =
         new FetchedTile(
             "x", 0, new FileTileSource(dir).fetch(PipelineFixtures.LOG, 0, TileClient.FULL_WIDTH));

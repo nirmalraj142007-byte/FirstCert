@@ -34,10 +34,21 @@ public final class JobStore {
    *
    * @param indexSha SHA-256 of the index file, or null if the index was built in memory
    * @param scorerSha SHA-256 of the scorer's configuration and keywords
+   * @param detectors as {@code Detectors.of} reads them
    */
   @SuppressWarnings("ArrayRecordComponent") // never compared
   public record Provenance(
-      Watchlist watchlist, byte @Nullable [] indexSha, byte[] scorerSha, RunInfo run) {}
+      Watchlist watchlist,
+      byte @Nullable [] indexSha,
+      byte[] scorerSha,
+      RunInfo run,
+      String detectors) {
+    /** FirstCert alone. */
+    public Provenance(
+        Watchlist watchlist, byte @Nullable [] indexSha, byte[] scorerSha, RunInfo run) {
+      this(watchlist, indexSha, scorerSha, run, "firstcert");
+    }
+  }
 
   /**
    * The entries {@code startIdx} (inclusive) to {@code endIdx} (exclusive) of a log: at least one
@@ -62,11 +73,16 @@ public final class JobStore {
    * A job as it is stored.
    *
    * @param scorerSha null in jobs from before alerts were scored
+   * @param detectors as {@code Detectors.of} reads them
    * @param logs names of the logs that its units read, by their database id
    */
   @SuppressWarnings("ArrayRecordComponent") // never compared
   public record Job(
-      Kind kind, byte[] watchlistSha, byte @Nullable [] scorerSha, Map<Short, String> logs) {}
+      Kind kind,
+      byte[] watchlistSha,
+      byte @Nullable [] scorerSha,
+      String detectors,
+      Map<Short, String> logs) {}
 
   private final Db db;
 
@@ -169,8 +185,9 @@ public final class JobStore {
     try (PreparedStatement s =
         c.prepareStatement(
             """
-            INSERT INTO jobs (kind, watchlist_sha, index_sha, scorer_sha, git_sha, env)
-            VALUES (?, ?, ?, ?, ?, ?) RETURNING job_id
+            INSERT INTO jobs (kind, watchlist_sha, index_sha, scorer_sha, git_sha, env,
+                              detectors)
+            VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING job_id
             """)) {
       s.setString(1, kind.name().toLowerCase(Locale.ROOT));
       s.setBytes(2, watchlistSha);
@@ -178,6 +195,7 @@ public final class JobStore {
       s.setBytes(4, p.scorerSha());
       s.setString(5, p.run().gitSha());
       s.setString(6, p.run().env());
+      s.setString(7, p.detectors());
       try (ResultSet r = s.executeQuery()) {
         r.next();
         return r.getLong(1);
@@ -218,9 +236,9 @@ public final class JobStore {
   }
 
   /**
-   * The replay job whose units together cover exactly these ranges, with this watchlist and scorer
-   * configuration: a finished one if there is any, else the newest. The index file and the version
-   * of FirstCert are not compared.
+   * The replay job whose units together cover exactly these ranges, with this watchlist, scorer
+   * configuration and detectors: a finished one if there is any, else the newest. The index file
+   * and the version of FirstCert are not compared.
    */
   public Optional<ReplayJob> findReplay(Provenance p, List<LogRange> ranges) {
     byte[] watchlistSha = p.watchlist().sha256();
@@ -236,6 +254,7 @@ public final class JobStore {
                        max(u.end_idx) AS end_idx, sum(u.end_idx - u.start_idx) AS entries
                 FROM jobs j JOIN work_units u ON u.job_id = j.job_id
                 WHERE j.kind = 'replay' AND j.watchlist_sha = ? AND j.scorer_sha = ?
+                  AND j.detectors = ?
                 GROUP BY j.job_id, u.log_id
               )
               SELECT c.job_id, c.finished_at IS NOT NULL
@@ -251,6 +270,7 @@ public final class JobStore {
         s.setArray(3, c.createArrayOf("int8", ranges.stream().map(LogRange::endIdx).toArray()));
         s.setBytes(4, watchlistSha);
         s.setBytes(5, p.scorerSha());
+        s.setString(6, p.detectors());
         try (ResultSet r = s.executeQuery()) {
           return r.next()
               ? Optional.of(new ReplayJob(r.getLong(1), r.getBoolean(2)))
@@ -278,7 +298,8 @@ public final class JobStore {
         }
       }
       try (PreparedStatement s =
-          c.prepareStatement("SELECT kind, watchlist_sha, scorer_sha FROM jobs WHERE job_id = ?")) {
+          c.prepareStatement(
+              "SELECT kind, watchlist_sha, scorer_sha, detectors FROM jobs WHERE job_id = ?")) {
         s.setLong(1, jobId);
         try (ResultSet r = s.executeQuery()) {
           return r.next()
@@ -287,6 +308,7 @@ public final class JobStore {
                       Kind.valueOf(r.getString(1).toUpperCase(Locale.ROOT)),
                       r.getBytes(2),
                       r.getBytes(3),
+                      r.getString(4),
                       logs))
               : Optional.empty();
         }

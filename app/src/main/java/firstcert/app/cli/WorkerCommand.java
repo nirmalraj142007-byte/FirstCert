@@ -18,7 +18,7 @@ import java.util.Set;
 
 /**
  * {@code worker}: works on a job of {@code job create} until it is finished. Any number of these
- * can share a job. SIGTERM ends it in order.
+ * can share a job, which also says what detectors to run. SIGTERM ends it in order.
  */
 final class WorkerCommand {
   private WorkerCommand() {}
@@ -38,7 +38,12 @@ final class WorkerCommand {
                 .job(jobId)
                 .orElseThrow(() -> new IllegalArgumentException("there is no job " + jobId));
         CertificateMatcher matcher = matcher(a, jobId, job);
-        Pipeline pipeline = new Pipeline(matcher, config.maxFetchPerLog(), threads, config.scope());
+        Pipeline pipeline =
+            new Pipeline(
+                JobSupport.detectors(job.detectors(), matcher),
+                config.maxFetchPerLog(),
+                threads,
+                config.scope());
         JobSupport.work(pipeline, db, config, jobId, source, JobSupport.logs(a, job), stop);
       }
     });

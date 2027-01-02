@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import firstcert.app.coord.JobPlanner;
 import firstcert.app.coord.Lease;
 import firstcert.app.db.JobResults;
@@ -171,5 +172,42 @@ class DigestCliIT {
     assertTrue(!wrong.ok());
 
     assertTrue(results.audit(finished(false)).ok());
+  }
+
+  /** A reference from before jobs had detectors is one of FirstCert alone. */
+  @Test
+  void aReferenceIsOnlyForJobsWithTheSameDetectors(@TempDir Path dir) throws Exception {
+    AlertCandidate one = alert("one.com", "one.com", 1, 5);
+    long reference = finished(false, one);
+    digest(reference, "--save", "--out", dir.toString());
+    Path file = dir.resolve(RUN.runId() + ".json");
+    String saved = Files.readString(file);
+    assertTrue(saved.contains("\"detectors\" : \"firstcert\""), saved);
+    Files.writeString(file, saved.replace("\"detectors\" : \"firstcert\",", ""));
+    long job = finished(false, one);
+    assertEquals(
+        "digest_match\ttrue", line(digest(job, "--reference", file.toString()), "digest_match"));
+    TestDb.execute("UPDATE jobs SET detectors = 'firstcert,pc:100' WHERE job_id = " + job);
+    assertThrows(IllegalArgumentException.class, () -> digest(job, "--reference", file.toString()));
+  }
+
+  @Test
+  void theFloorCheckNeedsTwoThousandDomainsADay() {
+    long job = job();
+    String all = "firstcert,pc:100,dnstwist";
+    TestDb.execute("UPDATE jobs SET detectors = '" + all + "' WHERE job_id = " + job);
+    String rows =
+        "INSERT INTO alerts (job_id, detector, leaf_hash, brand_id, registrable, ct_day)"
+            + " SELECT %d, 1, 'x', -1, 'd' || n || '.com', '%s' FROM generate_series(1, %d) n";
+    TestDb.execute(rows.formatted(job, "2026-12-30", 2_000));
+    assertTrue(FloorCheck.check(results, job).path("passed").asBoolean());
+    TestDb.execute(rows.formatted(job, "2026-12-31", 1_999).replace("'x'", "'y'"));
+    JsonNode check = FloorCheck.check(results, job);
+    assertTrue(!check.path("passed").asBoolean());
+    assertEquals(6, check.path("days").size());
+    assertEquals("enough", check.path("days").get(1).path("result").asText());
+    assertEquals(FloorCheck.TOO_HIGH, check.path("days").get(4).path("result").asText());
+    assertEquals(1_999, check.path("days").get(4).path("domains").asLong());
+    assertTrue(!check.path("days").get(3).path("result").asText().equals(FloorCheck.TOO_HIGH));
   }
 }

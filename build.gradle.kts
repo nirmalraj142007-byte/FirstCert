@@ -101,6 +101,8 @@ project(":app") {
     dependencies {
         add("implementation", project(":core"))
         add("implementation", project(":ct"))
+        // GPL-3.0-only, so the application and its image are as a whole (docs/licences.md).
+        add("implementation", project(":phishing-catcher"))
         add("implementation", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("slf4j-api").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logback-classic").get())
         add("runtimeOnly", rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs").findLibrary("logstash-encoder").get())
@@ -162,7 +164,7 @@ project(":ct") {
 
 // GPL-3.0-only (docs/licences.md). It uses none of the other modules.
 project(":phishing-catcher") {
-    // A program of its own: scripts/compare_detectors.py runs it, no module depends on it.
+    // app uses it; scripts/compare_detectors.py runs it as a program of its own.
     apply(plugin = "application")
     extensions.configure<JavaApplication> {
         applicationName = "phishing-catcher"

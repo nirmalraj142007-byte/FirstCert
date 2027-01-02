@@ -8,6 +8,7 @@ import firstcert.app.db.JobStore;
 import firstcert.app.db.JobStore.LogRange;
 import firstcert.app.db.JobStore.Provenance;
 import firstcert.app.db.JobStore.ReplayJob;
+import firstcert.app.pipeline.CertificateMatcher;
 import firstcert.app.pipeline.Pipeline;
 import firstcert.app.pipeline.RunStats;
 import firstcert.app.pipeline.StdoutSink;
@@ -49,6 +50,9 @@ final class ReplayCommand {
     }
     if (a.flag("reuse") && !sink.equals("jdbc")) {
       throw new Args.UsageException("--reuse needs --sink jdbc");
+    }
+    if (a.get("detectors") != null && !sink.equals("jdbc")) {
+      throw new Args.UsageException("--detectors needs --sink jdbc");
     }
     String logName = fixtures ? a.get("log", FIXTURES_LOG) : a.required("log");
     long from = fixtures ? a.index("from-tile", FIXTURES_FROM) : a.index("from-tile");
@@ -98,10 +102,15 @@ final class ReplayCommand {
     Config config = Config.fromEnv(System.getenv());
     BrandIndex index = MatchCommand.index(a);
     NameScorer scorer = JobSupport.scorer(a, index.watchlist());
+    String detectors = JobSupport.detectors(a);
     Pipeline pipeline =
-        new Pipeline(index, scorer, config.maxFetchPerLog(), threads, config.scope());
+        new Pipeline(
+            JobSupport.detectors(detectors, new CertificateMatcher(index, scorer)),
+            config.maxFetchPerLog(),
+            threads,
+            config.scope());
     Provenance provenance =
-        JobSupport.provenance(index.watchlist(), a.get("index"), scorer, config);
+        JobSupport.provenance(index.watchlist(), a.get("index"), scorer, detectors, config);
     try (Db db = Db.open(config, true)) {
       JobStore store = new JobStore(db);
       short logId = store.logId(log);

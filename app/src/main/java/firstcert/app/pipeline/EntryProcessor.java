@@ -1,7 +1,10 @@
 package firstcert.app.pipeline;
 
 import com.google.errorprone.annotations.concurrent.GuardedBy;
+import firstcert.app.detect.Detectors.Detector;
+import firstcert.app.detect.Detectors.EntryContext;
 import firstcert.app.pipeline.PipelineException.Reason;
+import firstcert.core.normalize.Normalizer;
 import firstcert.ct.CertNames;
 import firstcert.ct.LeafDecoder;
 import firstcert.ct.LogEntry;
@@ -13,6 +16,7 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -39,7 +43,11 @@ import org.slf4j.MDC;
 final class EntryProcessor {
   private static final Logger LOG = LoggerFactory.getLogger(EntryProcessor.class);
 
-  private final CertificateMatcher matcher;
+  /** As in the issuer of its certificates; what phishing_catcher compares with. */
+  private static final Optional<String> LETS_ENCRYPT = Optional.of("Let's Encrypt");
+
+  private final List<Detector> detectors;
+  private final Normalizer normalizer = new Normalizer();
   private final int roomTiles;
   private final Semaphore room;
   private final LongAccumulator maxWaiting = new LongAccumulator(Math::max, 0);
@@ -49,8 +57,8 @@ final class EntryProcessor {
    * @param threadCount matching threads; they end when there is nothing to do for a second
    * @param roomTiles tiles that may wait for a thread
    */
-  EntryProcessor(CertificateMatcher matcher, int threadCount, int roomTiles) {
-    this.matcher = matcher;
+  EntryProcessor(List<Detector> detectors, int threadCount, int roomTiles) {
+    this.detectors = List.copyOf(detectors);
     this.roomTiles = roomTiles;
     this.room = new Semaphore(roomTiles, true);
     // Daemons: a thread stuck in a sink must not keep the process alive after the run failed.
@@ -254,10 +262,19 @@ final class EntryProcessor {
       entries++;
       List<String> raw = new ArrayList<>(names.dnsNames());
       names.commonName().ifPresent(raw::add);
-      rejectedNames +=
-          matcher
-              .match(t.log(), e.index(), e.leafHash(), e.timestampMillis(), raw, alerts)
-              .rejected();
+      CertificateMatcher.Different different = CertificateMatcher.different(normalizer, raw);
+      rejectedNames += different.rejected();
+      EntryContext context =
+          new EntryContext(
+              t.log(),
+              e.index(),
+              e.leafHash(),
+              e.timestampMillis(),
+              different.names(),
+              names.issuerOrganization().equals(LETS_ENCRYPT));
+      for (Detector d : detectors) {
+        alerts.addAll(d.evaluate(context));
+      }
     }
     return new TileResult(
         t.log(), t.tileIndex(), entries, alerts, rejected, rejectedNames, leaves.root());

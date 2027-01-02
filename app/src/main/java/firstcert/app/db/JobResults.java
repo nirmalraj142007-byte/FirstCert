@@ -6,10 +6,12 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /** What a replay job has stored, and whether two jobs have stored the same. Thread-safe. */
 public final class JobResults {
@@ -34,7 +36,8 @@ public final class JobResults {
    *
    * @param ranges ordered by log
    */
-  public record Scope(List<Range> ranges, String watchlistSha256, String scorerSha256) {}
+  public record Scope(
+      List<Range> ranges, String watchlistSha256, String scorerSha256, String detectors) {}
 
   /** The scope of a job; empty if there is no such job or it was never scored. */
   public Optional<Scope> scope(long job) {
@@ -57,13 +60,14 @@ public final class JobResults {
       try (PreparedStatement s =
           c.prepareStatement(
               """
-              SELECT encode(watchlist_sha, 'hex'), encode(scorer_sha, 'hex')
+              SELECT encode(watchlist_sha, 'hex'), encode(scorer_sha, 'hex'), detectors
               FROM jobs WHERE job_id = ? AND scorer_sha IS NOT NULL
               """)) {
         s.setLong(1, job);
         try (ResultSet r = s.executeQuery()) {
           return r.next() && !ranges.isEmpty()
-              ? Optional.of(new Scope(List.copyOf(ranges), r.getString(1), r.getString(2)))
+              ? Optional.of(
+                  new Scope(List.copyOf(ranges), r.getString(1), r.getString(2), r.getString(3)))
               : Optional.empty();
         }
       }
@@ -197,6 +201,34 @@ public final class JobResults {
           r.next();
           return new Difference(r.getLong(1), r.getLong(2), r.getLong(3));
         }
+      }
+    });
+  }
+
+  /**
+   * How many different registrable domains a detector has stored for a day.
+   *
+   * @param day UTC; null for certificates whose log gave an impossible time
+   */
+  public record DayDomains(@Nullable LocalDate day, short detector, long domains) {}
+
+  /** For every day and detector of a job that has any alert. */
+  public List<DayDomains> domains(long job) {
+    return db.transaction(c -> {
+      try (PreparedStatement s =
+          c.prepareStatement(
+              """
+              SELECT ct_day, detector, count(DISTINCT registrable) FROM alerts
+              WHERE job_id = ? GROUP BY 1, 2 ORDER BY 1, 2
+              """)) {
+        s.setLong(1, job);
+        List<DayDomains> days = new ArrayList<>();
+        try (ResultSet r = s.executeQuery()) {
+          while (r.next()) {
+            days.add(new DayDomains(r.getObject(1, LocalDate.class), r.getShort(2), r.getLong(3)));
+          }
+        }
+        return days;
       }
     });
   }

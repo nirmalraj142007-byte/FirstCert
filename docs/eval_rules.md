@@ -1,7 +1,8 @@
 # Evaluation rules
 
 Written before the window opens and before any detector has seen a day of it. After the freeze (tag
-`frozen-v1`) neither these rules nor the sources change. Times are UTC. `docs/feeds.md` describes the
+`frozen-v1`) neither these rules nor the sources change. One exception, amendment 6 of 2 January 2027,
+changes what two other tools store, not how anything is ranked. Times are UTC. `docs/feeds.md` describes the
 sources.
 
 ## Window
@@ -111,12 +112,23 @@ Lead = earliest listing time - earliest SCT time of the domain's certificates.
 ## Detectors
 
 - FirstCert, frozen at `frozen-v1`.
-- Baselines keep their own scores. phishing_catcher stores scores of 65 and more, and gets its extra 10
-  points for certificates issued by Let's Encrypt, which the original adds outside its scoring function.
+- Baselines keep their own scores. phishing_catcher gets its extra 10 points for certificates issued by
+  Let's Encrypt, which the original adds outside its scoring function.
+- What the baselines store (amendment 6): phishing_catcher scores of 100 and more, phishing_catcher with the
+  top-500 list 120 and more, dnstwist everything it finds; one row, the best, for each registrable domain and
+  day in a work unit. Before, both phishing_catcher versions were to store 65 and more for every certificate,
+  which is about 9.8 million rows a day.
+- **Safety rule** (amendment 6): for each replay day and each detector, at least 2,000 different domains must be
+  above its floor (`job floors`). If not, that day is replayed for it with a lower floor. dnstwist has no floor,
+  and that of FirstCert is frozen: for FirstCert the rule for quiet days above applies.
+- Evaluation domains are always scored directly from their certificates, never from stored rows. So a score
+  below a floor is still known.
 - phishing_catcher with the top-500 list, and dnstwist, as in preregistration.md. The top-500
   phished-brand list is the 500 most frequent targeted brands in phishunt's `company` and in PhishStats
   titles, first seen from 14 to 31 December 2026, mapped to watchlist labels. The poller keeps the
   titles in the private store; later ones are stored too but not used for the list.
+  Every brand of the list counts at least 70 points and its typos 70 (amendment 6), also the 16 that
+  phishing_catcher itself knows with fewer.
 - Null baseline: every new certificate, ranked in a random order with seed 20261219.
 
 ## Quality check
@@ -131,3 +143,11 @@ For the replayed days (1, 2 and 3 January), so that recall is not the only numbe
   (seed 20270103), each with its domain. The names of all detectors are shuffled together, a name drawn twice is shown once, and the
   owner labels each as phishing, harmless or unclear without seeing the detector or its score. The counts
   are published for each detector.
+
+## Amendment 6 (2 January 2027)
+
+**The window had already begun when this was written.** No January result had been looked at: no detector had
+processed a log entry of 1 January or later, and no recall had been computed. The floors were chosen from
+counts on log entries of 10, 26 and 31 December. The amendment changes what is stored, not the ranking: a domain
+below the floor could not be among the first 2,000 of a day on which 2,000 others are above it, and that is
+checked for every day. The points of the top-500 version do change its scores, in its favour.

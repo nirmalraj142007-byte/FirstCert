@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One worker over the slice; the digest of its alerts is the reference for chaos/kill_local.sh.
-#   chaos/reference_local.sh [--trial <tiles>]
+#   chaos/reference_local.sh [--trial <tiles>] [--detectors all]
 # Writes results/raw/reference/<run_id>.json (a trial: build/chaos/reference/).
 set -euo pipefail
 cd "$(dirname "$0")/.."

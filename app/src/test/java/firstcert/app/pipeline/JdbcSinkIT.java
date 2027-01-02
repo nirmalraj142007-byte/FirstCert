@@ -120,6 +120,14 @@ class JdbcSinkIT {
     Watchlist fewer = new Watchlist(w.brands().subList(0, 9), "TEST", w.trancoFileSha256());
     Provenance otherWatchlist = new Provenance(fewer, null, same.scorerSha(), same.run());
     assertEquals(Optional.empty(), find(otherWatchlist, first, second));
+    Provenance allDetectors =
+        new Provenance(same.watchlist(), null, same.scorerSha(), same.run(), "firstcert,pc:100");
+    assertEquals(Optional.empty(), find(allDetectors, first, second));
+    long all = JobPlanner.createReplayJob(TestDb.DB, allDetectors, List.of(first, second));
+    assertEquals(Optional.of(new ReplayJob(all, false)), find(allDetectors, first, second));
+    assertEquals("firstcert,pc:100", TestDb.STORE.job(all).orElseThrow().detectors());
+    assertEquals("firstcert", TestDb.STORE.job(both).orElseThrow().detectors());
+    assertEquals(Optional.of(new ReplayJob(both, true)), find(same, first, second));
     // Jobs from before alerts were scored: this one and the unfinished one.
     TestDb.execute("UPDATE jobs SET scorer_sha = NULL WHERE job_id >= " + both);
     assertEquals(Optional.empty(), find(same, first, second));
@@ -579,7 +587,7 @@ class JdbcSinkIT {
   }
 
   private static JdbcAlertSink sink(Lease unit) {
-    return new JdbcAlertSink(TestDb.LEASES, unit, FLOOR, () -> {});
+    return new JdbcAlertSink(TestDb.LEASES, unit, a -> a.score() >= FLOOR, () -> {});
   }
 
   /** The alerts of a job without the columns that differ between jobs. */

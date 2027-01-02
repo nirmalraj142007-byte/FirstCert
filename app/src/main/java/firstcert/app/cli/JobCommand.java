@@ -26,6 +26,10 @@ import org.slf4j.LoggerFactory;
  * {@code job create}: stores a replay job for {@code worker} and prints its id. It covers one or
  * more logs, either from one tile to another, with one number for each log, or for one time range.
  * {@code --kind retrohunt --delta-brands <file>} looks only for brands added to the watchlist.
+ * {@code --detectors all} runs the tools that FirstCert is compared with as well.
+ *
+ * <p>{@code job detectors --detectors all}: the names and floors that a job would have. {@code job
+ * floors --job <id>}: whether each detector has stored enough domains of each day.
  */
 final class JobCommand {
   private static final Logger LOG = LoggerFactory.getLogger(JobCommand.class);
@@ -36,10 +40,18 @@ final class JobCommand {
   record TileRange(LogInfo log, long from, long to) {}
 
   static void run(List<String> args, PrintStream out) {
-    if (args.isEmpty() || !args.getFirst().equals("create")) {
-      throw new Args.UsageException("job needs a subcommand: create");
+    switch (args.isEmpty() ? "" : args.getFirst()) {
+      case "create" -> create(args.subList(1, args.size()), out);
+      case "floors" -> FloorCheck.run(args.subList(1, args.size()), out);
+      case "detectors" ->
+          out.println(JobSupport.detectors(Args.parse(args.subList(1, args.size()), Set.of())));
+      default ->
+          throw new Args.UsageException("job needs a subcommand: create | floors | detectors");
     }
-    Args a = Args.parse(args.subList(1, args.size()), Set.of());
+  }
+
+  private static void create(List<String> args, PrintStream out) {
+    Args a = Args.parse(args, Set.of());
     Kind kind =
         switch (a.get("kind", "replay")) {
           case "replay" -> Kind.REPLAY;
@@ -51,6 +63,10 @@ final class JobCommand {
     if ((kind == Kind.RETROHUNT) != (a.get("delta-brands") != null)) {
       throw new Args.UsageException("--kind retrohunt and --delta-brands belong together");
     }
+    String detectors = JobSupport.detectors(a);
+    if (kind == Kind.RETROHUNT && a.get("detectors") != null) {
+      throw new Args.UsageException("a retro-hunt runs FirstCert alone, without --detectors");
+    }
     List<TileRange> ranges = ranges(a);
     Config config = Config.fromEnv(System.getenv());
     Watchlist watchlist =
@@ -58,7 +74,7 @@ final class JobCommand {
             ? JobSupport.addedBrands(a).all()
             : Watchlist.load(Path.of(a.get("watchlist", WatchlistCommand.DEFAULT_WATCHLIST)));
     NameScorer scorer = JobSupport.scorer(a, watchlist);
-    Provenance provenance = JobSupport.provenance(watchlist, null, scorer, config);
+    Provenance provenance = JobSupport.provenance(watchlist, null, scorer, detectors, config);
     try (Db db = Db.open(config, true)) {
       JobStore store = new JobStore(db);
       List<LogRange> entries = new ArrayList<>();

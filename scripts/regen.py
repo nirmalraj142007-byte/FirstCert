@@ -380,7 +380,8 @@ FAILURE_COLUMNS = [
 def failure_row(r: dict) -> dict:
     kind = r["kind"]
     broken = {
-        "node_kill": lambda: "one of 3 workers killed",
+        "node_kill": lambda: "one of 3 workers killed"
+        + ("" if r.get("detectors", "firstcert") == "firstcert" else ", all detectors"),
         "node_freeze": lambda: f"one of 3 workers frozen for {r['freeze_s']} s",
         "database_pause": lambda: f"database stood still for {r['pause_s']} s",
         "log_outage": lambda: f"log not reachable for {r['outage_s']} s",

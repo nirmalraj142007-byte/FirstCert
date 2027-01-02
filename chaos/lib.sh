@@ -26,10 +26,13 @@ die() {
 
 # --trial <tiles>: only the first tiles of the slice, and results under build/chaos/.
 # --tiles <n>: only the first tiles of the slice, but a result that counts.
+# --detectors all: with the tools FirstCert is compared with; such a run has references of its own.
+DETECTORS=firstcert
 parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --trial) TRIAL_TILES=${2:?--trial needs a number of tiles}; shift 2 ;;
+      --detectors) DETECTORS=${2:?--detectors needs all or firstcert}; shift 2 ;;
       --tiles) TILES=${2:?--tiles needs a number of tiles}; shift 2 ;;
       *) die "unknown option $1" ;;
     esac
@@ -152,9 +155,11 @@ start_services() {
 }
 
 create_job() {
-  job=$(fc job create --log $LOG --from-tile "$from_tile" --to-tile "$to_tile" | field job)
+  job=$(fc job create --log $LOG --from-tile "$from_tile" --to-tile "$to_tile" \
+    --detectors "$DETECTORS" | field job)
   [ -n "$job" ] || die "no job was created, see $OUT/firstcert.log"
-  say "job $job: $tiles tiles, $((tiles * 256)) entries"
+  detectors=$(sql -c "SELECT detectors FROM jobs WHERE job_id = $job")
+  say "job $job: $tiles tiles, $((tiles * 256)) entries, $detectors"
 }
 
 # Starts so many workers on the job, and a sampler of the memory that all containers use.
@@ -262,19 +267,21 @@ finish_job() {
   say "job $job is finished; $requests tiles were requested and $served sent, the range has $tiles"
 }
 
-# The newest reference of this range.
+# The newest reference of this range with the detectors of the job. Older ones name none: firstcert.
 find_reference() {
   local file
   reference=
+  local with=firstcert
+  [ "$DETECTORS" = firstcert ] || with=$(fc job detectors --detectors "$DETECTORS") || die "unknown detectors"
   # shellcheck disable=SC2045
   for file in $(ls -r "$REFERENCES"/*.json 2>/dev/null); do
     if jq -e --arg log $LOG --argjson from $((from_tile * 256)) --argjson to $((to_tile * 256)) \
-      '.range == [{log: $log, from: $from, to: $to}]' "$file" >/dev/null; then
+      --arg with "$with" '.range == [{log: $log, from: $from, to: $to}] and (.detectors // "firstcert") == $with' "$file" >/dev/null; then
       reference=$file
       return
     fi
   done
-  die "there is no reference of this range; run chaos/reference_local.sh first"
+  die "there is no reference of this range with $with; run chaos/reference_local.sh first"
 }
 
 # Compares the finished job with the reference and audits it. A failed audit is saved like a passed
@@ -293,6 +300,7 @@ check_job() {
   [ -f "$audit_file" ] || die "the audit has no result, see $OUT/firstcert.log"
   cat "$OUT/audit.txt" >&2
   check_args=(
+    --arg detectors "$detectors"
     --arg log "$LOG" --argjson from "$((from_tile * 256))" --argjson to "$((to_tile * 256))"
     --arg reference "$(basename "$reference" .json)" --argjson job "$job"
     --argjson requests "$requests" --argjson served "$served" --argjson not_found "$not_found" --argjson tiles "$tiles"
@@ -308,7 +316,7 @@ check_job() {
 
 # jq: what check_job found, and whether nothing is lost, changed or unproven.
 # shellcheck disable=SC2016,SC2034
-CHECKED='{job_id: $job, range: [{log: $log, from: $from, to: $to}], reference_run_id: $reference,
+CHECKED='{job_id: $job, detectors: $detectors, range: [{log: $log, from: $from, to: $to}], reference_run_id: $reference,
   tile_requests: $requests, tiles_served: $served, tiles: $tiles, requests_not_found: $not_found,
   refetched_entries: (($served - $tiles) * 256),
   alerts: $alerts, digest: $digest, digest_match: $match, missing_keys: $missing,

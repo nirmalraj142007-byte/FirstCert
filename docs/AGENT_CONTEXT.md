@@ -41,7 +41,7 @@ Version substitutions (reasons also in DECISIONS.md):
   and full (a whole log entry, `EntryMatcher`, which follows app's `EntryProcessor` and `CertificateMatcher`: change both), three
   engines; a combination that does not exist or fit is skipped with a reason, never estimated. `JolReport`: memory.
 - `phishing-catcher` (folder `baselines/phishing-catcher/`): port of phishing_catcher, GPL-3.0-only,
-  uses no other module. Never copy from it into the Apache-2.0 modules; docs/licences.md.
+  uses no other module; only `app` uses it. Never copy from it into the Apache-2.0 modules. The image is GPL-3.0 as a whole; docs/licences.md.
 Root package `firstcert` (no domain is claimed). All build logic is in the root
 `build.gradle.kts`.
 
@@ -63,6 +63,11 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   the private files under `build/scorer-v2/` for training v2 and for `scripts/compare_detectors.py`, the one test of amendment 3.
   `ListingTable`, `SliceDomains`, `PieceFile` make those under `build/scorer-v3/` for `scripts/rehearse.py` (amendment 4);
   `StoredDomains` counts domains above the floor without a stored alert (none since V5).
+- `app/detect/Detectors`: FirstCert (0), phishing_catcher (1), the same with the top-500 list (2), dnstwist (3); `Detectors.ALL` has the
+  floors of amendment 6, `jobs.detectors` those of a job, which its workers take from there. FirstCert has a row per certificate, the others
+  only the best of a domain and day in a work unit (`AlertCandidate.isPerCertificate`, `LeaseRepository.deleteWorse`): it must never depend on
+  who committed what. `KeywordTable` raises points without touching the frozen port. `job floors` is the safety rule (2,000 domains a day).
+  After a change run `scripts/compare_java_python.py`. Names of dnstwist: `scripts/gen_dnstwist.py`, never edited by hand.
 - `app/detect/NullDetector`: the null baseline: a random order of the registrable domains of each day, from a hash with a fixed seed.
   `EvalCount` (CLI `eval count`): totals of the domains for the evaluation, never a domain itself.
 - `app/coord`: `JobPlanner`, `LeaseRepository`, `Heartbeater`, `Lease`, `Worker`, `WatermarkTracker`, `UnitScope`. Only PostgreSQL's
@@ -149,7 +154,7 @@ tags), `stressTest`, `fuzzTest`; `check` runs all three. jqwik tries:
   long-running loops check for a stopped run and do not rely on the interrupt alone.
 - Database: all writes go through `Db.transaction`. `done_upto` (exclusive) moves only in the
   transaction that stores the alerts, conditioned on lease epoch and previous `done_upto`; on
-  `FencedCommitException` drop the unit. `alerts` has one row per job, detector, certificate, brand and registrable domain. Applied migrations are never edited: add a new `V<n>__`.
+  `FencedCommitException` drop the unit. `alerts` has one row per job, certificate, brand and registrable domain for FirstCert (others: above). Applied migrations are never edited: add a new `V<n>__`.
 - `DbProxy` in the tests cuts connections to the real PostgreSQL around a COMMIT.
 - Tests that need PostgreSQL use `TestDb` (Testcontainers, `postgres:17`) and a job of their own.
 - Summaries and charts in `results/` come only from `results/raw` through `scripts/regen.py`

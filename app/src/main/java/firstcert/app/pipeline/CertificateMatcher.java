@@ -49,7 +49,7 @@ public final class CertificateMatcher {
   }
 
   /** Alerts with a lower score are not worth storing. */
-  double scoreFloor() {
+  public double scoreFloor() {
     return scorer.scoreFloor();
   }
 
@@ -99,18 +99,44 @@ public final class CertificateMatcher {
 
   /** Finds the matches in the names of a certificate, without scores. */
   public Search search(List<String> names) {
+    Different different = different(normalizer, names);
+    return new Search(different.names().size(), different.rejected(), matches(different.names()));
+  }
+
+  /**
+   * The names of a certificate that can be matched, each once.
+   *
+   * @param rejected names that are not valid
+   */
+  public record Different(List<NormalizedName> names, int rejected) {}
+
+  /** Normalizes the names of a certificate. */
+  public static Different different(Normalizer normalizer, List<String> names) {
     int rejected = 0;
-    List<Found> found = new ArrayList<>();
+    List<NormalizedName> different = new ArrayList<>();
     // Most certificates list both x.com and *.x.com, which are the same name here.
     Set<String> seen = new HashSet<>();
     for (String s : names) {
       if (!(normalizer.normalize(s) instanceof Normalized(NormalizedName n))) {
         rejected++;
       } else if (seen.add(n.ascii())) {
-        found.add(new Found(n, index.match(n)));
+        different.add(n);
       }
     }
-    return new Search(seen.size(), rejected, found);
+    return new Different(different, rejected);
+  }
+
+  private List<Found> matches(List<NormalizedName> names) {
+    return names.stream().map(n -> new Found(n, index.match(n))).toList();
+  }
+
+  /** What the scorer rates these names with, also with 0. */
+  public List<AlertCandidate> rate(
+      String log, long entryIndex, byte[] leafHash, long ctTimeMillis, List<NormalizedName> names) {
+    List<AlertCandidate> out = new ArrayList<>();
+    Search search = new Search(names.size(), 0, matches(names));
+    score(log, entryIndex, leafHash, ctTimeMillis, search, out);
+    return out;
   }
 
   /** Adds what the scorer rates the names of a search with to {@code out}, also with 0. */

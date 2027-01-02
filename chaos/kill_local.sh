@@ -2,7 +2,7 @@
 # Three workers replay the slice; when half of the units are done, the second one is killed with
 # SIGKILL. The others must finish the job with exactly the alerts of the reference, and the audit must
 # prove every tile with the log's signed checkpoint.
-#   chaos/kill_local.sh [--trial <tiles>]
+#   chaos/kill_local.sh [--trial <tiles>] [--detectors all]
 # Needs a reference of the same range (chaos/reference_local.sh) in the same database. Writes
 # results/raw/failure/node_kill_local_<run_id>.json (a trial: build/chaos/). Exit code 1 if a check fails.
 set -euo pipefail
@@ -11,6 +11,7 @@ cd "$(dirname "$0")/.."
 parse_args "$@"
 PREDICTED_S=15
 KIND=node_kill
+[ "$DETECTORS" = firstcert ] || RESULT_NAME=node_kill_${DETECTORS}_local
 
 start_services
 

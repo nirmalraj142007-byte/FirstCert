@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.ASN1Primitive;
@@ -62,6 +64,11 @@ class CertNamesTest {
     // Certificates for bare IP addresses have no DNS name to yield.
     assertEquals(12, nameless.size());
     assertEquals(List.of(1945694078L), namelessPrecerts);
+    Map<String, Long> issuers =
+        entries.stream()
+            .map(e -> CertNames.extract(e).issuerOrganization().orElse("none"))
+            .collect(Collectors.groupingBy(o -> o, Collectors.counting()));
+    assertTrue(issuers.getOrDefault("Let's Encrypt", 0L) > 100, issuers.toString());
   }
 
   /** Checked straight from the DER: every subjectAltName of the entry is an iPAddress. */

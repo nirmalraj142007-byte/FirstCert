@@ -83,6 +83,7 @@ final class DigestCli {
         .put("rejected", audit.rejected())
         .put("watchlist_sha256", scope.watchlistSha256())
         .put("scorer_sha256", scope.scorerSha256())
+        .put("detectors", scope.detectors())
         .put("alerts", digest.alerts())
         .put("digest", digest.hex());
   }
@@ -99,7 +100,7 @@ final class DigestCli {
     String expected = saved.path("digest").asText();
     if (!scope(results, reference).equals(scope)) {
       throw new IllegalArgumentException(
-          "the reference is of another range, watchlist or scorer: " + file);
+          "the reference is of another range, watchlist, scorer or detectors: " + file);
     }
     if (!results.digest(reference).hex().equals(expected)) {
       throw new IllegalArgumentException(

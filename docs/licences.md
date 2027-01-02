@@ -4,7 +4,8 @@ Not legal advice; this records what was checked and why the code is laid out as 
 
 | Part | Licence |
 |------|---------|
-| Everything not named below | Apache-2.0 (`LICENSE`) |
+| The source files not named below | Apache-2.0 (`LICENSE`) |
+| The Docker image and the installed `app`, which contain and call the port | GPL-3.0-only as a whole |
 | `baselines/phishing-catcher/` | GPL-3.0-only (`baselines/phishing-catcher/LICENSE`) |
 | `baselines/phishing-catcher/suffixes.dat` | MPL-2.0 (the Public Suffix List, notice in the file) |
 | `bench` uses JMH | GPL-2.0 with Classpath Exception; not part of the application or the image |
@@ -22,17 +23,19 @@ Not legal advice; this records what was checked and why the code is laid out as 
   of its own (`:phishing-catcher`) that uses none of them.
 
 - The port has a command line (`:phishing-catcher:installDist`). `scripts/compare_detectors.py` starts it
-  as a separate process and reads its output file; no module links to it.
+  as a separate process and reads its output file.
+- `app` links to it since phase 19a: `firstcert.app.detect.Detectors` calls `PhishingCatcherScorer` as a
+  library. `KeywordTable` gives the unchanged class another keyword table, as users of the original edit
+  theirs; it copies no code of it. No other module depends on the port.
 
 ## The Docker image
 
 - In this repository the two parts lie side by side, each under its own licence.
-- An image in which the app calls the port is one combined work. Whoever passes it on, for
+- The image contains the port and the app calls it, so it is one combined work. Whoever passes it on, for
   example by pushing it to GHCR, must do so under GPL-3.0 as a whole: licence text included and the
   complete source of that image offered (the public repository at the commit in `FC_GIT_SHA`).
   The Apache-2.0 files stay usable under Apache-2.0 on their own.
-- **Today's image does not contain the port**: `app` does not depend on `:phishing-catcher`, and
-  the runtime stage copies only the app's installation. It is Apache-2.0 plus its libraries.
-- When `app` starts to depend on it, the same change must: update this file and the README, copy
-  both licence texts into the image, and set the label
-  `org.opencontainers.image.licenses=GPL-3.0-only`.
+- So the image has both licence texts in `/opt/firstcert/licences/` with this file, and the label
+  `org.opencontainers.image.licenses=GPL-3.0-only`. Images before phase 19a do not contain the port.
+- `baselines/dnstwist/permutations-v1.txt.gz` is a list of domain names that dnstwist (Apache-2.0) has
+  generated; no code of it is here.

@@ -1,12 +1,15 @@
 package firstcert.app.pipeline;
 
 import firstcert.app.coord.UnitScope;
+import firstcert.app.detect.Detectors;
+import firstcert.app.detect.Detectors.Detector;
 import firstcert.app.pipeline.PipelineException.Reason;
 import firstcert.core.match.BrandIndex;
 import firstcert.core.score.NameScorer;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -39,7 +42,7 @@ public final class Pipeline {
 
   private static final Logger LOG = LoggerFactory.getLogger(Pipeline.class);
 
-  private final CertificateMatcher matcher;
+  private final List<Detector> detectors;
   private final EntryProcessor processor;
   private final int maxFetchPerLog;
   private final UnitScope.Kind scopes;
@@ -61,11 +64,17 @@ public final class Pipeline {
   /** Like the other constructor, for a matcher of any kind. */
   public Pipeline(
       CertificateMatcher matcher, int maxFetchPerLog, int threads, UnitScope.Kind scopes) {
+    this(List.of(new Detectors.FirstCert(matcher)), maxFetchPerLog, threads, scopes);
+  }
+
+  /** With several detectors, which all see the same names. */
+  public Pipeline(
+      List<Detector> detectors, int maxFetchPerLog, int threads, UnitScope.Kind scopes) {
     if (maxFetchPerLog < 1 || threads < 1) {
       throw new IllegalArgumentException("maxFetchPerLog and threads must be at least 1");
     }
-    this.matcher = matcher;
-    this.processor = new EntryProcessor(matcher, threads, QUEUE_TILES);
+    this.detectors = List.copyOf(detectors);
+    this.processor = new EntryProcessor(detectors, threads, QUEUE_TILES);
     this.maxFetchPerLog = maxFetchPerLog;
     this.scopes = scopes;
   }
@@ -172,9 +181,14 @@ public final class Pipeline {
     };
   }
 
-  /** Alerts with a lower score are not worth storing. */
-  double scoreFloor() {
-    return matcher.scoreFloor();
+  /** Whether an alert reaches the floor of its detector; others are not stored. */
+  public boolean isStored(AlertCandidate a) {
+    for (Detector d : detectors) {
+      if (d.id() == a.detector()) {
+        return a.score() >= d.floor();
+      }
+    }
+    throw new IllegalArgumentException("no detector " + a.detector());
   }
 
   /** What the units of a worker with this pipeline live in, too. */
