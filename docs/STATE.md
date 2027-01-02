@@ -88,7 +88,16 @@ Current phase: 19a, done. The matcher, its configuration, the watchlists and the
 
   The other three together: 296,000 a day, allowed 400,000. Speed with 2 CPUs and a heap of 640 MB, without a database, one-off: about 17,000 entries/s with firstcert alone and 11,500 with all; 325 and 381 MiB of heap in use.
   Kill test with all detectors (20270102T101403Z-b478b0, env=local, commit 3f8be51): one of three workers killed with 59 of 116 units done, 4 units taken over, the last after 11.15 s (predicted at most 15); 16,071 alerts of the four detectors, digest equal to the reference 20270102T101223Z-bbd1d1, 0 missing, extra or changed; 7,366 of 7,366 tiles proven.
-  The load test runs on this commit; its numbers follow in the next one.
+  Load tests (env=local, commit 5995e54, k6 1.8.3 in a container on the same machine, 5 minutes each), no request failed:
+
+  | test | run | requests | median | p99 | longest |
+  |------|-----|----------|--------|-----|---------|
+  | alerts, 10 a second | 20270102T104336Z-ec51b4 | 3,006 | 1.9 ms | 7.6 ms | 92 ms |
+  | alerts, 50 a second | 20270102T103816Z-c6a558 | 15,005 | 1.4 ms | 3.9 ms (allowed 300) | 80 ms |
+  | alerts, 100 a second | 20270102T104851Z-4fd292 | 30,005 | 1.3 ms | 2.8 ms | 86 ms |
+  | 50 cluster pages, once a second each | 20270102T105409Z-fa91c6 | 15,000 | 11.2 ms | 70.5 ms | 91 ms |
+
+  What these numbers do not show: nearly all answers come from memory, no replay ran at the same time, and the largest day in the database is the two-hour slice. The first question for a day after a start took 0.46 s there (one-off) and will take longer for a whole day.
   Headless Edge on `/`, `/alerts`, `/cluster` and `/bench`: no violation of the Content-Security-Policy (a page made to break it gave 3), and two open cluster tabs were never refused. 41 requests at once: 40 answered, 1 refused.
 
 ## Commands
@@ -177,7 +186,7 @@ Current phase: 19a, done. The matcher, its configuration, the watchlists and the
 | 14 | 2027-01-01 | 2.0 | ~1.0 (est.) | 16b: cluster, results and bench pages | pass: a kill test watched on /cluster, 4 expired units seen and taken over within 11 s, every tile proven |
 | 15 | 2027-01-01 / 2027-01-02 | 2.0 | ~3.0 (est.) | 17: benchmark of all paths and engines, memory, flight recordings, null baseline, count of evaluation domains | pass: 36 combinations measured, 4 of the 5 predictions on speed and memory met, naive search missed (300 names/s, predicted at most 200); one allocation fix, 15.7 to 4.4 GB, same digest |
 | 15 | 2027-01-02 | 2.0 | ~3.0 (est.) | 18: freeze, database pause, faults of the log, broken tiles, equal resources | pass: no alert lost or changed in any test, every tile proven except the three broken ones, which the audit names; one large worker is about 17% faster than four small ones with the same resources |
-| 15 | 2027-01-02 | 2.0 | ~2.5 (est.) | 19a: detectors of the comparison, alerts by place, statistics, rate limit, headers, load test | open until the load test and CI |
+| 15 | 2027-01-02 | 2.0 | ~2.5 (est.) | 19a: detectors of the comparison, alerts by place, statistics, rate limit, headers, load test | pass: kill test with all detectors, digest equal to the reference; the other tools store about 296,000 rows a day (allowed 400,000); p99 3.9 ms at 50 requests a second; no violation of the Content-Security-Policy |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -276,6 +285,7 @@ Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`)
 - Floor 2.80 of FirstCert lets nearly every certificate for a single vercel.app address through (1,602 rows from 1,695 certificates on 10 December). Such certificates come in waves, so the rows a day vary: 47,828 on 10 December, about 108,000 on 31 December. The model is frozen; nothing is changed.
 - The evaluator must add the 10 points for Let's Encrypt when it scores evaluation domains from their certificates, as `Detectors` does.
 - Safety rule of amendment 6: after every replay of an evaluation day run `job floors --job <id>`. On the two-hour slice pc has only 1,599 domains; that says nothing about a whole day.
+- The first `/api/alerts` for a day reads all its rows. Measure that on the first replay of a whole day (phase 19b); statements end after 5 s.
 - Behind Docker on the laptop the API sees one client, the gateway: all local programs share one limit. On AWS it has to be checked that the API sees the real addresses (phase 19b).
 - 268 of the benchmark's 1,000 names belong to listed domains and end at the Tranco check, for every engine alike.
 - web/ pins TypeScript 6.0.3 (typescript-eslint does not support 7.x yet); see DECISIONS.md.

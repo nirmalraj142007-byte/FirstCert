@@ -1,0 +1,183 @@
+{
+  "run_id" : "20270102T103816Z-c6a558",
+  "env" : "local",
+  "git_sha" : "5995e544839ccf726d9ffcbcaab82edba0c33fd9",
+  "kind" : "load_alerts",
+  "scenario" : "rate_50",
+  "duration" : "5m",
+  "passed" : true,
+  "metrics" : {
+    "iteration_duration" : {
+      "p(99)" : 5.798233750000003,
+      "max" : 63.666609,
+      "min" : 0.500421,
+      "avg" : 2.216191772133342,
+      "med" : 2.1785560000000004,
+      "p(95)" : 3.1898104
+    },
+    "http_req_connecting" : {
+      "min" : 0,
+      "avg" : 0.004038819926691102,
+      "med" : 0,
+      "p(95)" : 0,
+      "p(99)" : 0,
+      "max" : 8.626884
+    },
+    "dropped_iterations" : {
+      "count" : 0,
+      "rate" : 0,
+      "thresholds" : {
+        "count==0" : false
+      }
+    },
+    "http_req_duration" : {
+      "med" : 1.429452,
+      "p(95)" : 2.1409562,
+      "p(99)" : 4.032970359999983,
+      "max" : 80.086036,
+      "min" : 0.203065,
+      "avg" : 1.4933342373875318
+    },
+    "data_sent" : {
+      "count" : 2064473,
+      "rate" : 6878.132812002655
+    },
+    "http_reqs" : {
+      "count" : 15005,
+      "rate" : 49.99163604663264
+    },
+    "http_req_blocked" : {
+      "min" : 0.002645,
+      "avg" : 0.016433045584805288,
+      "med" : 0.010951,
+      "p(95)" : 0.0146958,
+      "p(99)" : 0.06759835999999951,
+      "max" : 8.735856
+    },
+    "http_req_receiving" : {
+      "min" : 0.029246,
+      "avg" : 0.14602392349216864,
+      "med" : 0.140051,
+      "p(95)" : 0.23774399999999996,
+      "p(99)" : 0.32068367999999925,
+      "max" : 1.619883
+    },
+    "iterations" : {
+      "rate" : 49.97497772072573,
+      "count" : 15000
+    },
+    "vus" : {
+      "value" : 0,
+      "min" : 0,
+      "max" : 1
+    },
+    "http_req_tls_handshaking" : {
+      "p(95)" : 0,
+      "p(99)" : 0,
+      "max" : 0,
+      "min" : 0,
+      "avg" : 0,
+      "med" : 0
+    },
+    "http_req_failed" : {
+      "passes" : 0,
+      "fails" : 15005,
+      "thresholds" : {
+        "rate<0.001" : false
+      },
+      "value" : 0
+    },
+    "http_req_sending" : {
+      "min" : 0.008369,
+      "avg" : 0.06422706471176298,
+      "med" : 0.067749,
+      "p(95)" : 0.08753739999999997,
+      "p(99)" : 0.14938799999999997,
+      "max" : 0.592735
+    },
+    "http_req_waiting" : {
+      "min" : 0,
+      "avg" : 1.2830832491835937,
+      "med" : 1.20709,
+      "p(95)" : 1.8838483999999995,
+      "p(99)" : 3.6578742399999826,
+      "max" : 79.904714
+    },
+    "checks" : {
+      "passes" : 15000,
+      "fails" : 0,
+      "thresholds" : {
+        "rate==1" : false
+      },
+      "value" : 1
+    },
+    "http_req_duration{expected_response:true}" : {
+      "min" : 0.203065,
+      "avg" : 1.4933342373875318,
+      "med" : 1.429452,
+      "p(95)" : 2.1409562,
+      "p(99)" : 4.032970359999983,
+      "max" : 80.086036
+    },
+    "data_received" : {
+      "count" : 171577677,
+      "rate" : 571639.3723632584
+    },
+    "vus_max" : {
+      "value" : 100,
+      "min" : 100,
+      "max" : 100
+    },
+    "http_req_duration{scenario:rate_50}" : {
+      "min" : 0.203065,
+      "avg" : 1.4823511513333283,
+      "med" : 1.4294205,
+      "p(95)" : 2.1406176,
+      "p(99)" : 3.9148049200000057,
+      "max" : 63.228692,
+      "thresholds" : {
+        "p(99)<300" : false
+      }
+    }
+  },
+  "setup_data" : {
+    "brands" : [ "travix", "vitas", "cheater", "happenstance", "roblox", "anselm", "ledger", "nickel", "smith", "rhodes", "cashweb", "portal", "vip03", "generation", "hl-live", "google", "rental", "orchard", "uni-ubi", "microsoftonline", "elkar", "melon", "calix", "nalis", "koravun", "iorad", "tonal", "radix", "vavel", "naver", "zotek", "kinex", "comix", "oravox", "dracik", "netflix", "navi-sa", "farnell", "korzik", "drome6", "payment", "teleport", "support", "keksik", "amazon", "romeo", "virus", "whatsapp", "start", "brent", "lemis", "distance", "quartix", "play3", "luigi", "helps", "intel", "microsoft", "ampcode", "gmail", "mendoza", "cloudflare", "toyota", "gitpod", "spacewar", "innovations", "spotify", "database", "laura", "entel", "chick-team", "aramex", "boxed", "popular" ],
+    "days" : [ {
+      "day" : "2026-12-21",
+      "detector" : "firstcert"
+    }, {
+      "day" : "2026-12-24",
+      "detector" : "firstcert"
+    }, {
+      "day" : "2026-12-29",
+      "detector" : "firstcert"
+    }, {
+      "day" : "2026-12-31",
+      "detector" : "firstcert"
+    }, {
+      "day" : "2026-12-31",
+      "detector" : "pc"
+    }, {
+      "detector" : "pc_top500",
+      "day" : "2026-12-31"
+    }, {
+      "day" : "2026-12-31",
+      "detector" : "dnstwist"
+    } ]
+  },
+  "root_group" : {
+    "name" : "",
+    "path" : "",
+    "id" : "d41d8cd98f00b204e9800998ecf8427e",
+    "groups" : { },
+    "checks" : {
+      "a page of alerts" : {
+        "id" : "c975759b9c48e281079080c656089c68",
+        "passes" : 15000,
+        "fails" : 0,
+        "name" : "a page of alerts",
+        "path" : "::a page of alerts"
+      }
+    }
+  }
+}

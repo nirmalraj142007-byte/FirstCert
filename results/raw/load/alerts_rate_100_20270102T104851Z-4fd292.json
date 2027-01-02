@@ -1,0 +1,172 @@
+{
+  "run_id" : "20270102T104851Z-4fd292",
+  "env" : "local",
+  "git_sha" : "5995e544839ccf726d9ffcbcaab82edba0c33fd9",
+  "kind" : "load_alerts",
+  "scenario" : "rate_100",
+  "duration" : "5m",
+  "passed" : true,
+  "root_group" : {
+    "name" : "",
+    "path" : "",
+    "id" : "d41d8cd98f00b204e9800998ecf8427e",
+    "groups" : { },
+    "checks" : {
+      "a page of alerts" : {
+        "name" : "a page of alerts",
+        "path" : "::a page of alerts",
+        "id" : "c975759b9c48e281079080c656089c68",
+        "passes" : 30000,
+        "fails" : 0
+      }
+    }
+  },
+  "metrics" : {
+    "dropped_iterations" : {
+      "rate" : 0,
+      "count" : 0,
+      "thresholds" : {
+        "count==0" : false
+      }
+    },
+    "http_req_waiting" : {
+      "min" : 0.192615,
+      "avg" : 1.1145388907515401,
+      "med" : 1.08131,
+      "p(95)" : 1.563945,
+      "p(99)" : 2.461177759999999,
+      "max" : 86.081193
+    },
+    "http_reqs" : {
+      "count" : 30005,
+      "rate" : 99.9631793139978
+    },
+    "http_req_duration{expected_response:true}" : {
+      "med" : 1.297709,
+      "p(95)" : 1.8146502,
+      "p(99)" : 2.762028679999994,
+      "max" : 86.287135,
+      "min" : 0.242283,
+      "avg" : 1.324776678720206
+    },
+    "http_req_connecting" : {
+      "p(95)" : 0,
+      "p(99)" : 0,
+      "max" : 13.386631,
+      "min" : 0,
+      "avg" : 0.004068576437260457,
+      "med" : 0
+    },
+    "iteration_duration" : {
+      "min" : 0.349062,
+      "avg" : 2.059204945866659,
+      "med" : 2.066586,
+      "p(95)" : 2.9034556499999997,
+      "p(99)" : 4.188939929999996,
+      "max" : 61.842262
+    },
+    "http_req_sending" : {
+      "p(99)" : 0.16564639999999992,
+      "max" : 0.681607,
+      "min" : 0.007229,
+      "avg" : 0.06538207942009708,
+      "med" : 0.068306,
+      "p(95)" : 0.1012705999999999
+    },
+    "http_req_receiving" : {
+      "min" : 0.019164,
+      "avg" : 0.14485570854857518,
+      "med" : 0.140496,
+      "p(95)" : 0.2187066,
+      "p(99)" : 0.29390499999999986,
+      "max" : 4.551637
+    },
+    "vus" : {
+      "value" : 1,
+      "min" : 0,
+      "max" : 1
+    },
+    "http_req_duration" : {
+      "min" : 0.242283,
+      "avg" : 1.324776678720206,
+      "med" : 1.297709,
+      "p(95)" : 1.8146502,
+      "p(99)" : 2.762028679999994,
+      "max" : 86.287135
+    },
+    "vus_max" : {
+      "min" : 200,
+      "max" : 200,
+      "value" : 200
+    },
+    "http_req_tls_handshaking" : {
+      "min" : 0,
+      "avg" : 0,
+      "med" : 0,
+      "p(95)" : 0,
+      "p(99)" : 0,
+      "max" : 0
+    },
+    "http_req_blocked" : {
+      "min" : 0.002521,
+      "avg" : 0.016751138443592797,
+      "med" : 0.010683,
+      "p(95)" : 0.014711,
+      "p(99)" : 0.10055199999999985,
+      "max" : 13.464082
+    },
+    "iterations" : {
+      "count" : 30000,
+      "rate" : 99.94652156040439
+    },
+    "checks" : {
+      "passes" : 30000,
+      "fails" : 0,
+      "thresholds" : {
+        "rate==1" : false
+      },
+      "value" : 1
+    },
+    "data_sent" : {
+      "count" : 4136941,
+      "rate" : 13782.428761687364
+    },
+    "http_req_failed" : {
+      "passes" : 0,
+      "fails" : 30005,
+      "thresholds" : {
+        "rate<0.001" : false
+      },
+      "value" : 0
+    },
+    "data_received" : {
+      "count" : 344301379,
+      "rate" : 1147057.5066500155
+    }
+  },
+  "setup_data" : {
+    "brands" : [ "travix", "vitas", "cheater", "happenstance", "roblox", "anselm", "ledger", "nickel", "smith", "rhodes", "cashweb", "portal", "vip03", "generation", "hl-live", "google", "rental", "orchard", "uni-ubi", "microsoftonline", "elkar", "melon", "calix", "nalis", "koravun", "iorad", "tonal", "radix", "vavel", "naver", "zotek", "kinex", "comix", "oravox", "dracik", "netflix", "navi-sa", "farnell", "korzik", "drome6", "payment", "teleport", "support", "keksik", "amazon", "romeo", "virus", "whatsapp", "start", "brent", "lemis", "distance", "quartix", "play3", "luigi", "helps", "intel", "microsoft", "ampcode", "gmail", "mendoza", "cloudflare", "toyota", "gitpod", "spacewar", "innovations", "spotify", "database", "laura", "entel", "chick-team", "aramex", "boxed", "popular" ],
+    "days" : [ {
+      "day" : "2026-12-21",
+      "detector" : "firstcert"
+    }, {
+      "day" : "2026-12-24",
+      "detector" : "firstcert"
+    }, {
+      "day" : "2026-12-29",
+      "detector" : "firstcert"
+    }, {
+      "day" : "2026-12-31",
+      "detector" : "firstcert"
+    }, {
+      "day" : "2026-12-31",
+      "detector" : "pc"
+    }, {
+      "day" : "2026-12-31",
+      "detector" : "pc_top500"
+    }, {
+      "day" : "2026-12-31",
+      "detector" : "dnstwist"
+    } ]
+  }
+}
