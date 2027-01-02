@@ -1,6 +1,6 @@
 # State
 
-Current phase: 18; only the equal-resources test (`make equal-local`) has not run yet, it waits for the owner. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
+Current phase: 18, done. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -62,7 +62,19 @@ Current phase: 18; only the equal-resources test (`make equal-local`) has not ru
   | one worker killed | 20270102T080155Z-c00cc0 | 4 units taken over, the last after 11.0 s (predicted at most 15) | 0 / 0 / 0 | 7,366 of 7,366 |
   | slow log, 20% refused, 60 s outage | 20270102T080931Z-41df6e | first 1,800 tiles, reference 20270102T080307Z-7a3fe9; 503 requests refused, 503 retries, breakers opened 3 times; 8.5 s after the outage new tiles again; 358 s in total | 0 / 0 / 0 | 1,800 of 1,800 |
 
-  The refusal of a commit with an old epoch did not happen in the freeze test, because of the rule of 8 s; it is shown by the integration tests of the leases only. Local checks on 2027-01-02 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, script-tests, results-check.
+  Equal resources (env=local, series 20270102T083046Z, commit 60a7c37, the whole slice, in turns; 16 units and 32 downloads at once in total in both setups), all six with the digest of the reference and every tile proven:
+
+  | position | setup | entries/s | seconds of work | memory of all containers |
+  |----------|-------|-----------|-----------------|--------------------------|
+  | 1 | 1 worker, 8 CPUs, 4 GB | 57,047 | 33.1 | 1,259 MiB |
+  | 2 | 4 workers, 2 CPUs and 1 GB each | 47,030 | 40.1 | 3,478 MiB |
+  | 3 | 1 worker | 56,117 | 33.6 | 1,373 MiB |
+  | 4 | 4 workers | 46,529 | 40.5 | 3,534 MiB |
+  | 5 | 1 worker | 57,047 | 33.1 | 1,415 MiB |
+  | 6 | 4 workers | 46,959 | 40.2 | 3,521 MiB |
+
+  On one machine four small workers do about 17% less than a large one (46,839 against 56,737 entries/s on average) and need about 2.5 times the memory, since each has an index of its own. What costs the 17% was not taken apart; Java also chooses another collector for the small ones (serial, G1 for the large one). It says nothing about four machines: there the network is the limit, and that is measured on AWS. The load check refused the start twice (Windows at 19 and 21%, limit 15) and passed at 14.2%; right before the six replays Windows was at 16 to 24%, which is recorded with each of them but does not stop the series.
+  The refusal of a commit with an old epoch did not happen in the freeze test, because of the rule of 8 s; it is shown by the integration tests of the leases only. Local checks on 2027-01-02 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, script-tests, results-check, make up and down.
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -146,7 +158,7 @@ Current phase: 18; only the equal-resources test (`make equal-local`) has not ru
 | 14 | 2027-01-01 | 2.0 | ~1.5 (est.) | 16a: retries, breaker, unknown commits, tiers, phished-brand list | pass: a log outage of 3 minutes ends with the digest of the reference, every tile proven |
 | 14 | 2027-01-01 | 2.0 | ~1.0 (est.) | 16b: cluster, results and bench pages | pass: a kill test watched on /cluster, 4 expired units seen and taken over within 11 s, every tile proven |
 | 15 | 2027-01-01 / 2027-01-02 | 2.0 | ~3.0 (est.) | 17: benchmark of all paths and engines, memory, flight recordings, null baseline, count of evaluation domains | pass: 36 combinations measured, 4 of the 5 predictions on speed and memory met, naive search missed (300 names/s, predicted at most 200); one allocation fix, 15.7 to 4.4 GB, same digest |
-| 15 | 2027-01-02 | 2.0 | ~2.0 (est.) | 18: freeze, database pause, faults of the log, broken tiles, equal resources | open: the first four and one more kill passed, no alert lost or changed; equal resources not run yet |
+| 15 | 2027-01-02 | 2.0 | ~3.0 (est.) | 18: freeze, database pause, faults of the log, broken tiles, equal resources | pass: no alert lost or changed in any test, every tile proven except the three broken ones, which the audit names; one large worker is about 17% faster than four small ones with the same resources |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -203,6 +215,23 @@ Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`)
 - Phases 22-25a must read both places, the public `data` branch and the private repository `firstcert-feeds`, and publish only totals for restricted sources (OpenPhish, PhishStats, PhishTank, Safe Browsing).
 - The stopped control instance's 20 GB disk costs about $1.60 a month until `make aws-down`.
 - EXACT matching alone, without scores, gave 39,883 alerts from 385,792 entries in 30 minutes on the live log. The precision of any alert is not measured yet.
+- **Heap of the AWS workers (for phase 19b): `JAVA_OPTS="-Xmx640m -XX:+UseSerialGC"` in a container of 1 GB, one worker on each t4g.small, 4 units, 8 downloads per log. Never below 384 MB.** One-off measurements of 2027-01-02 on this machine (not results; 2 CPUs, serial collector, the slice, 16 downloads at once as with two logs):
+  1. The 582 of 618 MiB of the database pause were mostly garbage that no collection had removed yet. After a full collection 210 to 212 MiB are in use: the index about 167 (145 of them the delete-key table), 82 tiles about 31, libraries and everything else about 14.
+  2. The 82 tiles are the limit of the code and always reached: 64 that wait, 2 being matched, 16 being fetched (8 for each of two logs). They belong to the process, not to the units, so more units need almost nothing more.
+  3. Nothing grows with the length of a job: 211, 210 and 211 MiB at about 25, 50 and 75% of the 7,366 tiles, and 212 while the database stood still (commits stop, then downloads stop too). The code keeps per unit only its totals. So a full day of both logs needs what two hours of one log need. Tiles of parcelyard2027h1 are as large as those of sycamore2027h1 (24 and 7,366 tiles: 357 and 373 KiB on average, at most 384 and 417).
+  4. Smaller heaps, the first 1,800 tiles, two CPUs for each run, three runs at a time; all of them finished:
+
+     | heap | time in collections | seconds |
+     |------|---------------------|---------|
+     | 256 MB | 47% | 51 |
+     | 320 MB | 25% | 39 |
+     | 384 MB | 5.7% | 31 |
+     | 512 MB | 4.6% | 32 |
+     | 640 MB | 4.1% | 32 |
+     | 1,024 MB | 4.8% | 32 |
+
+  5. Why 640 and not 384: if every tile had the largest allowed size (2 MiB), about 410 MiB would be in use (calculated, not measured: index 167, 82 tiles 164, a second and third copy of 16 tiles while they are unpacked 64, the rest 14). The old generation of a 640 MB heap has 425 MiB.
+  6. The whole process took 772 MiB with that heap, a worker container in the failure tests up to 779, so 1 GB is enough for the container. Name the collector: without a memory limit Java may choose G1 on a t4g.small. Not tested: a real day of both logs, and ARM. Phase 19b should set `FC_HEAP_LOG_SECONDS` in its first long run and look at the values after collections, not at the peak.
 - Do not run `make aws-up` before phase 19b: the image CI pushes now uses watchlist-v1, and the box's 512 MB api container cannot build its index.
 - Phase 19b: boot script changes don't reach an existing control box; must be solved without losing the database. The script is part of UserData, which cloud-init runs once, so today only `make aws-down` and `make aws-up` change it, and that loses the database.
 - The image the box runs is what CI last pushed to `:main`, which need not be the local checkout.
