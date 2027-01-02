@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import firstcert.app.cli.CtSupport.EntryRange;
 import firstcert.app.config.Config;
+import firstcert.app.fixtures.DamagedTiles;
 import firstcert.app.fixtures.LogCopier;
 import firstcert.app.fixtures.SavedLog;
 import firstcert.app.pipeline.LogAccess;
@@ -14,13 +15,16 @@ import firstcert.ct.LogFiles;
 import firstcert.ct.LogList;
 import firstcert.ct.LogList.LogInfo;
 import firstcert.ct.TileClient;
+import firstcert.ct.TilePath;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.LongStream;
 import org.slf4j.Logger;
@@ -31,7 +35,8 @@ import org.slf4j.LoggerFactory;
  * sends them, for {@link FixtureLogServer}. Run again after an interruption it goes on with what is
  * missing. The range is searched once and kept in {@code <out>/range.json}. At the end it adds the
  * hash tiles that prove the data tiles with the saved checkpoint; {@code fixtures hash-tiles} does
- * only that, for a directory that holds the rest.
+ * only that, for a directory that holds the rest. {@code fixtures corrupt} writes broken copies of
+ * three saved tiles ({@link DamagedTiles}).
  */
 final class FixturesCommand {
   private static final Logger LOG = LoggerFactory.getLogger(FixturesCommand.class);
@@ -47,10 +52,14 @@ final class FixturesCommand {
 
   static void run(List<String> args, PrintStream out) {
     String command = args.isEmpty() ? "" : args.getFirst();
-    if (!command.equals("fetch") && !command.equals("hash-tiles")) {
-      throw new Args.UsageException("fixtures needs a subcommand: fetch | hash-tiles");
+    if (!Set.of("fetch", "hash-tiles", "corrupt").contains(command)) {
+      throw new Args.UsageException("fixtures needs a subcommand: fetch | hash-tiles | corrupt");
     }
     Args a = Args.parse(args.subList(1, args.size()), Set.of());
+    if (command.equals("corrupt")) {
+      corrupt(a, out);
+      return;
+    }
     LogInfo log =
         LogList.byName(
             CtSupport.loadLogList(a.get("log-list", CtSupport.DEFAULT_LOG_LIST)),
@@ -70,6 +79,39 @@ final class FixturesCommand {
     } catch (IOException e) {
       throw new UncheckedIOException("fixtures fetch failed", e);
     }
+  }
+
+  /** {@code --from}: three tiles as files, {@code <dir>/<log name>/tile/data/...}. */
+  private static void corrupt(Args a, PrintStream out) {
+    Path dir = Path.of(a.required("out"));
+    Path log = null;
+    List<Long> tiles = new ArrayList<>();
+    for (String file : a.required("from").split(",", -1)) {
+      int at = file.lastIndexOf("/tile/data/");
+      Optional<TilePath> tile = at <= 0 ? Optional.empty() : TilePath.parse(file.substring(at + 1));
+      if (tile.isEmpty() || tile.get().width() != TileClient.FULL_WIDTH) {
+        throw new Args.UsageException(
+            "--from needs full tiles like <dir>/<log name>/tile/data/x001/234, got " + file);
+      }
+      Path of = Path.of(file.substring(0, at));
+      if (log != null && !log.equals(of)) {
+        throw new Args.UsageException("--from names tiles of two logs: " + log + " and " + of);
+      }
+      log = of;
+      tiles.add(tile.get().index());
+    }
+    if (log == null || tiles.size() != DamagedTiles.Damage.values().length) {
+      throw new Args.UsageException("--from needs three tiles, separated by commas");
+    }
+    if (dir.toAbsolutePath().normalize().equals(log.toAbsolutePath().normalize().getParent())) {
+      throw new Args.UsageException("--out holds the tiles themselves: " + dir);
+    }
+    try {
+      DamagedTiles.write(new SavedLog(log), tiles, dir);
+    } catch (IOException e) {
+      throw new UncheckedIOException("fixtures corrupt failed", e);
+    }
+    out.println("expected\t" + dir.resolve(DamagedTiles.EXPECTED));
   }
 
   private static void fetch(Args a, LogInfo log, Path dir, int threads, PrintStream out)

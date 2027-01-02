@@ -9,26 +9,37 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import firstcert.app.coord.Auditor.Report;
 import firstcert.app.db.Db;
 import firstcert.app.db.JobResults;
 import firstcert.app.db.JobStore.LogRange;
+import firstcert.app.fixtures.DamagedTiles;
+import firstcert.app.fixtures.Faults;
+import firstcert.app.fixtures.FixtureServer;
 import firstcert.app.fixtures.SavedLog;
 import firstcert.app.pipeline.PipelineFixtures;
 import firstcert.app.pipeline.TestDb;
 import firstcert.ct.CheckpointInvalidException;
+import firstcert.ct.HttpTileSource;
 import firstcert.ct.LeafDecoder.DecodedTile;
 import firstcert.ct.LeafDecoder.Rejected;
 import firstcert.ct.LogEntry;
 import firstcert.ct.LogFiles;
 import firstcert.ct.MalformedEntryException.Reason;
+import firstcert.ct.TileClient;
 import firstcert.ct.TileSource;
+import java.net.URI;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Replays of the saved tiles, audited with the log's own checkpoint and hash tiles. */
 class AuditorIT {
@@ -107,6 +118,52 @@ class AuditorIT {
         TestDb.number(
             "SELECT count(*) FROM checkpoints WHERE log_id = ? AND tree_size = 1945694849",
             (int) log));
+  }
+
+  /** Three tiles that the log's server sends broken, each in another way (R51). */
+  @Test
+  void brokenTilesAreRejectedAndNamedAndTheRestIsProven(@TempDir Path dir) throws Exception {
+    List<Long> broken = List.of(FROM, FROM + 2, FROM + 4);
+    DamagedTiles.write(new SavedLog(PipelineFixtures.ROOT.resolve(LOG.name())), broken, dir);
+    long job;
+    try (HttpClient http = HttpClient.newHttpClient();
+        FixtureServer server = FixtureServer.start(PipelineFixtures.ROOT, dir, 0, Faults.NONE)) {
+      TileClient client = new TileClient(http, Duration.ofSeconds(5), "test");
+      URI base = URI.create("http://localhost:" + server.port() + "/");
+      job = job(HttpTileSource.at(client, base));
+    }
+
+    // Exactly the entries that the file beside the tiles names, with their reasons.
+    JsonNode expected = new ObjectMapper().readTree(dir.resolve("expected.json").toFile());
+    List<String> entries = new ArrayList<>();
+    for (JsonNode tile : expected.path("tiles")) {
+      for (int i = 0; i < tile.path("rejected").intValue(); i++) {
+        entries.add(
+            (tile.path("first_rejected_entry").longValue() + i)
+                + " "
+                + tile.path("reason_code").intValue());
+      }
+    }
+    assertEquals(1 + 128 + 1, entries.size());
+    assertEquals(
+        entries,
+        TestDb.query(
+            "SELECT entry_idx, reason FROM rejected_entries WHERE job_id = ? ORDER BY 1", job));
+    JobResults.Audit counts = new JobResults(TestDb.DB).audit(job);
+    assertTrue(counts.ok(), counts.toString());
+    assertEquals(entries.size(), counts.rejected());
+
+    // The signed log has other content, so the audit must fail, and name these three tiles.
+    Report r = audit(job);
+    assertFalse(r.passed());
+    assertEquals(0, r.gaps());
+    assertEquals(2, r.tiles().withoutRoot());
+    assertEquals(1, r.tiles().wrong());
+    assertEquals(TILES - 3, r.tiles().proven());
+    assertEquals(3, r.problems().size());
+    for (int i = 0; i < 3; i++) {
+      assertTrue(r.problems().get(i).contains("tile " + broken.get(i) + " "), r.toString());
+    }
   }
 
   @Test

@@ -1,0 +1,11 @@
+# For chaos/equal_resources_local.sh: one worker with all of the 8 CPUs and 4 GB. In total the same
+# units in work (16), parallel downloads (32) and heap (2,560 MB) as in compose.four2.yml.
+services:
+  worker:
+    cpus: 8
+    mem_limit: 4g
+    environment:
+      FC_MAX_UNITS: 16
+      FC_MAX_FETCH_PER_LOG: 32
+      FC_HEAP_LOG_SECONDS: 1
+      JAVA_OPTS: -Xmx2560m

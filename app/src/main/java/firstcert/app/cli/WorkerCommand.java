@@ -30,7 +30,8 @@ final class WorkerCommand {
     int threads = JobSupport.threads(a);
     GracefulStop.run(stop -> {
       Config config = Config.fromEnv(System.getenv());
-      try (Db db = Db.open(config, true)) {
+      try (HeapLog _ = new HeapLog(config.heapLogSeconds());
+          Db db = Db.open(config, true)) {
         JobStore store = new JobStore(db);
         Job job =
             store

@@ -1,0 +1,11 @@
+# For chaos/equal_resources_local.sh: four workers that share 8 CPUs and 4 GB. Each has what a worker
+# has anyway; it is written down so that it can be compared with compose.one8.yml.
+services:
+  worker:
+    cpus: 2
+    mem_limit: 1g
+    environment:
+      FC_MAX_UNITS: 4
+      FC_MAX_FETCH_PER_LOG: 8
+      FC_HEAP_LOG_SECONDS: 1
+      JAVA_OPTS: -Xmx640m

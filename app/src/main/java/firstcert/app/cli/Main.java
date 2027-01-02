@@ -87,7 +87,9 @@ public final class Main {
         fixtures fetch --log <name> --from <ISO> --to <ISO> [--out fixtures/slice/<name>] \
       [--threads 8]
         fixtures hash-tiles --log <name> --out <dir> --from-tile <n> --to-tile <n, exclusive>
-        fixture-server --dir fixtures/slice [--port 8081]
+        fixtures corrupt --from <tile>,<tile>,<tile> --out <dir>
+        fixture-server --dir fixtures/slice [--port 8081] [--replace <dir>] [--fail-rate <0..1>] \
+      [--latency-ms <n>] [--outage-after <s> --outage-for <s>] [--seed <n>]
         digest --job <id> [--save] [--reference results/raw/reference/<run_id>.json]
         audit --job <id> [--source http|fixtures [--fixtures-dir <dir>]] [--save]
         save-result --kind <kind> [--name <name>] < <JSON object>

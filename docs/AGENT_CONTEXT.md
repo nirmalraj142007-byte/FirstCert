@@ -81,8 +81,9 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   making a task fail. Closing waits for the tasks, so everything that runs in one must obey interrupts. Never write to the
   database from a virtual thread that may be interrupted: that closes the connection.
 - `app/fixtures`: `LogCopier` saves tiles as the log sent them (`fixtures fetch`), `SavedLog` is their layout (`.gz` = came with
-  Content-Encoding gzip), `FixtureServer` serves them and counts requests (`/stats`). `FC_LOG_BASE_URL` makes `--source http` read
-  from such a server. `db/JobResults`: digest, audit and comparison of jobs (`digest`).
+  Content-Encoding gzip), `FixtureServer` serves them and counts requests (`/stats`: asked for, served, refused). `FC_LOG_BASE_URL` makes `--source http` read
+  from such a server. It is the only place for faults of a log (`Faults`: refusals, latency, outage) and for replaced files (`--replace`);
+  they never touch `/stats` and `/healthz`. `DamagedTiles` (`fixtures corrupt`) breaks tiles and says what must be rejected, never by asking the decoder. `db/JobResults`: digest, audit and comparison of jobs (`digest`).
 - `app/pipeline/LogAccess`: the only place that asks a log again (`RetryPolicy`, one `CircuitBreaker` per log, Retry-After,
   10 minutes of patience, meaning of 403). Everything that reads a log over HTTP goes through it; never add another retry
   around it. `TileClient` asks once. Waiting uses `Ticker`, `FakeTicker` in tests.
@@ -98,8 +99,10 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
 - `web/`: `src/api/types.ts` is the shape of every answer, also of results files that are not written yet. `usePolling` is the only loader
   (`'once'` for everything but `/cluster`). `unitStates.ts` is the only map from unit state to colour. No `style` attribute (CSP). No number
   without data; `?state=` shows demo states with a label. `UnitLegend` explains the squares of `UnitGrid` and counts the units of each state.
-- `chaos/`: `reference_local.sh`, then `kill_local.sh` and `log_outage_local.sh` (`make reference-local`, `make kill-local`, `make outage-local`; `--trial <tiles>` keeps results out of
-  `results/`). They never delete a job or a volume and remove only containers they started; `lib.sh` has the shared part.
+- `chaos/`: `reference_local.sh`, then `kill_local.sh`, `log_outage_local.sh`, `zombie_local.sh`, `dbpause_local.sh`, `logfaults_local.sh`, `malformed_local.sh` and
+  `equal_resources_local.sh` (make targets `<name>-local`; `--trial <tiles>` keeps results out of `results/`, `--tiles <n>` is a shorter range that counts, with a reference of its own).
+  They never delete a job or a volume and remove only containers they started; `lib.sh` has the shared part. A full run counts whatever it shows:
+  one that ends early saves a failed result too (`ended_early`). Results files of failed tests are committed.
   Workers in Compose (profile `workers`) read one index file that the service `index` builds before they start.
 - `baselines/top500/`: the phished-brand list for phishing_catcher, made by `scripts/build_top500.py`; lines with `#` are its
   header. `eval/tiers/<n>.txt` (`watchlist tiers`): brand ids by rank, each file a prefix of the next.

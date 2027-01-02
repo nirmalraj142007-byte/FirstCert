@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: chaos-build build test fuzz-short stress ui-check web-dev up down logs fixtures fixtures-pack reference-local kill-local outage-local bench bench-quick jol jfr-local eval-count results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
+.PHONY: chaos-build build test fuzz-short stress ui-check web-dev up down logs fixtures fixtures-pack reference-local kill-local outage-local zombie-local dbpause-local logfaults-local malformed-local equal-local bench bench-quick jol jfr-local eval-count results results-check script-tests demo freeze aws-up aws-pause aws-down aws-check aws-secrets
 
 build:
 	./gradlew build
@@ -75,6 +75,25 @@ kill-local: chaos-build
 # Three workers over the slice, the log is away for three minutes.
 outage-local: chaos-build
 	chaos/log_outage_local.sh
+
+# Three workers, the second one frozen for 20 seconds.
+zombie-local: chaos-build
+	chaos/zombie_local.sh
+
+# Three workers, PostgreSQL stands still for 30 seconds.
+dbpause-local: chaos-build
+	chaos/dbpause_local.sh
+
+# Three workers and a slow log that refuses every fifth request, and everything for a minute.
+# FAULT_TILES: how much of the slice. Needs chaos/reference_local.sh --tiles of the same number once.
+FAULT_TILES := 1800
+
+logfaults-local: chaos-build
+	chaos/logfaults_local.sh --tiles $(FAULT_TILES)
+
+# Three workers and a log that sends three broken tiles.
+malformed-local: chaos-build
+	chaos/malformed_local.sh
 
 # Every path, engine and size. Needs a clean commit, 5 GB of free memory and an otherwise idle
 # machine, for about an hour.

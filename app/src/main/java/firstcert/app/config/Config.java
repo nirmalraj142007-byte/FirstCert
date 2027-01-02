@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
  *     for the logs themselves
  * @param resultsDir the published results (not the raw ones) that the API serves
  * @param maxUnits units that a worker processes at the same time
+ * @param heapLogSeconds how often a worker logs its heap; 0 for never
  */
 public record Config(
     String env,
@@ -27,6 +28,7 @@ public record Config(
     int heartbeatSeconds,
     int maxFetchPerLog,
     int maxUnits,
+    int heapLogSeconds,
     UnitScope.Kind scope,
     String indexDir,
     String webDir,
@@ -51,6 +53,7 @@ public record Config(
         integer(env, "FC_HEARTBEAT_SECONDS", 3, 1, Integer.MAX_VALUE),
         integer(env, "FC_MAX_FETCH_PER_LOG", 8, 1, Integer.MAX_VALUE),
         integer(env, "FC_MAX_UNITS", 4, 1, 16),
+        integer(env, "FC_HEAP_LOG_SECONDS", 0, 0, 3600),
         scope(str(env, "FC_SCOPE", "structured")),
         str(env, "FC_INDEX_DIR", "build/index"),
         str(env, "FC_WEB_DIR", "web/dist"),
@@ -132,6 +135,8 @@ public record Config(
         + maxFetchPerLog
         + ", maxUnits="
         + maxUnits
+        + ", heapLogSeconds="
+        + heapLogSeconds
         + ", scope="
         + scope
         + ", indexDir="

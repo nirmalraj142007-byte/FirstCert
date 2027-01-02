@@ -73,7 +73,8 @@ services:
     image: firstcert:local
     pull_policy: never
     profiles: [workers]
-    command: ["fixture-server", "--dir", "/fixtures", "--port", "8081"]
+    # FC_FIXTURE_ARGS: faults on purpose, for the scripts in chaos/.
+    command: fixture-server --dir /fixtures --port 8081 ${FC_FIXTURE_ARGS:-}
     environment:
       JAVA_OPTS: -Xmx128m
     mem_limit: 384m
@@ -118,6 +119,7 @@ services:
     environment:
       <<: *app-env
       FC_LOG_BASE_URL: http://fixture-log:8081/
+      FC_HEAP_LOG_SECONDS: ${FC_HEAP_LOG_SECONDS:-0}
       # Four units need up to 592 MiB; the rest of the 1,024 is for threads, buffers and code.
       JAVA_OPTS: -Xmx640m
     cpus: 2

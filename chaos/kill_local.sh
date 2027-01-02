@@ -10,33 +10,19 @@ cd "$(dirname "$0")/.."
 . chaos/lib.sh
 parse_args "$@"
 PREDICTED_S=15
+KIND=node_kill
 
 start_services
 
 find_reference
 create_job
 start_workers 3
-victim=$(docker compose ps -q --index 2 worker 2>/dev/null || true)
-victim=${victim:-$(docker ps -q --no-trunc -f name='^firstcert-worker-2$')}
-[ -n "$victim" ] || die "there is no container worker-2"
-owner=${victim:0:12} # the host name of the container, which is the worker's id
+second_worker
 survivors=$(grep -v "^$victim" <<<"$workers")
 
 # Under load: at least half of the units are done and worker-2 has unfinished ones.
-while true; do
-  IFS='|' read -r done_units units held_before others killed_at < <(sql -c "
-    SELECT count(*) FILTER (WHERE state = 'done'), count(*),
-      coalesce(string_agg(unit_id::text, ',' ORDER BY unit_id)
-        FILTER (WHERE state = 'leased' AND owner = '$owner'), ''),
-      count(*) FILTER (WHERE state = 'leased' AND owner <> '$owner'), clock_timestamp()
-    FROM work_units WHERE job_id = $job")
-  [ "$done_units" -lt "$units" ] || die "the job ended before the kill"
-  if [ $((done_units * 2)) -ge "$units" ] && [ -n "$held_before" ]; then
-    break
-  fi
-  [ "$(docker inspect -f '{{.State.Running}}' "$victim")" = true ] || die "worker-2 has ended by itself"
-  sleep 0.5
-done
+wait_for_progress 50 "$owner"
+killed_at=$clock
 docker kill --signal=KILL "$victim" >/dev/null
 say "killed worker-2 ($owner) with $done_units of $units units done; it held units $held_before, the others $others"
 
@@ -61,7 +47,7 @@ result=$(jq -n "${check_args[@]}" \
   # The prediction is shown but decides nothing: these are the checks.
   | .passed = ('"$CHECKS"' and (.units_held | length) > 0 and .not_reclaimed == 0)')
 
-save_failure node_kill_local
+save_result
 jq '{units_held: (.units_held | length), reclaim_s, reclaim_median_s, prediction_met, refetched_entries,
   missing_keys, extra_keys, changed_alerts, digest_match, open_units, bad_audits, audit_passed,
   tiles_proven, memory_peak_mib, passed}' <<<"$result"

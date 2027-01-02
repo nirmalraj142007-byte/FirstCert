@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 . chaos/lib.sh
 parse_args "$@"
 OUTAGE_S=180
+KIND=log_outage
 OPENED=3 # every worker's breaker at least once
 # So short that no request has timed out yet.
 [ "$TRIAL_TILES" = 0 ] || { OUTAGE_S=15; OPENED=0; }
@@ -20,13 +21,7 @@ create_job
 start_workers 3
 server=$(ids fixture-log)
 
-while true; do
-  IFS='|' read -r done_units units < <(sql -c "
-    SELECT count(*) FILTER (WHERE state = 'done'), count(*) FROM work_units WHERE job_id = $job")
-  [ "$done_units" -lt "$units" ] || die "the job ended before the outage"
-  [ $((done_units * 2)) -lt "$units" ] || break
-  sleep 0.5
-done
+wait_for_progress 50
 # Cut off and not stopped, because it would lose its count of requests.
 network=firstcert_default
 docker network disconnect "$network" "$server"
@@ -37,8 +32,7 @@ progress() { sql -c "SELECT (sum(done_upto - start_idx) / 256)::bigint FROM work
 sleep 5 # tiles that were fetched before are committed by now
 progress_start=$(progress)
 while [ $((SECONDS - stopped)) -lt $OUTAGE_S ]; do
-  # shellcheck disable=SC2086
-  [ "$(docker inspect -f '{{.State.Running}}' $workers | grep -c true)" = 3 ] || die "a worker has ended during the outage"
+  [ "$(running)" = 3 ] || die "a worker has ended during the outage"
   sleep 5
 done
 progress_end=$(progress)
@@ -58,12 +52,7 @@ given_back=$(sql -c "SELECT count(*) FROM work_units WHERE job_id = $job AND lea
 peak=$(memory_peak)
 check_job
 
-# What the workers counted themselves.
-# shellcheck disable=SC2086
-totals=$(for id in $workers; do docker logs "$id" 2>&1; done \
-  | jq -cR 'fromjson? | select(.breaker_open_total != null)
-      | {retries: (.retries | tonumber), opened: (.breaker_open_total | tonumber)}' \
-  | jq -cs '{workers: length, retries: (map(.retries) | add), opened: (map(.opened) | add)}')
+totals=$(worker_totals "$workers")
 say "$given_back units were given back; retries and breakers: $totals"
 
 result=$(jq -n "${check_args[@]}" --argjson units "$units" --argjson done_units "$done_units" \
@@ -76,7 +65,7 @@ result=$(jq -n "${check_args[@]}" --argjson units "$units" --argjson done_units 
   | .passed = ('"$CHECKS"' and .tiles_stored_in_outage == 0 and $totals.workers == 3
       and .breaker_open_total >= $expected)')
 
-save_failure log_outage_local
+save_result
 jq '{outage_s, resumed_after_s, units_given_back, retries, breaker_open_total, refetched_entries,
   missing_keys, extra_keys, changed_alerts, digest_match, open_units, bad_audits, audit_passed,
   tiles_proven, memory_peak_mib, passed}' <<<"$result"

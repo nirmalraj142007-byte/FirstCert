@@ -1,7 +1,6 @@
 package firstcert.ct;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import firstcert.ct.LeafDecoder.DecodedTile;
@@ -14,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
@@ -95,7 +95,11 @@ class DecoderFuzzTest {
         Map.of(
             "truncated-entry.bin", Reason.TRUNCATED,
             "oversized-length-prefix.bin", Reason.OVERSIZED,
-            "entry-type-7.bin", Reason.BAD_ENTRY_TYPE);
+            "entry-type-7.bin", Reason.BAD_ENTRY_TYPE,
+            // Four entries each, from "fixtures corrupt".
+            "truncated-last-entry.bin", Reason.TRUNCATED,
+            "length-over-64-kib.bin", Reason.OVERSIZED,
+            "broken-der.bin", Reason.BAD_DER);
     List<Path> seeds;
     try (Stream<Path> s = Files.list(Path.of("src/test/resources/fuzz-seeds/leaf"))) {
       seeds = s.sorted().toList();
@@ -103,12 +107,24 @@ class DecoderFuzzTest {
     assertEquals(expected.size(), seeds.size(), "every seed has an expected reason");
     for (Path seed : seeds) {
       DecodedTile d = decodeSafely(Files.readAllBytes(seed));
-      assertFalse(d.rejected().isEmpty(), seed.toString());
       assertEquals(
-          expected.get(seed.getFileName().toString()),
-          d.rejected().get(0).reason(),
-          seed.toString());
+          expected.get(seed.getFileName().toString()), firstReason(d).orElseThrow(), seed + "");
     }
+  }
+
+  /** Why the decoder, or else the reader of the certificates, rejects something of the tile. */
+  private static Optional<Reason> firstReason(DecodedTile d) {
+    if (!d.rejected().isEmpty()) {
+      return Optional.of(d.rejected().get(0).reason());
+    }
+    for (LogEntry e : d.entries()) {
+      try {
+        CertNames.extract(e);
+      } catch (MalformedEntryException ex) {
+        return Optional.of(ex.reason());
+      }
+    }
+    return Optional.empty();
   }
 
   /** Decoding returns or throws only MalformedEntryException; results are self-consistent. */

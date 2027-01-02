@@ -2,8 +2,8 @@
 """Regenerates every summary and chart from the raw outputs under results/raw.
 
     python3 scripts/regen.py             writes results/jmh_summary.csv, jol.csv, jfr_fix.csv and
-                                         predictions.csv, the charts, and the same as JSON for the
-                                         web page (jmh, jol, predictions, failure)
+                                         predictions.csv, failure.csv, scaleout.csv, the charts,
+                                         and JSON for the web page (jmh, jol, predictions, failure)
     python3 scripts/regen.py --check     writes to a temporary directory and compares, and
                                          looks for env, git_sha and run_id in every raw file
 
@@ -29,6 +29,8 @@ JFR_FIX = "jfr_fix.csv"
 PREDICTIONS = "predictions.csv"
 PREDICTIONS_JSON = "predictions.json"
 FAILURE_JSON = "failure.json"
+FAILURE = "failure.csv"
+SCALEOUT = "scaleout.csv"
 ORIGIN = ["run_id", "env", "git_sha"]
 # brands: asked for; actual_brands: what the list has; per: what is measured, a name or a log entry;
 # sample: how many of them; median_ns: over the names of the sample, where it was measured.
@@ -323,8 +325,12 @@ def predictions(jmh: list, jol: list, kills: list) -> list:
         add(recall + detector, share)
     add("Replay on one t4g.small, limited by the network", "about 10,000 entries/s")
     add("Replay with 4 workers instead of one", "at least 3.3 times as fast")
+    early = sum("ended_early" in k for k in kills)
+    kills = [k for k in kills if "ended_early" not in k]
     slowest = max(kills, key=lambda k: k["reclaim_s"], default=None)
     every = f"The worst of {len(kills)} kills on one machine." if kills else ""
+    if early:
+        every = f"{every} {early} more ended early, without numbers.".strip()
     compare(
         "Recovery after a node was killed", "at most 15 s",
         slowest, lambda k: k["reclaim_s"], "s", lambda v: v <= 15, every,
@@ -363,6 +369,85 @@ def write_failure_json(paths: list, path: Path) -> None:
     write_json(origin(runs[-1]) | {"runs": runs}, path)
 
 
+# One row for each test and run. recover_s: from the end of the disturbance to the first new tile, or
+# after a worker was lost, until the last of its units had a new owner. Empty: not measured.
+FAILURE_COLUMNS = [
+    "test", "broken", "passed", "recover_s", "alerts_missing", "alerts_extra", "alerts_changed",
+    "digest_match", "audit", "tiles", "tiles_proven", "entries_fetched_twice", "note", *ORIGIN,
+]  # fmt: skip
+
+
+def failure_row(r: dict) -> dict:
+    kind = r["kind"]
+    broken = {
+        "node_kill": lambda: "one of 3 workers killed",
+        "node_freeze": lambda: f"one of 3 workers frozen for {r['freeze_s']} s",
+        "database_pause": lambda: f"database stood still for {r['pause_s']} s",
+        "log_outage": lambda: f"log not reachable for {r['outage_s']} s",
+        "log_faults": lambda: f"log slow ({r['latency_ms'] / 1000:g} s an answer), {r['fail_rate']:.0%} of the"
+        f" requests refused, all of them for {r['outage_s']} s",
+        "malformed_tiles": lambda: f"{len(r['broken_tiles'])} broken tiles from the log",
+    }[kind]
+    note = {
+        "node_freeze": lambda: f"{r['units_given_up_by_itself'] + r['units_given_up_after_heartbeat']} units given"
+        f" up by the worker itself, {r['fenced_commits']} commits refused, {r['late_alerts']} late alerts",
+        "database_pause": lambda: f"no progress for {r['stall_s']:g} s, largest heap {r['heap_peak_mib']} of"
+        f" {r['heaps'][0]['heap_limit_mib']} MiB",
+        "log_faults": lambda: f"{r['tiles_refused']} requests refused, job took {r['job_s']} s",
+        "malformed_tiles": lambda: f"{r['rejected']} entries rejected, {r['rejected_expected']} expected;"
+        " the missing alerts are of rejected entries; the audit has to fail",
+    }.get(kind, lambda: "")
+    row = dict.fromkeys(FAILURE_COLUMNS, "") | {"test": kind, "passed": yes(r["passed"])} | origin(r)
+    if "ended_early" in r:
+        return row | {"broken": kind.replace("_", " "), "note": "ended early: " + r["ended_early"]}
+    named = [f"tile {t}" for t in r.get("tiles_named_by_audit", ())]
+    audit = {True: "passed", False: "failed", None: "not run"}[r.get("audit_passed")]
+    return row | {
+        "broken": broken(),
+        "recover_s": r.get("reclaim_s", r.get("resumed_after_s", "")),
+        "alerts_missing": r["missing_keys"],
+        "alerts_extra": r["extra_keys"],
+        "alerts_changed": r["changed_alerts"],
+        "digest_match": yes(r["digest_match"]),
+        "audit": audit + (": " + ", ".join(named) if named else ""),
+        "tiles": r["tiles"],
+        "tiles_proven": r.get("tiles_proven", ""),
+        "entries_fetched_twice": r["refetched_entries"],
+        "note": note(),
+    }
+
+
+def yes(value: bool) -> str:
+    return "yes" if value else "no"
+
+
+SCALEOUT_COLUMNS = [
+    "label", "setup", "workers", "cpus_per_worker", "memory_mib_per_worker", "units_at_once", "downloads_at_once",
+    "entries", "entries_per_s", "work_s", "wall_s", "memory_peak_mib", "collectors", "digest_match",
+    "audit", "passed", "series", "position", "note", *ORIGIN,
+]  # fmt: skip
+
+
+def scaleout_row(r: dict) -> dict:
+    """work_s and entries_per_s leave out the start of the processes; wall_s has it."""
+    row = dict.fromkeys(SCALEOUT_COLUMNS, "")
+    row |= {k: r[k] for k in SCALEOUT_COLUMNS if k in r} | {"passed": yes(r["passed"])}
+    if "ended_early" in r:
+        return row | {"note": "ended early: " + r["ended_early"]}
+    return row | {
+        "units_at_once": r["workers"] * r["units_at_once_per_worker"],
+        "downloads_at_once": r["workers"] * r["downloads_at_once_per_worker"],
+        "digest_match": yes(r["digest_match"]),
+        "audit": "passed" if r["audit_passed"] else "failed",
+    }
+
+
+def raw_json(folder: str) -> list:
+    """The raw JSON files of a folder, the oldest run first."""
+    docs = [json.loads(p.read_text()) for p in (RAW / folder).glob("*.json")]
+    return sorted(docs, key=lambda r: r["run_id"])
+
+
 def regenerate(out: Path) -> list:
     """Writes every published file that there are raw results for, and returns their names."""
     written = []
@@ -378,6 +463,12 @@ def regenerate(out: Path) -> list:
     if failures:
         write_failure_json(failures, out / FAILURE_JSON)
         written.append(FAILURE_JSON)
+        write_csv([failure_row(r) for r in raw_json("failure")], FAILURE_COLUMNS, out / FAILURE)
+        written.append(FAILURE)
+    scaleout = raw_json("scaleout")
+    if scaleout:
+        write_csv([scaleout_row(r) for r in scaleout], SCALEOUT_COLUMNS, out / SCALEOUT)
+        written.append(SCALEOUT)
     return written
 
 

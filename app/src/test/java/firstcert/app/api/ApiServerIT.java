@@ -111,6 +111,7 @@ class ApiServerIT {
             c.heartbeatSeconds(),
             c.maxFetchPerLog(),
             c.maxUnits(),
+            c.heapLogSeconds(),
             c.scope(),
             c.indexDir(),
             web.toString(),

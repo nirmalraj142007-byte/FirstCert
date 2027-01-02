@@ -225,7 +225,7 @@ class LogCopierTest {
     assertEquals(200, get("sycamore2027h1/checkpoint").statusCode());
     assertEquals(200, get("healthz").statusCode());
     assertEquals(
-        "data_tile_requests 1\nnot_found 0\n",
+        "data_tile_requests 1\ndata_tiles_served 1\ndata_tiles_refused 0\nnot_found 0\n",
         new String(get("stats").body(), StandardCharsets.UTF_8));
   }
 

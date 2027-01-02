@@ -16,6 +16,11 @@ RUN_ID = "20270101T000000Z-abcdef"
 
 
 ORIGIN = {"run_id": RUN_ID, "env": "local", "git_sha": "0" * 40}
+CHECKED = {
+    "missing_keys": 0, "extra_keys": 0, "changed_alerts": 0, "digest_match": True, "audit_passed": True,
+    "tiles": 10, "tiles_proven": 10, "refetched_entries": 256, "passed": True,
+}  # fmt: skip
+OUTAGE = {"kind": "log_outage", "outage_s": 180, "resumed_after_s": 37} | CHECKED
 
 
 def measurement(engine: str, brands: int, ns: float, **params) -> dict:
@@ -76,7 +81,7 @@ class ResultsCheckTest(unittest.TestCase):
                 self.check()
 
     def test_every_raw_file_needs_its_origin(self):
-        good = {"run_id": RUN_ID, "env": "local", "git_sha": "0" * 40, "digest": "ab"}
+        good = {"run_id": RUN_ID, "env": "local", "git_sha": "0" * 40} | OUTAGE
         path = self.results / "raw" / "failure" / f"log_outage_local_{RUN_ID}.json"
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps(good))
@@ -94,6 +99,50 @@ class ResultsCheckTest(unittest.TestCase):
             path.write_text(json.dumps({k: v for k, v in good.items() if k != missing}))
             with self.assertRaisesRegex(SystemExit, missing):
                 self.check()
+
+    def add_result(self, folder: str, doc: dict, nr: int = 0) -> None:
+        run_id = f"20270101T00000{nr}Z-abcdef"
+        path = self.results / "raw" / folder / f"x_{run_id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(ORIGIN | {"run_id": run_id} | doc))
+
+    def test_every_failure_test_has_a_row_also_a_failed_one(self):
+        broken = [{"tile": t} for t in (3, 5, 7)]
+        docs = [
+            OUTAGE,
+            {"kind": "node_freeze", "freeze_s": 20, "reclaim_s": 9.5, "units_given_up_by_itself": 4,
+             "units_given_up_after_heartbeat": 0, "fenced_commits": 0, "late_alerts": 0} | CHECKED,
+            {"kind": "malformed_tiles", "broken_tiles": broken, "rejected": 130, "rejected_expected": 130,
+             "tiles_named_by_audit": [3, 5, 7]}
+            | CHECKED | {"audit_passed": False, "tiles_proven": 7, "missing_keys": 1, "digest_match": False},
+            {"kind": "node_kill", "ended_early": "no worker is left", "passed": False},
+        ]  # fmt: skip
+        for nr, doc in enumerate(docs):
+            self.add_result("failure", doc, nr)
+        self.assertIn(regen.FAILURE, regen.regenerate(self.results))
+        outage, freeze, malformed, kill = self.rows(regen.FAILURE)
+        self.assertEqual(("37", "passed", "yes"), (outage["recover_s"], outage["audit"], outage["passed"]))
+        self.assertEqual("9.5", freeze["recover_s"])
+        self.assertIn("0 commits refused", freeze["note"])
+        self.assertEqual("failed: tile 3, tile 5, tile 7", malformed["audit"])
+        self.assertEqual(("", "1", "7"), tuple(malformed[k] for k in ("recover_s", "alerts_missing", "tiles_proven")))
+        self.assertEqual(("no", "ended early: no worker is left"), (kill["passed"], kill["note"]))
+        # Nothing was measured in it, but the predictions say that it happened.
+        rows = regen.predictions([], [], [docs[3] | ORIGIN])
+        self.assertIn("1 more ended early", next(r["note"] for r in rows if r["prediction"].startswith("Recovery")))
+
+    def test_every_replay_with_equal_resources_has_a_row(self):
+        run = {"label": "local, equal total resources", "setup": "four2", "workers": 4, "position": 2,
+               "cpus_per_worker": 2, "units_at_once_per_worker": 4, "downloads_at_once_per_worker": 8,
+               "entries_per_s": 30000, "work_s": 60.5, "wall_s": 70.1} | CHECKED  # fmt: skip
+        self.add_result("scaleout", run)
+        self.add_result("scaleout", {"kind": "equal_resources", "ended_early": "x", "passed": False}, 1)
+        self.assertIn(regen.SCALEOUT, regen.regenerate(self.results))
+        good, early = self.rows(regen.SCALEOUT)
+        self.assertEqual(("16", "32", "30000"), tuple(good[k] for k in ("units_at_once", "downloads_at_once", "entries_per_s")))
+        self.assertEqual(("local, equal total resources", "passed"), (good["label"], good["audit"]))
+        self.assertEqual(("no", "ended early: x"), (early["passed"], early["note"]))
+        self.assertIn("up to date", self.check())
 
     def test_the_page_gets_the_columns_of_the_summary_whatever_they_are(self):
         self.add_raw()

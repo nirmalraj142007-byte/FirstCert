@@ -1,0 +1,11 @@
+# For chaos/malformed_local.sh: single files served instead of those of fixtures/slice.
+services:
+  fixture-log:
+    command: fixture-server --dir /fixtures --port 8081 --replace /replaced
+    volumes:
+      - type: bind
+        source: ${FC_REPLACED_DIR}
+        target: /replaced
+        read_only: true
+        bind:
+          create_host_path: false
