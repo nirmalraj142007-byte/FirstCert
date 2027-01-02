@@ -16,9 +16,6 @@ import java.util.Map;
  * domain, which favours no detector (docs/eval_rules.md).
  */
 public final class DomainRanking {
-  /** Fixed by amendment 2: never change it. */
-  static final String TIE_BREAK = "firstcert-tie-break-v1:";
-
   private DomainRanking() {}
 
   /**
@@ -27,8 +24,11 @@ public final class DomainRanking {
    * @param score in the precision of the database, so that both give the same order
    * @param hash in lowercase hex, which has the order of the unsigned bytes
    */
-  record Place(float score, String hash) implements Comparable<Place> {
-    static Place of(String domain, double score) {
+  public record Place(float score, String hash) implements Comparable<Place> {
+    /** Comes before the domain in the hash. Fixed by amendment 2: never change it. */
+    public static final String TIE_BREAK = "firstcert-tie-break-v1:";
+
+    public static Place of(String domain, double score) {
       return new Place((float) score, tieBreak(domain));
     }
 
@@ -58,7 +58,7 @@ public final class DomainRanking {
       return HexFormat.of()
           .formatHex(
               MessageDigest.getInstance("SHA-256")
-                  .digest((TIE_BREAK + domain).getBytes(StandardCharsets.UTF_8)));
+                  .digest((Place.TIE_BREAK + domain).getBytes(StandardCharsets.UTF_8)));
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
     }

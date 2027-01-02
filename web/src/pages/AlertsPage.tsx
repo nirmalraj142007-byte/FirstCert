@@ -32,6 +32,10 @@ export default function AlertsPage() {
   return (
     <section>
       <h2 className="text-lg font-medium">Alerts</h2>
+      <p className="mt-2 max-w-2xl text-sm text-slate-600">
+        Alerts are suspicious names, not proven phishing. FirstCert sees only the names in new certificates, not the
+        websites, and harmless sites are among them.
+      </p>
       <label className="mt-3 flex items-center gap-2 text-sm text-slate-600">
         Day (UTC)
         <input
@@ -72,7 +76,7 @@ function AlertTable({ items }: { items: Alert[] }) {
   return (
     <>
       <p className="mb-2 text-sm text-slate-500">
-        {items.length === LIMIT ? `First ${LIMIT} alerts` : `Alerts: ${items.length}`}
+        {items.length === LIMIT ? `First ${LIMIT} domains` : `Domains: ${items.length}`}, each with its best alert
       </p>
       <table className="w-full border-collapse bg-white text-sm">
         <thead>

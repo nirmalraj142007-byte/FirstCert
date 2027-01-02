@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
  * @param logBaseUrl where workers and replays read tiles, as {@code <url><log name>/tile/...}; null
  *     for the logs themselves
  * @param resultsDir the published results (not the raw ones) that the API serves
+ * @param rateAllowlist address ranges without a rate limit in the API, as 10.0.0.0/8,192.0.2.1/32
  * @param maxUnits units that a worker processes at the same time
  * @param heapLogSeconds how often a worker logs its heap; 0 for never
  */
@@ -33,6 +34,7 @@ public record Config(
     String indexDir,
     String webDir,
     String resultsDir,
+    String rateAllowlist,
     String gitSha) {
 
   /** Builds a Config from the given environment map; invalid values name the variable. */
@@ -58,6 +60,7 @@ public record Config(
         str(env, "FC_INDEX_DIR", "build/index"),
         str(env, "FC_WEB_DIR", "web/dist"),
         str(env, "FC_RESULTS_DIR", "results"),
+        str(env, "FC_RATE_ALLOWLIST", ""),
         str(env, "FC_GIT_SHA", ""));
   }
 
@@ -145,6 +148,8 @@ public record Config(
         + webDir
         + ", resultsDir="
         + resultsDir
+        + ", rateAllowlist="
+        + rateAllowlist
         + ", gitSha="
         + gitSha
         + "]";

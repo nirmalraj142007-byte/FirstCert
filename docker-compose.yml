@@ -48,7 +48,10 @@ services:
         GIT_SHA: ${FC_GIT_SHA:-}
     image: firstcert:local
     command: ["api"]
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Address ranges without a rate limit; load/run.sh puts that of k6 here.
+      FC_RATE_ALLOWLIST: ${FC_RATE_ALLOWLIST:-}
     mem_limit: 1g
     ports:
       - "127.0.0.1:8080:8080"

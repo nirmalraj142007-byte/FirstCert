@@ -8,6 +8,8 @@ const backend = 'http://localhost:8080'
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
   plugins: [react(), tailwindcss()],
+  // No asset becomes a data: URL, which the Content-Security-Policy of the server would refuse.
+  build: { assetsInlineLimit: 0 },
   server: {
     proxy: {
       '/api': backend,

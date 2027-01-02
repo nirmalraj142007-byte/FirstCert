@@ -11,3 +11,4 @@ database_pause,database stood still for 30 s,yes,0.1,0,0,0,yes,passed,7366,7366,
 malformed_tiles,3 broken tiles from the log,yes,,0,0,0,yes,"failed: tile 8383900, tile 8385742, tile 8387583",7366,7363,0,"130 entries rejected, 130 expected; 0 alerts lost with them; the audit has to fail",20270102T080011Z-f5b3b8,local,70cf4b9e1c346e9dc5e8936407945a1e02151869
 node_kill,one of 3 workers killed,yes,11.0,0,0,0,yes,passed,7366,7366,18944,,20270102T080155Z-c00cc0,local,70cf4b9e1c346e9dc5e8936407945a1e02151869
 log_faults,"log slow (2 s an answer), 20% of the requests refused, all of them for 60 s",yes,8.5,0,0,0,yes,passed,1800,1800,0,"503 requests refused, job took 358 s",20270102T080931Z-41df6e,local,70cf4b9e1c346e9dc5e8936407945a1e02151869
+node_kill,"one of 3 workers killed, all detectors",yes,11.15,0,0,0,yes,passed,7366,7366,19712,,20270102T101403Z-b478b0,local,3f8be51255c9ac2bc505cac2a9b8322c91332c9f

@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import firstcert.app.config.Config;
 import firstcert.app.db.Db;
+import firstcert.app.eval.DomainRanking.Place;
 import firstcert.app.pipeline.PipelineFixtures;
 import firstcert.app.pipeline.TestDb;
 import firstcert.app.pipeline.UnitRunner;
@@ -96,6 +97,11 @@ class ApiServerIT {
   }
 
   static ApiServer serve(Db db, Path web, Path results, Supplier<Optional<BrandIndex>> index) {
+    return serve(db, web, results, "127.0.0.0/8", index); // tests ask more often than a client may
+  }
+
+  private static ApiServer serve(
+      Db db, Path web, Path results, String allowlist, Supplier<Optional<BrandIndex>> index) {
     Config c = Config.fromEnv(Map.of());
     // Port 0 picks a free port; the environment cannot ask for that.
     Config anyPort =
@@ -116,6 +122,7 @@ class ApiServerIT {
             c.indexDir(),
             web.toString(),
             results.toString(),
+            allowlist,
             c.gitSha());
     return ApiServer.start(anyPort, db, index);
   }
@@ -164,17 +171,21 @@ class ApiServerIT {
     JsonNode items = MAPPER.readTree(response.body()).get("items");
     long stored =
         TestDb.number(
-            "SELECT count(*) FROM alerts WHERE job_id = ? AND ct_day = ?::date", job, day);
+            "SELECT count(DISTINCT registrable) FROM alerts WHERE job_id = ? AND ct_day = ?::date",
+            job,
+            day);
     assertEquals(Math.min(200, stored), items.size());
-    double previousScore = Double.MAX_VALUE;
-    long previousId = 0;
+    Place previous = new Place(Float.MAX_VALUE, "");
+    int place = 0;
     Set<String> types = new HashSet<>();
     for (JsonNode a : items) {
       List<String> fields = new ArrayList<>();
       a.fieldNames().forEachRemaining(fields::add);
       assertEquals(
           List.of(
+              "place",
               "id",
+              "detector",
               "leaf_hash",
               "log",
               "entry_idx",
@@ -187,13 +198,13 @@ class ApiServerIT {
               "span",
               "score"),
           fields);
-      // The highest score first, then the lowest id.
+      // The highest score first, then the hash of the domain.
       double score = a.get("score").asDouble();
-      long id = a.get("id").asLong();
-      assertTrue(score < previousScore || (score == previousScore && id > previousId));
+      Place next = Place.of(a.get("registrable").asText(), score);
+      assertTrue(previous.compareTo(next) < 0);
       assertTrue(score >= SCORER.config().scoreFloor());
-      previousScore = score;
-      previousId = id;
+      previous = next;
+      assertEquals(++place, a.get("place").asInt());
       assertEquals("sycamore2027h1", a.get("log").asText());
       String type = a.get("match_type").asText();
       types.add(type);
@@ -250,18 +261,92 @@ class ApiServerIT {
   }
 
   @Test
-  void theNewestJobThatHasAlertsOfTheDayAnswers() throws Exception {
+  void theNewestJobThatHasAlertsOfTheDayAnswersAfterTenSecondsAtMost() throws Exception {
     String path = "/api/alerts?day=" + day + "&limit=1";
-    long first = items(path).get(0).get("id").asLong();
-
     TestDb.newJob(); // newer, without alerts
-    assertEquals(first, items(path).get(0).get("id").asLong());
+    long first = items(path).get(0).get("id").asLong();
+    assertEquals(job, jobOf(first));
 
     long newer = replay();
-    long expected =
-        TestDb.number(
-            "SELECT min(alert_id) FROM alerts WHERE job_id = ? AND ct_day = ?::date", newer, day);
-    assertEquals(expected, items(path).get(0).get("id").asLong());
+    // Nobody waits for the answers that are kept: a server without any.
+    ApiServer fresh = serve(TestDb.DB, () -> Optional.of(INDEX));
+    try {
+      long id = MAPPER.readTree(get(fresh, path).body()).get("items").get(0).get("id").asLong();
+      assertEquals(newer, jobOf(id));
+      assertEquals(200, get(fresh, "/api/alerts/" + id).statusCode());
+    } finally {
+      fresh.stop();
+    }
+  }
+
+  private static long jobOf(long alert) {
+    return TestDb.number("SELECT job_id FROM alerts WHERE alert_id = ?", alert);
+  }
+
+  /** 41 at once: the burst is 40. Neither the health check nor an allowed client is limited. */
+  @Test
+  void tooManyRequestsAreRefusedWithEveryHeaderButNotTheHealthCheck() throws Exception {
+    ApiServer limited = serve(TestDb.DB, dir(), dir(), "", () -> Optional.of(INDEX));
+    try {
+      List<HttpResponse<String>> refused = new ArrayList<>();
+      for (int i = 0; i < 200 && refused.isEmpty(); i++) {
+        HttpRequest spoofed =
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + limited.port() + "/api/none"))
+                .header("X-Forwarded-For", "192.0.2." + i)
+                .build();
+        HttpResponse<String> r = HTTP.send(spoofed, HttpResponse.BodyHandlers.ofString());
+        if (r.statusCode() == 429) {
+          refused.add(r);
+          assertTrue(i >= 40, "refused after " + i);
+        }
+      }
+      assertEquals(1, refused.size(), "another X-Forwarded-For must not make another client");
+      assertHeader(refused.getFirst(), "retry-after", "1");
+      assertSecurityHeaders(refused.getFirst());
+      for (int i = 0; i < 100; i++) {
+        assertEquals(200, get(limited, "/healthz").statusCode());
+      }
+      assertEquals(200, get(limited, "/api/cluster").statusCode(), "counted apart");
+    } finally {
+      limited.stop();
+    }
+    for (int i = 0; i < 100; i++) {
+      assertEquals(404, get("/api/none").statusCode());
+    }
+  }
+
+  @Test
+  void everyAnswerHasTheSecurityHeaders() throws Exception {
+    for (String path :
+        List.of(
+            "/",
+            "/alerts",
+            "/assets/app-1a2b.js",
+            "/favicon.svg",
+            "/healthz",
+            "/readyz",
+            "/none.js",
+            "/api/none",
+            "/api/alerts",
+            "/api/alerts/1",
+            "/api/alerts?day=" + day,
+            "/api/stats",
+            "/api/cluster",
+            "/api/results/none",
+            "/charts/none.svg")) {
+      assertSecurityHeaders(get(path));
+    }
+  }
+
+  private static void assertSecurityHeaders(HttpResponse<String> r) {
+    assertHeader(r, "x-content-type-options", "nosniff");
+    assertHeader(r, "referrer-policy", "no-referrer");
+    assertHeader(
+        r,
+        "content-security-policy",
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none';"
+            + " form-action 'none'");
+    assertTrue(r.headers().firstValue("access-control-allow-origin").isEmpty());
   }
 
   @Test
@@ -302,7 +387,7 @@ class ApiServerIT {
 
   @Test
   void apiPathsNeverFallBackToTheWebApp() throws Exception {
-    for (String path : List.of("/api", "/api/", "/api/nope", "/api/alerts/1", "/%61pi/nope")) {
+    for (String path : List.of("/api", "/api/", "/api/nope", "/api/alerts/x", "/%61pi/nope")) {
       HttpResponse<String> response = get(path);
       assertEquals(404, response.statusCode(), path);
       assertFalse(response.body().contains("root"), path);
@@ -377,7 +462,7 @@ class ApiServerIT {
     return send(server, "GET", path);
   }
 
-  private static HttpResponse<String> get(ApiServer at, String path) throws Exception {
+  static HttpResponse<String> get(ApiServer at, String path) throws Exception {
     return send(at, "GET", path);
   }
 

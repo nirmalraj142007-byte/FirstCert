@@ -3,6 +3,7 @@
 FirstCert finds lookalike phishing domains in public Certificate Transparency logs.
 
 - `make up`: PostgreSQL, a replay of saved log tiles, and the web page on http://localhost:8080
+- Alerts are suspicious names, not proven phishing
 - `make build`: build and all tests
 - `make results`: every summary and chart in `results/`, from the raw outputs in `results/raw/`
 - Predictions written down before any measurement: [preregistration.md](preregistration.md)

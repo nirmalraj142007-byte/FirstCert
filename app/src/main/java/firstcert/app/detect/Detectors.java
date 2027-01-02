@@ -242,11 +242,26 @@ public final class Detectors {
     return Integer.parseInt(withFloor.substring(withFloor.indexOf(':') + 1));
   }
 
+  public static final String FIRSTCERT = "firstcert";
+
+  /** The name of a detector in {@link #NAMES}. */
+  public static String nameOf(short id) {
+    return NAMES.entrySet().stream()
+        .filter(e -> e.getValue() == id)
+        .map(Map.Entry::getKey)
+        .findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("no detector " + id));
+  }
+
   /** The name of each detector in the API and on the command line. */
   public static final Map<String, Short> NAMES =
       Map.of(
-          "firstcert", FirstCert.ID,
-          "pc", PhishingCatcher.ID,
-          "pc_top500", PhishingCatcher.TOP500_ID,
-          "dnstwist", Dnstwist.ID);
+          FIRSTCERT,
+          FirstCert.ID,
+          "pc",
+          PhishingCatcher.ID,
+          "pc_top500",
+          PhishingCatcher.TOP500_ID,
+          "dnstwist",
+          Dnstwist.ID);
 }

@@ -1,12 +1,16 @@
 export type MatchType = 'EXACT' | 'TYPO' | 'APPROX'
 
-/** One item of GET /api/alerts, field for field. */
+/** One item of GET /api/alerts, field for field: a registrable domain with its best alert. */
 export interface Alert {
+  /** In the ranking of the day, from 1 on. */
+  place: number
   id: number
+  detector: 'firstcert' | 'pc' | 'pc_top500' | 'dnstwist'
   leaf_hash: string
   log: string
   entry_idx: number
-  ct_time: string
+  /** Null if the log gave an impossible time. */
+  ct_time: string | null
   name: string
   /** What the name looks like; null when that is the name itself. */
   skeleton: string | null

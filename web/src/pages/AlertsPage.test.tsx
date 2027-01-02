@@ -8,7 +8,9 @@ afterEach(() => vi.unstubAllGlobals())
 
 function alert(over: Partial<Alert>): Alert {
   return {
+    place: 1,
     id: 1,
+    detector: 'firstcert',
     leaf_hash: '00'.repeat(32),
     log: 'sycamore2027h1',
     entry_idx: 7,
@@ -109,6 +111,14 @@ describe('AlertsPage', () => {
     open()
     expect(screen.getByRole('status')).toHaveTextContent('Loading')
     expect(await screen.findByText('No alerts for this day')).toBeInTheDocument()
+  })
+
+  it('says that alerts are no proof, whatever the answer is', async () => {
+    stubFetch(200, { items: [alert({})] })
+    open()
+    expect(screen.getByText(/suspicious names, not proven phishing/)).toBeInTheDocument()
+    await screen.findByRole('table')
+    expect(screen.getByText(/suspicious names, not proven phishing/)).toBeInTheDocument()
   })
 
   it('shows the HTTP status of an error', async () => {

@@ -1,7 +1,7 @@
 {
- "run_id": "20270102T054822Z-570b06",
+ "run_id": "20270102T101403Z-b478b0",
  "env": "local",
- "git_sha": "d82b6e965e9c916c9edbae4ee3ec07b7d7890da2",
+ "git_sha": "3f8be51255c9ac2bc505cac2a9b8322c91332c9f",
  "columns": [
   "prediction",
   "predicted",
@@ -136,32 +136,32 @@
   {
    "prediction": "Recovery after a node was killed",
    "predicted": "at most 15 s",
-   "measured": "11.1 s",
+   "measured": "11.2 s",
    "result": "met",
-   "note": "The worst of 7 kills on one machine.",
-   "run_id": "20270101T061047Z-c7381a",
+   "note": "The worst of 8 kills on one machine.",
+   "run_id": "20270102T101403Z-b478b0",
    "env": "local",
-   "git_sha": "ef33823aed6dda09f4533c22bb8bb9bbed5537b9"
+   "git_sha": "3f8be51255c9ac2bc505cac2a9b8322c91332c9f"
   },
   {
    "prediction": "Alerts lost after a node was killed",
    "predicted": 0,
    "measured": 0,
    "result": "met",
-   "note": "The worst of 7 kills on one machine.",
-   "run_id": "20261231T155204Z-bc0d3d",
+   "note": "The worst of 8 kills on one machine.",
+   "run_id": "20270102T101403Z-b478b0",
    "env": "local",
-   "git_sha": "4d8b7ad45eb6812a46233c45f2c487adbe654851"
+   "git_sha": "3f8be51255c9ac2bc505cac2a9b8322c91332c9f"
   },
   {
    "prediction": "Alerts stored twice or added after a node was killed",
    "predicted": 0,
    "measured": 0,
    "result": "met",
-   "note": "The worst of 7 kills on one machine.",
-   "run_id": "20261231T155204Z-bc0d3d",
+   "note": "The worst of 8 kills on one machine.",
+   "run_id": "20270102T101403Z-b478b0",
    "env": "local",
-   "git_sha": "4d8b7ad45eb6812a46233c45f2c487adbe654851"
+   "git_sha": "3f8be51255c9ac2bc505cac2a9b8322c91332c9f"
   },
   {
    "prediction": "Embarrassing if it happens: FirstCert under 1.5 times phishing_catcher with the phished brands",

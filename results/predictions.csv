@@ -11,9 +11,9 @@ prediction,predicted,measured,result,note,run_id,env,git_sha
 "Recall at least 6 hours before the listing, 500 alerts a day: random order",about 0,,not measured yet,,,,
 "Replay on one t4g.small, limited by the network","about 10,000 entries/s",,not measured yet,,,,
 Replay with 4 workers instead of one,at least 3.3 times as fast,,not measured yet,,,,
-Recovery after a node was killed,at most 15 s,11.1 s,met,The worst of 7 kills on one machine.,20270101T061047Z-c7381a,local,ef33823aed6dda09f4533c22bb8bb9bbed5537b9
-Alerts lost after a node was killed,0,0,met,The worst of 7 kills on one machine.,20261231T155204Z-bc0d3d,local,4d8b7ad45eb6812a46233c45f2c487adbe654851
-Alerts stored twice or added after a node was killed,0,0,met,The worst of 7 kills on one machine.,20261231T155204Z-bc0d3d,local,4d8b7ad45eb6812a46233c45f2c487adbe654851
+Recovery after a node was killed,at most 15 s,11.2 s,met,The worst of 8 kills on one machine.,20270102T101403Z-b478b0,local,3f8be51255c9ac2bc505cac2a9b8322c91332c9f
+Alerts lost after a node was killed,0,0,met,The worst of 8 kills on one machine.,20270102T101403Z-b478b0,local,3f8be51255c9ac2bc505cac2a9b8322c91332c9f
+Alerts stored twice or added after a node was killed,0,0,met,The worst of 8 kills on one machine.,20270102T101403Z-b478b0,local,3f8be51255c9ac2bc505cac2a9b8322c91332c9f
 Embarrassing if it happens: FirstCert under 1.5 times phishing_catcher with the phished brands,does not happen,,not measured yet,,,,
 "Embarrassing if it happens: more than 5,000 alerts a day with under 5% precision at K",does not happen,,not measured yet,,,,
 Embarrassing if it happens: under 2 times as fast with 4 workers,does not happen,,not measured yet,,,,

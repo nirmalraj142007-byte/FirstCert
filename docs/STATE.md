@@ -1,6 +1,6 @@
 # State
 
-Current phase: 18, done. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
+Current phase: 19a, done. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -75,6 +75,21 @@ Current phase: 18, done. The matcher, its configuration, the watchlists and the 
 
   On one machine four small workers do about 17% less than a large one (46,839 against 56,737 entries/s on average) and need about 2.5 times the memory, since each has an index of its own. What costs the 17% was not taken apart; Java also chooses another collector for the small ones (serial, G1 for the large one). It says nothing about four machines: there the network is the limit, and that is measured on AWS. The load check refused the start twice (Windows at 19 and 21%, limit 15) and passed at 14.2%; right before the six replays Windows was at 16 to 24%, which is recorded with each of them but does not stop the series.
   The refusal of a commit with an old epoch did not happen in the freeze test, because of the rule of 8 s; it is shown by the integration tests of the leases only. Local checks on 2027-01-02 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, script-tests, results-check, make up and down.
+- 19a: the tools FirstCert is compared with, and the API. app: `detect/Detectors` (`firstcert`, `pc`, `pc_top500`, `dnstwist`), `KeywordTable`, `PermutationSet`, `FloorCheck`; migration V7 (`jobs.detectors`); `--detectors all|firstcert|<names with floors>` of `job create` and `replay --sink jdbc`; `scripts/gen_dnstwist.py`, `baselines/dnstwist/`, `scripts/compare_java_python.py`; amendment 6 with the floors 100 and 120. The image is GPL-3.0-only as a whole. API: `/api/alerts` by place of a registrable domain (`detector`, `k`, `own`, `brand`, `match_type`, `cursor`), `/api/alerts/<id>`, `/api/stats`, `RateLimiter` (`FC_RATE_ALLOWLIST`), security headers; `load/` with k6. Tests: `DetectorsTest`, `OneRowPerDomainIT`, `DetectorsMigrationIT`, `AlertsHandlerIT`, `RateLimiterTest`, `CachedTest` (R10, R24, R25, R26, R45, R71).
+  Java and the Python versions of December give the same scores for 10,000 names of the slice, with and without the points for Let's Encrypt.
+  Stored by job 66 on the slice of 31 December (two hours, one log, 1,885,696 entries), and the same for a day of both logs (47,382,161 entries):
+
+  | detector | rows | domains | rows a day, estimated |
+  |----------|------|---------|-----------------------|
+  | firstcert | 4,292 | 3,404 | 107,800 |
+  | pc, 100 and more | 3,977 | 1,599 | 99,900 |
+  | pc_top500, 120 and more | 7,601 | 5,418 | 191,000 |
+  | dnstwist | 201 | 137 | 5,100 |
+
+  The other three together: 296,000 a day, allowed 400,000. Speed with 2 CPUs and a heap of 640 MB, without a database, one-off: about 17,000 entries/s with firstcert alone and 11,500 with all; 325 and 381 MiB of heap in use.
+  Kill test with all detectors (20270102T101403Z-b478b0, env=local, commit 3f8be51): one of three workers killed with 59 of 116 units done, 4 units taken over, the last after 11.15 s (predicted at most 15); 16,071 alerts of the four detectors, digest equal to the reference 20270102T101223Z-bbd1d1, 0 missing, extra or changed; 7,366 of 7,366 tiles proven.
+  The load test runs on this commit; its numbers follow in the next one.
+  Headless Edge on `/`, `/alerts`, `/cluster` and `/bench`: no violation of the Content-Security-Policy (a page made to break it gave 3), and two open cluster tabs were never refused. 41 requests at once: 40 answered, 1 refused.
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -85,6 +100,9 @@ Current phase: 18, done. The matcher, its configuration, the watchlists and the 
 - `make up` / `make down` / `make logs`: Docker Compose; `make up` builds, waits for postgres, replays the fixtures in the foreground (once per database), then starts the api on http://localhost:8080 and waits until it is healthy (copy `.env.example` to `.env` first; `.env` is gitignored)
 - `./gradlew :app:run --args="api"`: the API and `web/dist` on `FC_HTTP_PORT`; needs PostgreSQL and `FC_DB_PASSWORD`; reads or builds the index in `FC_INDEX_DIR`
 - `curl 'localhost:8080/api/alerts?day=2026-12-21&limit=3'`: the fixture alerts (limit 1 to 200, default 50)
+- `curl 'localhost:8080/api/alerts?day=2026-12-31&detector=pc&k=2000&own=true&match_type=none'`: places of a day; the next page with `&cursor=<next_cursor>`. `curl localhost:8080/api/stats`: rows and domains of each day and detector, the last 31 days
+- `load/run.sh alerts smoke|rate_10|rate_50|rate_100|all [5m]`, `load/run.sh cluster [5m]`, `load/run.sh limit`: k6 against the API of `make up`, results in `results/raw/load/` (not for smoke); needs `./gradlew :app:installDist`
+- `job create --detectors all`, `chaos/reference_local.sh --detectors all`, `chaos/kill_local.sh --detectors all`; `job floors --job <id>`: whether each detector stored 2,000 domains of each day, otherwise that day needs a lower floor
 - `./gradlew :app:run --args="logs candidates --at 2027-03-19"`: tiled logs usable at a date
 - `./gradlew :app:run --args="tail --once --log sycamore2027h1"`: newest full tile, one line per entry (index, timestamp, type)
 - `./gradlew :app:run --args="names --tile ct/src/test/resources/tiles/sycamore2027h1/tile/data/x007/x600/365 --first-index 1945693440"`: one line per certificate name (index, ascii, registrable, or index, REJECTED, reason)
@@ -159,6 +177,7 @@ Current phase: 18, done. The matcher, its configuration, the watchlists and the 
 | 14 | 2027-01-01 | 2.0 | ~1.0 (est.) | 16b: cluster, results and bench pages | pass: a kill test watched on /cluster, 4 expired units seen and taken over within 11 s, every tile proven |
 | 15 | 2027-01-01 / 2027-01-02 | 2.0 | ~3.0 (est.) | 17: benchmark of all paths and engines, memory, flight recordings, null baseline, count of evaluation domains | pass: 36 combinations measured, 4 of the 5 predictions on speed and memory met, naive search missed (300 names/s, predicted at most 200); one allocation fix, 15.7 to 4.4 GB, same digest |
 | 15 | 2027-01-02 | 2.0 | ~3.0 (est.) | 18: freeze, database pause, faults of the log, broken tiles, equal resources | pass: no alert lost or changed in any test, every tile proven except the three broken ones, which the audit names; one large worker is about 17% faster than four small ones with the same resources |
+| 15 | 2027-01-02 | 2.0 | ~2.5 (est.) | 19a: detectors of the comparison, alerts by place, statistics, rate limit, headers, load test | open until the load test and CI |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 
@@ -254,8 +273,10 @@ Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`)
 - Known limits of TYPO: only the registrable label is searched, only tokens of 5 to 26 characters, so a 4-letter typo of a 5-letter brand is not found.
 - The edit distance is not stored in `alerts`; the score includes it.
 - `replay --reuse` (and so `make up`) compares range, watchlist and scorer (configuration and `Scorer.RULES_VERSION`, which must be raised when the scoring code changes), not the version of the matching code: after a change of that code alone the old job is shown until its volume is removed.
-- When app starts to use `:phishing-catcher`, the Docker image becomes GPL-3.0 as a whole; docs/licences.md lists what that change must do.
-- Phase 19a and the evaluator: the original adds 10 points for Let's Encrypt certificates outside the scoring function; our comparison must do the same. Names must also be lowercased first, as its callback does.
+- Floor 2.80 of FirstCert lets nearly every certificate for a single vercel.app address through (1,602 rows from 1,695 certificates on 10 December). Such certificates come in waves, so the rows a day vary: 47,828 on 10 December, about 108,000 on 31 December. The model is frozen; nothing is changed.
+- The evaluator must add the 10 points for Let's Encrypt when it scores evaluation domains from their certificates, as `Detectors` does.
+- Safety rule of amendment 6: after every replay of an evaluation day run `job floors --job <id>`. On the two-hour slice pc has only 1,599 domains; that says nothing about a whole day.
+- Behind Docker on the laptop the API sees one client, the gateway: all local programs share one limit. On AWS it has to be checked that the API sees the real addresses (phase 19b).
 - 268 of the benchmark's 1,000 names belong to listed domains and end at the Tranco check, for every engine alike.
 - web/ pins TypeScript 6.0.3 (typescript-eslint does not support 7.x yet); see DECISIONS.md.
 - `docker compose up --build` is slow on a cold cache (image pulls plus Gradle build, several minutes).
@@ -283,6 +304,6 @@ Domains that meet rules 1 and 2 of docs/eval_rules.md so far (`make eval-count`)
 - Nothing sets a unit to 'inconsistent'; `audit` writes its verdict to `unit_audits.root_ok` only. A repair would have to decide what a replay does with such a unit: today `Worker` would wait for it for ever.
 - A replay job from before V5 keeps the alerts that were stored then, and `replay --reuse` and `make up` go on showing it.
 - `./gradlew build` needs Docker (Testcontainers) since phase 5.
-- `/api/alerts` shows one job per day: a later, shorter job with alerts of a day hides a longer one.
+- `/api/alerts` shows one job per day and detector: a later, shorter job with alerts of a day hides a longer one.
 - The API has no authentication; Compose publishes it on 127.0.0.1 only. The api container has no restart policy and needs the database when it starts.
 - Actual hours for phases 1 to 3 are not known to the agent; owner to fill in the gate table.

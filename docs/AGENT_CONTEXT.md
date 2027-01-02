@@ -98,6 +98,10 @@ Root package `firstcert` (no domain is claimed). All build logic is in the root
   Each `TileResult` carries the root of the entries that were really processed, or null.
 - `app/retrohunt/AddedBrands`: brands after the frozen watchlist, in a file outside `data/watchlist/`, append-only. A retro-hunt
   stores only alerts of these (`CertificateMatcher.ofAddedBrands`).
+- `app/api`, alerts: `AlertQueries.ranking` is `DomainRanking` in SQL (a place per registrable domain and day): change both, `AlertsHandlerIT` compares
+  them. Filters choose among the first k places and change none; a cursor holds job, score and hash. Answers about finished jobs stay in `Cached`,
+  others 10 s. `RateLimiter` knows a client only by the address of its connection, never by a header; `/healthz` has no limit. `Responses.send`
+  alone writes headers. `load/run.sh` runs k6 (pinned image) from an address on `FC_RATE_ALLOWLIST`.
 - `app/api`: `ClusterMonitor` is the only thing that reads the database for `/api/cluster`, once a second for each job at most. Owners
   (host names) never leave the server, only `worker <n>`. Show nothing there that the database does not know. `/api/results/<name>` and
   `/charts/` serve the published files of `FC_RESULTS_DIR` (`results`, in the image without `raw`).

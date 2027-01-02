@@ -1,0 +1,70 @@
+{
+  "run_id" : "20270102T101403Z-b478b0",
+  "env" : "local",
+  "git_sha" : "3f8be51255c9ac2bc505cac2a9b8322c91332c9f",
+  "kind" : "node_kill",
+  "workers" : 3,
+  "units" : 116,
+  "units_done_at_kill" : 59,
+  "units_of_others_at_kill" : 8,
+  "units_held_before_kill" : [ 3976, 3978, 3983, 3987 ],
+  "units_held" : [ {
+    "unit_id" : 3976,
+    "epoch" : 1,
+    "entries_left" : 1024,
+    "alerts_at_takeover" : 122,
+    "reclaim_s" : 8.48
+  }, {
+    "unit_id" : 3978,
+    "epoch" : 1,
+    "entries_left" : 6144,
+    "alerts_at_takeover" : 71,
+    "reclaim_s" : 9.61
+  }, {
+    "unit_id" : 3983,
+    "epoch" : 1,
+    "entries_left" : 14336,
+    "alerts_at_takeover" : 18,
+    "reclaim_s" : 9.77
+  }, {
+    "unit_id" : 3987,
+    "epoch" : 1,
+    "entries_left" : 16384,
+    "alerts_at_takeover" : 0,
+    "reclaim_s" : 11.15
+  } ],
+  "not_reclaimed" : 0,
+  "reclaim_s" : 11.15,
+  "reclaim_median_s" : 9.69,
+  "predicted_reclaim_s" : 15,
+  "prediction_met" : true,
+  "job_id" : 66,
+  "detectors" : "firstcert,pc:100,pc_top500:120,dnstwist",
+  "range" : [ {
+    "log" : "sycamore2027h1",
+    "from" : 2145807104,
+    "to" : 2147692800
+  } ],
+  "reference_run_id" : "20270102T101223Z-bbd1d1",
+  "tile_requests" : 7443,
+  "tiles_served" : 7443,
+  "tiles" : 7366,
+  "requests_not_found" : 0,
+  "refetched_entries" : 19712,
+  "alerts" : 16071,
+  "digest" : "9c57187bc95aac05afbe1ab443f53b1ea451cbfa191288c9c75ff1ab707379aa",
+  "digest_match" : true,
+  "missing_keys" : 0,
+  "extra_keys" : 0,
+  "changed_alerts" : 0,
+  "open_units" : 0,
+  "bad_audits" : 0,
+  "processed" : 1885696,
+  "rejected" : 0,
+  "audit_run_id" : "20270102T101403Z-6a5523",
+  "audit_passed" : true,
+  "tiles_proven" : 7366,
+  "root_ok_units" : 116,
+  "memory_peak_mib" : 2589,
+  "passed" : true
+}

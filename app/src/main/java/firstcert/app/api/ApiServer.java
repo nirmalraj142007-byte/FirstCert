@@ -3,6 +3,7 @@ package firstcert.app.api;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import firstcert.app.api.RateLimiter.Limit;
 import firstcert.app.config.Config;
 import firstcert.app.db.AlertQueries;
 import firstcert.app.db.ClusterQueries;
@@ -12,6 +13,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,6 +26,7 @@ public final class ApiServer {
   private static final Logger LOG = LoggerFactory.getLogger(ApiServer.class);
   private static final int STOP_SECONDS = 2;
   private static final String CHARTS = "/charts/";
+  private static final String CLUSTER = "/api/cluster";
 
   private final HttpServer server;
   private final ExecutorService executor;
@@ -48,6 +51,8 @@ public final class ApiServer {
     AlertQueries queries = new AlertQueries(db);
     HttpHandler health = new HealthHandler(queries, index);
     HttpHandler alerts = new AlertsHandler(queries);
+    HttpHandler stats = new StatsHandler(queries, Clock.systemUTC());
+    RateLimiter limiter = new RateLimiter(c.rateAllowlist());
     Path published = Path.of(c.resultsDir());
     HttpHandler cluster =
         new ClusterHandler(
@@ -63,9 +68,19 @@ public final class ApiServer {
             handle(
                 x,
                 switch (x.getRequestURI().getPath()) {
-                  case "/healthz", "/readyz" -> health;
-                  case "/api/alerts" -> alerts;
-                  case "/api/cluster" -> cluster;
+                  // The health check of the container has no limit.
+                  case "/healthz" -> health;
+                  case String p
+                      when !limiter.allows(
+                          x.getRemoteAddress().getAddress(),
+                          p.equals(CLUSTER) ? Limit.CLUSTER : Limit.NORMAL) ->
+                      ApiServer::tooMany;
+                  case "/readyz" -> health;
+                  case "/api/stats" -> stats;
+                  case CLUSTER -> cluster;
+                  case String p
+                      when p.equals(AlertsHandler.PATH) || p.startsWith(AlertsHandler.PATH + "/") ->
+                      alerts;
                   case String p when p.startsWith(ResultsHandler.PREFIX) -> results;
                   // API paths never fall back to the web app.
                   case String p when p.equals("/api") || p.startsWith("/api/") ->
@@ -79,6 +94,11 @@ public final class ApiServer {
     ApiServer api = new ApiServer(server, executor);
     LOG.info("listening on port {}, web files from {}", api.port(), c.webDir());
     return api;
+  }
+
+  private static void tooMany(HttpExchange x) throws IOException {
+    x.getResponseHeaders().set("Retry-After", "1");
+    Responses.error(x, 429, "too_many_requests");
   }
 
   private static void handle(HttpExchange x, HttpHandler handler) {
