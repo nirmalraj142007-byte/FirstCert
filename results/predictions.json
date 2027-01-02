@@ -1,7 +1,7 @@
 {
- "run_id": "20270101T155457Z-cdf94b",
+ "run_id": "20270102T054822Z-570b06",
  "env": "local",
- "git_sha": "4a268ea312f28a403b7c94e868a3eba9505a4466",
+ "git_sha": "d82b6e965e9c916c9edbae4ee3ec07b7d7890da2",
  "columns": [
   "prediction",
   "predicted",
@@ -16,32 +16,32 @@
   {
    "prediction": "Index, exact and typo matches, 200,000 brands, one core",
    "predicted": "at least 50,000 names/s",
-   "measured": null,
-   "result": "not measured yet",
+   "measured": "104,185 names/s",
+   "result": "met",
    "note": null,
-   "run_id": null,
-   "env": null,
-   "git_sha": null
+   "run_id": "20270102T054822Z-570b06",
+   "env": "local",
+   "git_sha": "d82b6e965e9c916c9edbae4ee3ec07b7d7890da2"
   },
   {
    "prediction": "Index with approximate matches, 200,000 brands, median",
    "predicted": "at most 40 µs per name",
-   "measured": null,
-   "result": "not measured yet",
+   "measured": "10 µs",
+   "result": "met",
    "note": null,
-   "run_id": null,
-   "env": null,
-   "git_sha": null
+   "run_id": "20270102T054822Z-570b06",
+   "env": "local",
+   "git_sha": "d82b6e965e9c916c9edbae4ee3ec07b7d7890da2"
   },
   {
    "prediction": "Naive search, exact matches, 200,000 brands",
    "predicted": "at most 200 names/s",
-   "measured": "318 names/s",
+   "measured": "300 names/s",
    "result": "missed",
    "note": null,
-   "run_id": "20261226T171340Z-7aad84",
+   "run_id": "20270102T054822Z-570b06",
    "env": "local",
-   "git_sha": "0edfeb2c0f3d520a90beba1e59d0ed3f246e2435"
+   "git_sha": "d82b6e965e9c916c9edbae4ee3ec07b7d7890da2"
   },
   {
    "prediction": "Memory of the index, 200,000 brands",
