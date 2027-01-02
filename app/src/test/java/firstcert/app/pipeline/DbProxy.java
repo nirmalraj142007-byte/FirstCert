@@ -1,5 +1,6 @@
 package firstcert.app.pipeline;
 
+import com.google.errorprone.annotations.concurrent.GuardedBy;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -7,6 +8,8 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -38,8 +41,10 @@ public final class DbProxy implements AutoCloseable {
   private final AtomicInteger cuts = new AtomicInteger();
   private volatile Supplier<Cut> plan = () -> Cut.NONE;
   private volatile Runnable afterStored = () -> {};
-  private volatile boolean down;
-  private final AtomicInteger generation = new AtomicInteger();
+  private final Set<Connection> open = ConcurrentHashMap.newKeySet();
+
+  @GuardedBy("this")
+  private boolean down;
 
   public DbProxy(String host, int port) throws IOException {
     this.host = host;
@@ -62,10 +67,13 @@ public final class DbProxy implements AutoCloseable {
     afterStored = r;
   }
 
-  /** Cuts all connections and refuses new ones, or ends that. */
-  public void down(boolean isDown) {
+  /**
+   * Cuts all connections and refuses new ones, or ends that. When it returns, nothing passes any
+   * more on a connection from before.
+   */
+  public synchronized void down(boolean isDown) {
     down = isDown;
-    generation.incrementAndGet();
+    open.forEach(Connection::close);
   }
 
   public int cuts() {
@@ -75,19 +83,23 @@ public final class DbProxy implements AutoCloseable {
   private void accept() {
     while (!listener.isClosed()) {
       try {
-        Socket client = listener.accept();
-        if (down) {
-          client.close();
-          continue;
-        }
-        Connection c = new Connection(client, new Socket(host, port), generation.get());
-        Thread.ofVirtual().start(c::fromClient);
-        Thread.ofVirtual().start(c::fromServer);
-        Thread.ofVirtual().start(c::watch);
+        connect(listener.accept());
       } catch (IOException e) {
         // Closed, or a client that is gone already.
       }
     }
+  }
+
+  /** Not at the same time as {@link #down}, which would miss this connection. */
+  private synchronized void connect(Socket client) throws IOException {
+    if (down) {
+      client.close();
+      return;
+    }
+    Connection c = new Connection(client, new Socket(host, port));
+    open.add(c);
+    Thread.ofVirtual().start(c::fromClient);
+    Thread.ofVirtual().start(c::fromServer);
   }
 
   private static boolean hasCommit(byte[] bytes, int length) {
@@ -106,14 +118,12 @@ public final class DbProxy implements AutoCloseable {
   private final class Connection {
     private final Socket client;
     private final Socket server;
-    private final int born;
     private volatile Cut cut = Cut.NONE;
     private volatile boolean silent;
 
-    Connection(Socket client, Socket server, int born) {
+    Connection(Socket client, Socket server) {
       this.client = client;
       this.server = server;
-      this.born = born;
     }
 
     void fromClient() {
@@ -168,18 +178,8 @@ public final class DbProxy implements AutoCloseable {
       }
     }
 
-    void watch() {
-      try {
-        while (born == generation.get() && !client.isClosed()) {
-          Thread.sleep(5);
-        }
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-      }
-      close();
-    }
-
     private void close() {
+      open.remove(this);
       try (client;
           server) {
         // Both are closed here.
