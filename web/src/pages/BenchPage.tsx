@@ -152,6 +152,9 @@ function Runs({ table, title, children }: { table: ResultTable; title: string; c
     const columns = table.columns.filter((c) => !ORIGIN.includes(c) && rows.some((r) => r[c] !== null))
     return (
       <Card key={run} title={title}>
+        <p className="mb-1 text-xs text-slate-500">
+          Measured on: {show(rows[0]?.env)} · run {run} · commit {show(rows[0]?.git_sha).slice(0, 12)}
+        </p>
         <p className="mb-2 text-sm text-slate-600">{children}</p>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
@@ -177,9 +180,6 @@ function Runs({ table, title, children }: { table: ResultTable; title: string; c
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Measured on: {show(rows[0]?.env)} · run {run} · commit {show(rows[0]?.git_sha).slice(0, 12)}
-        </p>
       </Card>
     )
   })
