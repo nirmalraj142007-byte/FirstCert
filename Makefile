@@ -95,6 +95,11 @@ logfaults-local: chaos-build
 malformed-local: chaos-build
 	chaos/malformed_local.sh
 
+# The same work with one worker of 8 CPUs and 4 GB and with four of 2 CPUs and 1 GB, three times
+# each, in turns. About 10 minutes; needs 6 GB of free memory and an otherwise idle machine.
+equal-local: chaos-build
+	chaos/equal_resources_local.sh
+
 # Every path, engine and size. Needs a clean commit, 5 GB of free memory and an otherwise idle
 # machine, for about an hour.
 bench:

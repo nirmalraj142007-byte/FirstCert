@@ -1,6 +1,6 @@
 # State
 
-Current phase: 17, done. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
+Current phase: 18; only the equal-resources test (`make equal-local`) has not run yet, it waits for the owner. The matcher, its configuration, the watchlists and the phishing_catcher port are frozen since 2026-12-29 (tag `frozen-v1` on db095ef). Scorer v3 is the default (amendment 5, floor 2.80). The main number is recall at 2,000 alerts a day, with 500 a day (own domains only for FirstCert) beside it.
 
 ## Phases done
 - 0a: Gradle 9.9.4 wrapper, version catalog, modules core/ct/app/bench, Error Prone + NullAway + Spotless, test tasks (`test`/`stressTest`/`fuzzTest`), CLI `firstcert version|selfcheck`, `Config.fromEnv`, JSON logback, CI with secret scan (R59, R83).
@@ -51,6 +51,18 @@ Current phase: 17, done. The matcher, its configuration, the watchlists and the 
   Kill run with audit 20270101T072147Z-686c93: 4 units reclaimed in 7.4 to 9.3 s, digest equal, 7,366 of 7,366 tiles proven, 19,968 entries read twice. Local checks on 2027-01-01 passed: build (10000 jqwik tries), app tests with `FC_SCOPE=executor`, fuzz-short, stress, ui-check, script-tests, results-check, make up and down.
 - 17: measurements. bench: `MatchBench` (replaces `ContainmentBench`), `BenchWatchlists`, `SliceTiles`, `EntryMatcher`, `JolReport`, `JfrAllocations`. app: `detect/NullDetector`, `EvalCount`, commands `eval count` and `null-counts`. Scripts: `bench.py` (was `bench_quick.py`), `jol_report.py`, `jfr_local.sh`, `jfr_fix.py`, `eval_count.sh`; `regen.py` also writes `jol.csv`, `jfr_fix.csv`, `predictions.csv` and `charts/paths.svg`. The bench page shows all of it. `TileClient.readCapped` allocates 72% less. Before that, in commits of their own: `UnitLegend`, the limit for a silent network, the check of five phished-brand labels. Tests: `NullDetectorTest`, `EvalCountTest`, `NullCountsCommandTest`, `TileClientTest`, `UnknownCommitIT`, `test_regen.py` (R11, R24, R26, R40, R41, R42, R69).
   Recording of the two-hour slice (20270101T155348Z-838dbe, local): 1,885,696 entries in 27 s, 0.84 s of GC pauses in total, the longest 11.1 ms. The lookup in the delete-key table takes the most CPU time (about a third of the samples): random reads in a table of 140 MB. Most of the remaining allocation is BouncyCastle parsing certificates.
+- 18: more failure tests. app: `fixtures/Faults` (refusals, latency, outage; options of `fixture-server`, in Compose through `FC_FIXTURE_ARGS`), `fixture-server --replace <dir>`, `/stats` with served and refused tiles; `DamagedTiles` (`fixtures corrupt`); `HeapLog` (`FC_HEAP_LOG_SECONDS`). Scripts `chaos/zombie_local.sh`, `dbpause_local.sh`, `logfaults_local.sh`, `malformed_local.sh`, `equal_resources_local.sh` on a shared `chaos/lib.sh`; `regen.py` writes `results/failure.csv` and `scaleout.csv`. Three fuzz seeds of broken entries. Tests: `FixtureServerFaultsTest`, `AuditorIT.brokenTilesAreRejectedAndNamedAndTheRestIsProven` (R44, R48, R49, R50, R51, R67).
+  Full runs of 2027-01-02 (env=local, three workers, commit 70cf4b9), each the first and only one:
+
+  | test | run | what happened | missing / extra / changed alerts | audit |
+  |------|-----|---------------|----------------------------------|-------|
+  | one worker frozen for 20 s | 20270102T075622Z-2247fc | 4 units taken over, the last after 11.0 s; the frozen worker gave all 4 up by itself: 0 refused commits, 0 late alerts | 0 / 0 / 0 | 7,366 of 7,366 tiles |
+  | database stands still for 30 s | 20270102T075815Z-31bb74 | no worker ended; nothing stored for 30.2 s, 0.1 s after the pause again; 15 units taken over, 77,568 entries read twice; largest heap 582 of 618 MiB, 480 in the pause | 0 / 0 / 0 | 7,366 of 7,366 |
+  | three broken tiles | 20270102T080011Z-f5b3b8 | 130 entries rejected as expected, 1,885,566 processed | 0 / 0 / 0 | fails as it must, names exactly the three tiles, proves 7,363 |
+  | one worker killed | 20270102T080155Z-c00cc0 | 4 units taken over, the last after 11.0 s (predicted at most 15) | 0 / 0 / 0 | 7,366 of 7,366 |
+  | slow log, 20% refused, 60 s outage | 20270102T080931Z-41df6e | first 1,800 tiles, reference 20270102T080307Z-7a3fe9; 503 requests refused, 503 retries, breakers opened 3 times; 8.5 s after the outage new tiles again; 358 s in total | 0 / 0 / 0 | 1,800 of 1,800 |
+
+  The refusal of a commit with an old epoch did not happen in the freeze test, because of the rule of 8 s; it is shown by the integration tests of the leases only. Local checks on 2027-01-02 passed: build (10000 jqwik tries), fuzz-short, stress, ui-check, script-tests, results-check.
 
 ## Commands
 - `make build` / `make test` / `make fuzz-short` (jqwik 10000 tries) / `make stress`
@@ -96,7 +108,9 @@ Current phase: 17, done. The matcher, its configuration, the watchlists and the 
 - `make fixtures`: 31 December 2026, 10:00 to 12:00 UTC of sycamore2027h1 into `fixtures/slice` (not in git): 7,366 tiles, 1,885,696 entries, about 1.2 GB, about 20 minutes; run again it goes on where it stopped. `make fixtures-pack`: parts under 2 GB for a release, needs `zstd`
 - `make reference-local`, then `make kill-local` (needs `jq`, a clean commit, ports 5432 free or `make up` running): one worker over the slice, then three with the second one killed; results in `results/raw/reference/` and `results/raw/failure/`. The reference job has to stay in the database. `chaos/kill_local.sh --trial 1600` (after `chaos/reference_local.sh --trial 1600`) takes under a minute and writes only to `build/chaos/`, where the logs of every run are too
 - `make outage-local` (like `kill-local`, about 5 minutes): three workers, the log is cut off the network for 3 minutes at half of the job; result in `results/raw/failure/`. `--trial 1600` cuts it for 15 s only
-- After a kill or outage test run `make results` and commit `results/failure.json` with the raw files, or results-check (and CI) fails. The page shows the digest of that job only after the next `make up`
+- `make zombie-local`, `make dbpause-local`, `make malformed-local` (about 2 minutes each) and `make logfaults-local` (about 7 minutes, 1,800 tiles; needs `chaos/reference_local.sh --tiles 1800` once): like `kill-local`
+- `make equal-local`: one worker with 8 CPUs and 4 GB against four with 2 CPUs and 1 GB, three times each, in turns; about 10 minutes, needs 6 GB of free memory and an idle machine; results in `results/raw/scaleout/`
+- After a failure test run `make results` and commit `results/failure.json` with the raw files, or results-check (and CI) fails. The page shows the digest of that job only after the next `make up`
 - `curl -s 'localhost:8080/api/cluster?job=27'`: workers, units and audit of a job (without `job` the newest); `curl -s localhost:8080/api/results/jmh`: a published results file, 404 if there is none
 - `watchlist tiers [--out eval/tiers]`; `python3 scripts/build_top500.py --feeds-public <clone> --public-commit <sha> --feeds-private <clone> --private-commit <sha> [--counts]`: the phished-brand list. Commit first. phishunt's API forgets entries that are offline
 - `./gradlew :app:test -PtestForks=3`: the app tests in three JVMs, about 75 s instead of 4 minutes
@@ -132,6 +146,7 @@ Current phase: 17, done. The matcher, its configuration, the watchlists and the 
 | 14 | 2027-01-01 | 2.0 | ~1.5 (est.) | 16a: retries, breaker, unknown commits, tiers, phished-brand list | pass: a log outage of 3 minutes ends with the digest of the reference, every tile proven |
 | 14 | 2027-01-01 | 2.0 | ~1.0 (est.) | 16b: cluster, results and bench pages | pass: a kill test watched on /cluster, 4 expired units seen and taken over within 11 s, every tile proven |
 | 15 | 2027-01-01 / 2027-01-02 | 2.0 | ~3.0 (est.) | 17: benchmark of all paths and engines, memory, flight recordings, null baseline, count of evaluation domains | pass: 36 combinations measured, 4 of the 5 predictions on speed and memory met, naive search missed (300 names/s, predicted at most 200); one allocation fix, 15.7 to 4.4 GB, same digest |
+| 15 | 2027-01-02 | 2.0 | ~2.0 (est.) | 18: freeze, database pause, faults of the log, broken tiles, equal resources | open: the first four and one more kill passed, no alert lost or changed; equal resources not run yet |
 
 Day 8 gate run (one-off numbers, not results): `/healthz` and `/readyz` 200; 30-minute tail of sycamore2027h1: 119 units, 385,792 entries, lag 0 at the end (largest 4,608), 39,883 alerts stored, 0 rejected entries, no container restart or OOM kill; the alerts were still there after a stop and start; `aws-check` PASS.
 

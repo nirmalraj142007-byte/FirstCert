@@ -113,7 +113,7 @@ class ResultsCheckTest(unittest.TestCase):
             {"kind": "node_freeze", "freeze_s": 20, "reclaim_s": 9.5, "units_given_up_by_itself": 4,
              "units_given_up_after_heartbeat": 0, "fenced_commits": 0, "late_alerts": 0} | CHECKED,
             {"kind": "malformed_tiles", "broken_tiles": broken, "rejected": 130, "rejected_expected": 130,
-             "tiles_named_by_audit": [3, 5, 7]}
+             "tiles_named_by_audit": [3, 5, 7], "alerts_lost_with_rejected_entries": 1}
             | CHECKED | {"audit_passed": False, "tiles_proven": 7, "missing_keys": 1, "digest_match": False},
             {"kind": "node_kill", "ended_early": "no worker is left", "passed": False},
         ]  # fmt: skip
@@ -125,6 +125,7 @@ class ResultsCheckTest(unittest.TestCase):
         self.assertEqual("9.5", freeze["recover_s"])
         self.assertIn("0 commits refused", freeze["note"])
         self.assertEqual("failed: tile 3, tile 5, tile 7", malformed["audit"])
+        self.assertIn("1 alerts lost with them", malformed["note"])
         self.assertEqual(("", "1", "7"), tuple(malformed[k] for k in ("recover_s", "alerts_missing", "tiles_proven")))
         self.assertEqual(("no", "ended early: no worker is left"), (kill["passed"], kill["note"]))
         # Nothing was measured in it, but the predictions say that it happened.

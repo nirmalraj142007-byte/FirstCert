@@ -395,7 +395,7 @@ def failure_row(r: dict) -> dict:
         f" {r['heaps'][0]['heap_limit_mib']} MiB",
         "log_faults": lambda: f"{r['tiles_refused']} requests refused, job took {r['job_s']} s",
         "malformed_tiles": lambda: f"{r['rejected']} entries rejected, {r['rejected_expected']} expected;"
-        " the missing alerts are of rejected entries; the audit has to fail",
+        f" {r['alerts_lost_with_rejected_entries']} alerts lost with them; the audit has to fail",
     }.get(kind, lambda: "")
     row = dict.fromkeys(FAILURE_COLUMNS, "") | {"test": kind, "passed": yes(r["passed"])} | origin(r)
     if "ended_early" in r:

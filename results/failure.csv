@@ -1,0 +1,13 @@
+test,broken,passed,recover_s,alerts_missing,alerts_extra,alerts_changed,digest_match,audit,tiles,tiles_proven,entries_fetched_twice,note,run_id,env,git_sha
+node_kill,one of 3 workers killed,yes,10.83,0,0,0,yes,not run,7366,,19712,,20261231T155204Z-bc0d3d,local,4d8b7ad45eb6812a46233c45f2c487adbe654851
+node_kill,one of 3 workers killed,yes,9.6,0,0,0,yes,not run,7366,,19456,,20261231T155408Z-8df93a,local,4d8b7ad45eb6812a46233c45f2c487adbe654851
+node_kill,one of 3 workers killed,yes,11.14,0,0,0,yes,passed,7366,7366,19456,,20270101T061047Z-c7381a,local,ef33823aed6dda09f4533c22bb8bb9bbed5537b9
+node_kill,one of 3 workers killed,yes,9.29,0,0,0,yes,passed,7366,7366,19968,,20270101T072147Z-686c93,local,41da39b11904634a1dbef4efe6f7d1b0aaf8f03f
+log_outage,log not reachable for 184 s,yes,37,0,0,0,yes,passed,7366,7366,1280,,20270101T073639Z-c97962,local,5870eb6cc8c187bfe588682c10e1108c7bc791a6
+node_kill,one of 3 workers killed,yes,10.13,0,0,0,yes,passed,7366,7366,19712,,20270101T080455Z-10a3fd,local,dd863ae28511fcd00d1aa6cf846a5055b0188016
+node_kill,one of 3 workers killed,yes,10.17,0,0,0,yes,passed,7366,7366,18944,,20270101T083623Z-07d846,local,a9ff447cf9500fff09c7af75c9a70637c4238d94
+node_freeze,one of 3 workers frozen for 20 s,yes,11.03,0,0,0,yes,passed,7366,7366,19200,"4 units given up by the worker itself, 0 commits refused, 0 late alerts",20270102T075622Z-2247fc,local,70cf4b9e1c346e9dc5e8936407945a1e02151869
+database_pause,database stood still for 30 s,yes,0.1,0,0,0,yes,passed,7366,7366,77568,"no progress for 30.2 s, largest heap 582 of 618 MiB",20270102T075815Z-31bb74,local,70cf4b9e1c346e9dc5e8936407945a1e02151869
+malformed_tiles,3 broken tiles from the log,yes,,0,0,0,yes,"failed: tile 8383900, tile 8385742, tile 8387583",7366,7363,0,"130 entries rejected, 130 expected; 0 alerts lost with them; the audit has to fail",20270102T080011Z-f5b3b8,local,70cf4b9e1c346e9dc5e8936407945a1e02151869
+node_kill,one of 3 workers killed,yes,11.0,0,0,0,yes,passed,7366,7366,18944,,20270102T080155Z-c00cc0,local,70cf4b9e1c346e9dc5e8936407945a1e02151869
+log_faults,"log slow (2 s an answer), 20% of the requests refused, all of them for 60 s",yes,8.5,0,0,0,yes,passed,1800,1800,0,"503 requests refused, job took 358 s",20270102T080931Z-41df6e,local,70cf4b9e1c346e9dc5e8936407945a1e02151869

@@ -1,0 +1,71 @@
+{
+  "run_id" : "20270102T075622Z-2247fc",
+  "env" : "local",
+  "git_sha" : "70cf4b9e1c346e9dc5e8936407945a1e02151869",
+  "kind" : "node_freeze",
+  "workers" : 3,
+  "units" : 116,
+  "units_done_at_freeze" : 36,
+  "units_done_at_wake" : 85,
+  "freeze_s" : 20,
+  "units_held" : [ {
+    "unit_id" : 1835,
+    "epoch" : 1,
+    "entries_left" : 2048,
+    "alerts_at_takeover" : 45,
+    "reclaim_s" : 9.97
+  }, {
+    "unit_id" : 1840,
+    "epoch" : 1,
+    "entries_left" : 12288,
+    "alerts_at_takeover" : 16,
+    "reclaim_s" : 10.02
+  }, {
+    "unit_id" : 1844,
+    "epoch" : 1,
+    "entries_left" : 16384,
+    "alerts_at_takeover" : 0,
+    "reclaim_s" : 10.73
+  }, {
+    "unit_id" : 1846,
+    "epoch" : 1,
+    "entries_left" : 16384,
+    "alerts_at_takeover" : 0,
+    "reclaim_s" : 11.03
+  } ],
+  "not_reclaimed" : 0,
+  "reclaim_s" : 11.03,
+  "reclaim_median_s" : 10.38,
+  "units_given_up_by_itself" : 4,
+  "units_given_up_after_heartbeat" : 0,
+  "fenced_commits" : 0,
+  "late_alerts" : 0,
+  "job_id" : 39,
+  "range" : [ {
+    "log" : "sycamore2027h1",
+    "from" : 2145807104,
+    "to" : 2147692800
+  } ],
+  "reference_run_id" : "20261231T155010Z-17901b",
+  "tile_requests" : 7441,
+  "tiles_served" : 7441,
+  "tiles" : 7366,
+  "requests_not_found" : 0,
+  "refetched_entries" : 19200,
+  "alerts" : 4292,
+  "digest" : "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+  "digest_match" : true,
+  "missing_keys" : 0,
+  "extra_keys" : 0,
+  "changed_alerts" : 0,
+  "open_units" : 0,
+  "bad_audits" : 0,
+  "processed" : 1885696,
+  "rejected" : 0,
+  "audit_run_id" : "20270102T075621Z-00d739",
+  "audit_passed" : true,
+  "tiles_proven" : 7366,
+  "root_ok_units" : 116,
+  "memory_peak_mib" : 2502,
+  "passed" : true
+}

@@ -1,0 +1,28 @@
+{
+  "run_id" : "20270102T080154Z-85fe97",
+  "env" : "local",
+  "git_sha" : "70cf4b9e1c346e9dc5e8936407945a1e02151869",
+  "kind" : "audit",
+  "job_id" : 42,
+  "logs" : [ {
+    "log" : "sycamore2027h1",
+    "from" : 2145807104,
+    "to" : 2147692800,
+    "tree_size" : 2151056422,
+    "root_hash" : "a370a762cdc1ff85101ef735ce48dd8141cc6e5f468582bcade02015b58c8833",
+    "signed_at" : "2026-12-31T15:26:31.550Z"
+  } ],
+  "units" : 116,
+  "gaps" : 0,
+  "duplicates" : 0,
+  "root_ok_units" : 116,
+  "tiles" : 7366,
+  "tiles_proven" : 7366,
+  "tiles_wrong" : 0,
+  "tiles_without_root" : 0,
+  "tiles_not_available" : 0,
+  "alerts" : 4292,
+  "digest" : "874b00f4e360bc2e1071740f68036d75c38973452e8deee423376fb8b6735ec9",
+  "problems" : [ ],
+  "passed" : true
+}
